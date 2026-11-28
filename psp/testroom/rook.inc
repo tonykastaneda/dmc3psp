@@ -63,7 +63,9 @@ static void rook_update_glue(float f,float px,float py,float pz) {
  for(i=0;i<4;++i){float *v=world_pos[bones[i]];
   b->beam_pos[i][0]=e->pos[0]+c*v[0]+s*v[2];b->beam_pos[i][1]=e->pos[1]+v[1];b->beam_pos[i][2]=e->pos[2]-s*v[0]+c*v[2];}
  rook_think(b,p,f,px,py,pz,ai_unit,attacks_on && e->plan!=P_DEATH);
+ int landed = (was == 2 || was == 11) && b->action != was && b->pos[1] <= b->floor_y;
  memcpy(e->pos,b->pos,sizeof e->pos);e->yaw=b->yaw;e->action=b->action;e->health=(short)b->health;
+ if (landed) chess_landing(5.0f);
  if(b->health<=0 && e->plan!=P_DEATH)rook_shatter();
  if(b->restart || rook_motions[b->want]!=e->motion){rook_play(b->restart);b->restart=0;}
  for(i=0;i<4;++i){int *fx=&rook_beam_fx[e-enemies][i];float a=e->yaw+(-180+90*i)*PI/180;

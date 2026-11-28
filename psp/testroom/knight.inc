@@ -65,8 +65,8 @@ static void knight_update(float f,float px,float py,float pz) {
         break;
     case 8:
         e->vel[0]-=3.2f*f;move_local(0,e->vel[0]*f,0);
-        if(e->pos[1]<=e->floor_y){float at[3]={e->pos[0],e->floor_y,e->pos[2]};
-            e->pos[1]=e->floor_y;fx_hit_spark(at);
+        if(e->pos[1]<=e->floor_y){
+            e->pos[1]=e->floor_y;chess_landing(5.0f);
             nfx_kill(knight_fx[e-enemies]);knight_fx[e-enemies]=0;
             if(e->shoot_set>0 && --e->shoot_set>0){int repeats=e->shoot_set;knight_state(4);e->shoot_set=repeats;}
             else knight_state(9);}

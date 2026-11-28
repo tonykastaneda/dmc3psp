@@ -76,9 +76,11 @@ Health is1000 (damage-profile5c07f0+2c), converted to the port's ordinary hit un
 The common death406d50 starts shatter V1fb and ground effect20c and removes the
 actor after60 frames. Shared `NFX_CHESS=25` exports all30 V timelines from pack127
 chunk1 for this and the other pieces. Knight plunge usesV396, strikeV241.
-Hit reception still uses the ordinary port's light/heavy/pistol units and does
-not implement the native full damage/reaction component; dust/landing shake and
-shatter attachment matrices remain approximate.
+Incoming damage uses the native hit percentages where an attack record is available.
+Landings spawn P44 and shake the rendered root for five motion frames (ten for
+royal knockdown landings). Live hits use the same centered scale, angle and
+translation jitter. The full stagger transition table and shatter attachment
+matrices are still approximate.
 
 PPSSPP final checks: Mission18 room401, `chess_knight_checked_jump` and
 `chess_knight_checked_strike`,400frames each. Inspected jump100/115 and

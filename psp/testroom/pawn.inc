@@ -93,9 +93,8 @@ static void pawn_update(float f, float px, float py, float pz) {
         e->vel[1] -= 3.2f * f;
         e->pos[1] += e->vel[1] * f;
         if (e->pos[1] <= e->floor_y) {
-            float at[3] = {e->pos[0], e->floor_y + 10.0f, e->pos[2]};
             e->pos[1] = e->floor_y;
-            fx_hit_spark(at);   /* stands in for its dust, effect 0x14 */
+            chess_landing(5.0f);
             /* Landing on Dante [inferred: the drop's own hit]. */
             if (attacks_on && d < 90.0f && fabsf(py - e->pos[1]) < 150.0f) land_attack(0);
             if (e->step == 2) { pawn_hop(0); e->vel[2] = 10.0f; e->vel[0] = 0.2f; e->step = 3; break; }

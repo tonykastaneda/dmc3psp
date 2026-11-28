@@ -87,7 +87,7 @@ static void royal_events(RoyalBody *b, float px, float py, float pz) {
     else { bone[0] = b->pos[0]; bone[1] = b->pos[1]; bone[2] = b->pos[2]; }
     unsigned ev = b->events;
     (void)px; (void)py; (void)pz;
-    if (ev & ROYAL_EV_LAND) nfx_spawn_p(NFX_STATIC, 44, at, b->yaw, 0);   /* FUN_0040a2a0's P44 */
+    if (ev & ROYAL_EV_LAND) chess_landing(b->shake);
     if (ev & ROYAL_EV_CASTLE) { royal_fx_kill(3); royal_fx[slot][3] = nfx_spawn(NFX_CHESS, 0x390, at, b->yaw, 1); }
     if (ev & ROYAL_EV_CASTLE_DOWN) { royal_fx_kill(3); nfx_spawn(NFX_CHESS, 0x1fa, at, b->yaw, 0); }
     if (b->action != ROYAL_CASTLE) royal_fx_kill(3);

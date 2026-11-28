@@ -178,6 +178,7 @@ typedef struct {
                                        body at its floor's height too, which boxes him in on his pedestal) */
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
     unsigned int wall_flags;
+    float chess_shake;
     int ar_flash;                  /* pedestal flash on his own sword */
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
@@ -645,6 +646,7 @@ static void spawn_one_body(int kind, float x, float z) {
     e->cloth_frames = 0.0f;
     e->veil = 0.0f;
     e->shade = 0.0f;
+    e->chess_shake = 0.0f;
     e->bullet_hp = 0.0f;
     e->active = 1;
     if (kind == ENEMY_ENIGMA) { enigma_spawn(); return; }
@@ -2338,6 +2340,7 @@ static void update_one(float dt, float px, float py, float pz) {
     float f = dt * MOTION_FPS, root[3];
     int plan_was = e->plan, action_was = e->action;
     if (!e->active) return;
+    if (e->chess_shake > 0.0f) e->chess_shake = fmaxf(0.0f, e->chess_shake - f);
     dante_y = py;
     if (e->kind == ENEMY_GIGAPEDE) { giga_part_update(f, px, py, pz); return; }
     if (e->kind == ENEMY_LEVIATHAN) {
@@ -2992,6 +2995,15 @@ static void update_pose(float elapsed, float interval, int index, int count) {
 
 static int goyle_is_stone(void);
 
+/* The CEm017 root-pose shake uses separate, centered samples for each transform axis. */
+static float chess_jitter(float spread) {
+    static unsigned int rng = 0x841a0ab5u;
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return ((float)(rng >> 16) / 65536.0f - 0.5f) * spread;
+}
+
 static void draw_one(void) {
     int i, bound = -1, translucent, blend_was = 0;
     unsigned int blend_on = 0;
@@ -3008,6 +3020,16 @@ static void draw_one(void) {
         sceGumTranslate(&p);
         sceGumRotateY(e->yaw);
         if (e->tilt != 0.0f) sceGumRotateX(e->tilt);
+    }
+    if (e->chess_shake > 0.0f) {
+        const float rotation = 0.06283f;
+        ScePspFVector3 offset = {chess_jitter(5.0f), chess_jitter(1.0f), chess_jitter(5.0f)};
+        ScePspFVector3 scale = {1.0f + chess_jitter(0.1f), 1.0f + chess_jitter(0.1f), 1.0f + chess_jitter(0.1f)};
+        sceGumTranslate(&offset);
+        sceGumRotateX(chess_jitter(rotation));
+        sceGumRotateY(chess_jitter(rotation));
+        sceGumRotateZ(chess_jitter(rotation));
+        sceGumScale(&scale);
     }
     if (test_no_texture) sceGuDisable(GU_TEXTURE_2D); else sceGuEnable(GU_TEXTURE_2D);
     if (test_no_lighting) sceGuDisable(GU_LIGHTING); else sceGuEnable(GU_LIGHTING);
@@ -4314,6 +4336,12 @@ static void jester_hit(HitKind kind) {
     if (e->wake < JESTER_ATTACK_WAIT) jester_state(J_VANISH);
 }
 
+/* FUN_0040a2a0: start the root-pose shake and spawn the landing dust. */
+static void chess_landing(float duration) {
+    e->chess_shake = duration;
+    nfx_spawn_p(NFX_STATIC, 44, e->pos, e->yaw, 0);
+}
+
 /* FUN_002f17a0: the receiver's element and attack-family percentages multiply the input record.
  * Keep fractional incoming HP across hits in the same units as ordinary enemies. */
 static int chess_received_hit(HitKind kind) {
@@ -4321,6 +4349,7 @@ static int chess_received_hit(HitKind kind) {
     float damage = enemy_melee_damage, scale;
     int element = enemy_melee_element, projectile = enemy_melee_projectile, whole;
     if (!mortal) return 0;
+    e->chess_shake = 5.0f;
     if (kind == HIT_PISTOL) { damage = enemy_bullet_damage; element = 0; projectile = 1; }
     else if (damage < 0.0f) return kind == HIT_LIGHT || kind == HIT_AIR ? 1 : 2;
     else if (enemy_melee_critical > 0.0f && ai_unit() * 100.0f < enemy_melee_critical) damage *= 1.1f;
@@ -6508,7 +6537,9 @@ static void bishop_update_glue(float f,float px,float py,float pz) {
        ((enemies[i].kind==ENEMY_KNIGHT && (enemies[i].action==3 || enemies[i].action==8)) ||
         (enemies[i].kind==ENEMY_BISHOP && enemies[i].action>=3)))b->blocked=1;
     bishop_think(b,p,f,px,py,pz,ai_unit,attacks_on && e->plan!=P_DEATH);
+    int landed = was == 2 && b->action != 2 && b->pos[1] <= b->floor_y;
     memcpy(e->pos,b->pos,sizeof e->pos);e->yaw=b->yaw;e->action=b->action;e->health=(short)b->health;
+    if (landed) chess_landing(5.0f);
     if(b->health<=0 && e->plan!=P_DEATH)bishop_shatter();
     if(b->restart || bishop_motion_id[b->want]!=e->motion){bishop_play(b->want,b->restart);b->restart=0;}
     if(b->cast==1) {nfx_kill(bishop_body_fx[e-enemies]);bishop_body_fx[e-enemies]=0;}
