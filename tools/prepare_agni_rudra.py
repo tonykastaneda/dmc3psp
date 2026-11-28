@@ -45,7 +45,7 @@ def generate(iso_path, output):
              "/* Include enemy_ai_runtime.h first: the ops and caps are the Seven Hells' types (op 4 is an event). */",
              f"#define AR_SCRIPTS {SCRIPTS}"]
     for bank, index in enumerate((12, 13)):
-        ops, starts = prepare_cerberus.compile_bank(pack[index], caps)
+        ops, starts = prepare_cerberus.compile_bank(pack[index], caps, sound_defs=True)
         lines += [f"static const EnemyAiOp ar_ops_{bank}[] = {{" + ",".join("{%d,%d,%d,%d}" % op for op in ops) + "};",
                   f"#define AR_OPS_{bank} {len(ops)}",
                   f"static const short ar_starts_{bank}[{SCRIPTS}] = {{" + ",".join(map(str, starts)) + "};"]

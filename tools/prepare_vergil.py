@@ -16,6 +16,7 @@ from dmc3_image import AfsArchive, Iso9660
 from gen_enemy_ai import Elf
 from mod_skeleton import parse_skeleton
 from mot_ps2 import parse_mot
+from motion_scripts import enemy_play_opcode
 from prepare_skinned_model import array_lines, build_mesh, c_float, decode_textures, indexed_texture, pac_list, vec
 from prepare_stage import pac_entries
 
@@ -51,7 +52,8 @@ def direct_table(chunk, part):
     return out
 
 
-def compile_scripts(chunk, caps, table_end=None):
+
+def compile_scripts(chunk, caps, table_end=None, sound_defs=False):
     """Every script of banks 0-3 as flat ops. Banks are the action ranges of FUN_004e0fc0: actions 0-1 are
     bank 0, 2-5 and 0x11-0x13 bank 1 (action - 2), 0x14 bank 2, 0x15 and up bank 3 (action - 0x15)."""
     u16 = lambda at: struct.unpack_from("<H", chunk, at)[0]
@@ -86,7 +88,8 @@ def compile_scripts(chunk, caps, table_end=None):
                     motion = u16(entry + 6)            # layer 0's motion id = file * 100 + index
                     loops = 1 if chunk[entry] and chunk[entry + 3] == 1 else 0
                     start = i16(p + 6)
-                    ops.append((OP_PLAY, motion, -1 if start == END_FRAME else start, chunk[p + 3] | loops << 8))
+                    code = enemy_play_opcode(group, index) if sound_defs else OP_PLAY
+                    ops.append((code, motion, -1 if start == END_FRAME else start, chunk[p + 3] | loops << 8))
                     p += 8
                 elif op == 2:
                     target = p + 2 - i16(p + 2)

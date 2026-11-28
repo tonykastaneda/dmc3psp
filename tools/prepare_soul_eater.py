@@ -15,6 +15,7 @@ from pathlib import Path
 
 from dmc3_image import AfsArchive, Iso9660
 from gen_enemy_ai import Elf
+from motion_scripts import enemy_play_opcode
 from prepare_skinned_model import c_float, pnst_entries
 
 SLOT = 126
@@ -35,6 +36,7 @@ def read_caps(pack):
         radius = struct.unpack_from("<f", pack[5], at + (0x30 if shape_kind == 4 else 0x20))[0]
         caps.append((kind, bone, *xyz, radius))
     return caps
+
 
 
 def compile_scripts(chunk, caps):
@@ -67,7 +69,7 @@ def compile_scripts(chunk, caps):
                 motion = u16(entry + 6)
                 start = i16(p + 6)
                 loops = 1 if chunk[entry] and chunk[entry + 3] == 1 else 0
-                ops.append((OP_PLAY, motion, -1 if start == END_FRAME else start, chunk[p + 3] | loops << 8))
+                ops.append((enemy_play_opcode(0, index), motion, -1 if start == END_FRAME else start, chunk[p + 3] | loops << 8))
                 p += 8
             elif op in (3, 4):
                 ops.append((OP_EVENT, chunk[p + 1], chunk[p + 2], op))

@@ -6,6 +6,8 @@ decision code picks moves from. See docs/ENEMY_AI.md.
 """
 import struct
 
+from motion_scripts import enemy_play_opcode
+
 SCRIPT_CHUNK, CAP_CHUNK, SHAPE_CHUNK = 38, 39, 40
 AI_TABLE = 0x5A8300
 # Per class, from their set-ups (build/hdref/enemy_specs.md): the Pride, the Gluttony (CEm001), the Sloth (CEm003).
@@ -94,7 +96,7 @@ def compile_scripts(chunk, caps, group=0, script_count=None, motion_limit=100):
             elif op == 1:
                 start = i16(p + 6)
                 group, index = chunk[p + 4], chunk[p + 5]
-                ops.append((OP_PLAY, motion_slot(group, index), -1 if start == END_FRAME else start,
+                ops.append((enemy_play_opcode(group, index), motion_slot(group, index), -1 if start == END_FRAME else start,
                             chunk[p + 3] | motion_loops(group, index) << 8))
                 p += 8
             elif op == 2:
@@ -190,7 +192,7 @@ def write_header(path, pack, executable, envy_pack=None, abyss_pack=None):
         zones.append(floats(elf, a, 3))
         a += 12
     lines = ["/* Generated from the disc by tools/gen_enemy_ai.py */", "#pragma once",
-             "typedef struct { unsigned char op, a; short b, c; } EnemyAiOp;",
+             "typedef struct { unsigned short op, a; short b, c; } EnemyAiOp;",
              "typedef struct { unsigned char plan; float weight; } EnemyAiPick;",
              "typedef struct { unsigned char count; EnemyAiPick picks[8]; } EnemyAiRow;",
              "typedef struct { unsigned char kind, bone; float x, y, z, radius; } EnemyAiCap;",

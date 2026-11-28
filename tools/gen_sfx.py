@@ -53,8 +53,11 @@ ENEMY_PACKS = {
     159: (30,), 160: (31,), 161: (32,), 162: (34,), 163: (35,), 164: (37,),
 }
 ENEMY_BANK_COUNT = 38
-ENEMY_MOTION_COUNT = 512
-ENEMY_MOTIONS = {0: (117, 38), 6: (118, 38), 7: (119, 38), 18: (127, 9)}
+ENEMY_MOTION_COUNT = 8192  # 32 motion definition groups of up to 256 entries
+ENEMY_MOTIONS = {
+    0: (117, 38), 6: (118, 38), 7: (119, 38), 10: (121, 16), 16: (126, 6),
+    18: (127, 9), 26: (131, 12), 27: (131, 13),  # Rudra shares Agni's audio bank
+}
 STEP_BANK = 255   # an event that's a footstep (sfx.c picks the room bank's id by the floor's material)
 
 
@@ -97,7 +100,7 @@ def motion_events(script):
 
 
 def enemy_motion_events(script):
-    """Sound events (0x32, and 0x36 on a bone) keyed by the layer-zero motion slot."""
+    """Sound events (0x32, and 0x36 on a bone) keyed by motion definition."""
     base = motion_scripts.u16(script, 2)
     out = set()
     for g in range(motion_scripts.u16(script, base) // 2):
@@ -109,13 +112,11 @@ def enemy_motion_events(script):
             if motion_scripts.u16(script, group + 2 * n) == 0xFFFF:
                 continue
             md = motion_scripts.motion_def(script, base, g, n)
-            layer = next((l for l in md["layers"] if l["layer"] == 0), None)
-            if layer is None or layer["motion"] >= ENEMY_MOTION_COUNT:
-                continue
+            key = g * 256 + n
             for ev in md["events"]:
                 if ev["op"] in (0x32, 0x36):
                     raw = bytes.fromhex(ev["raw"])
-                    out.add((layer["motion"], ev["frame"], raw[2], raw[3]))
+                    out.add((key, ev["frame"], raw[2], raw[3]))
     return sorted(out)
 
 
@@ -293,7 +294,7 @@ def main():
               f"#define SFX_ENEMY_MOTION_SLOTS {ENEMY_MOTION_COUNT}",
               "static const unsigned short sfx_enemy_base[SFX_ENEMY_BANKS] = {" +
               ", ".join(map(str, enemy_ids)) + "};",
-              "typedef struct { unsigned short key, frame; unsigned char bank, id; } SfxEnemyEvent;",
+              "typedef struct { unsigned int key; unsigned short frame; unsigned char bank, id; } SfxEnemyEvent;",
               "static const SfxEnemyEvent sfx_enemy_events[] = {"]
     lines += [f"    {{{m}, {f}, {b}, {i}}}," for m, f, b, i in enemy_events]
     lines.append("};")

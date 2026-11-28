@@ -97,6 +97,7 @@ static void royal_events(RoyalBody *b, float px, float py, float pz) {
     if (b->action != ROYAL_CASTLE) royal_fx_kill(3);
     else if (royal_fx[slot][3] > 0) nfx_move(royal_fx[slot][3], at, b->yaw);
     if (e->kind == ENEMY_QUEEN) {
+        if (ev & QUEEN_EV_WINDUP_SOUND) enemy_sound(0x37);
         if (ev & QUEEN_EV_WINDUP) {
             royal_fx_kill(0); royal_fx_kill(1);
             royal_fx[slot][0] = nfx_spawn(NFX_ROYAL, 0x31b, bone, b->yaw, 1);

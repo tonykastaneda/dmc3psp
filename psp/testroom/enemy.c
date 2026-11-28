@@ -1198,7 +1198,8 @@ static int script_event;   /* the last script event the runner met this frame, +
 static const EnemyAiOp *script_ops(void) { const ScriptBank *k = script_bank(); return k ? k->ops : e->kind == ENEMY_ENVY ? envy_ai_ops : e->kind == ENEMY_ABYSS ? abyss_ai_ops : enemy_ai_ops; }
 
 static void enemy_script_sound(float from, float to) {
-    if (e->sound_motion >= 0) sfx_enemy_motion(enemy_sound_bank(e->kind), e->sound_motion, from, to);
+    int track = e->kind == ENEMY_RUDRA ? 27 : enemy_sound_bank(e->kind);
+    if (e->sound_motion >= 0) sfx_enemy_motion(track, e->sound_motion, from, to);
 }
 
 static void script_play_op(const EnemyAiOp *op) {
@@ -1241,14 +1242,14 @@ static void script_play_op(const EnemyAiOp *op) {
     e->motion = m;
     e->frame = op->b < 0 ? 0.0f : (float)op->b;
     e->loop = (unsigned char)(op->c >> 8);
-    e->sound_motion = op->a;
+    e->sound_motion = (op->op >> 3) - 1;
     enemy_script_sound(e->frame - 0.5f, e->frame);
 }
 
 static void script_run(void) {
     for (;;) {
         const EnemyAiOp *op = &script_ops()[e->script_at++];
-        switch (op->op) {
+        switch (op->op & 7) {
         case OP_PLAY: script_play_op(op); break;
         case OP_WAIT: e->stop = op->b; e->stop_finish = op->a; return;
         case OP_HIT: {
@@ -4861,13 +4862,14 @@ static void ar_flash(int start, int rudra) {
     }
     if (start) {
         e->ar_flash = nfx_spawn(NFX_AR_PEDESTAL, rudra ? 0x3b4 : 0x3b3, at, e->yaw, 0);
+        enemy_sound(0x59);
         giga_note("ar_pedestal_flash", rudra, e->ar_flash != 0);
     }
     nfx_set_frame(e->ar_flash, at, axes);
 }
 
 /* States 59 / 60 on his own pedestal, taking up both swords (FUN_003aa180 0 / 1): facing the room (78 / 79); at 110
- * frames his sword's flash (FUN_003ac670: V0x3b3 / V0x3b4; sound 0x59 is unported); at 173, 215 more, then the
+ * frames his sword's flash (FUN_003ac670: V0x3b3 / V0x3b4 and sound 0x59); at 173, 215 more, then the
  * call (80 / 81) and 95 more; at its frame 112 he holds both swords (+0x2f40 = 2, the survivor's parameter block
  * 0x61a760) and leaves the pair's brain (+0x2ee7 = 0); then (82 / 83), at its frame 300 set at the pedestal's front
  * edge (y 939) with both swords charged; when it ends, the leap at Dante (56). */

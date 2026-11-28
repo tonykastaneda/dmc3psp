@@ -16,6 +16,7 @@ from dmc3_image import AfsArchive, Iso9660
 from gen_enemy_ai import Elf
 from mod_skeleton import parse_skeleton
 from mot_ps2 import parse_mot
+from motion_scripts import enemy_play_opcode
 from prepare_skinned_model import (array_lines, build_mesh, c_float, decode_textures, indexed_texture,
                                    pac_list, pnst_entries, vec)
 
@@ -47,7 +48,8 @@ def read_caps(pack):
     return caps
 
 
-def compile_bank(chunk, caps, group_index=0):
+
+def compile_bank(chunk, caps, group_index=0, sound_defs=False):
     """Compile one grouped S0 script bank, retaining op3/4 events and attack caps."""
     u16 = lambda at: struct.unpack_from("<H", chunk, at)[0]
     i16 = lambda at: struct.unpack_from("<h", chunk, at)[0]
@@ -83,7 +85,8 @@ def compile_bank(chunk, caps, group_index=0):
                     raise ValueError(f"Unexpected motion {motion} in script {script}")
                 start = i16(p + 6)
                 loops = 1 if chunk[entry] and chunk[entry + 3] == 1 else 0
-                ops.append((OP_PLAY, motion, -1 if start == END_FRAME else start,
+                code = enemy_play_opcode(group_id, index) if sound_defs else OP_PLAY
+                ops.append((code, motion, -1 if start == END_FRAME else start,
                             chunk[p + 3] | loops << 8))
                 p += 8
             elif op == 2:

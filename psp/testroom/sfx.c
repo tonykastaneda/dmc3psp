@@ -16,6 +16,9 @@
 #define CHUNK 512
 #define VOICES 8
 #define CACHE_BYTES (192 * 1024)
+#define SAMPLE_SHIFT 16
+#define FRAME_PHASE (28u << SAMPLE_SHIFT)
+#define MASTER_ONE 4096
 
 typedef struct { unsigned short sample; unsigned char volume, pan; float step; short next; short pad; } SfxId;
 typedef struct { unsigned int offset, size; } SfxSample;
@@ -23,8 +26,7 @@ typedef struct {
     int active, bank;
     const unsigned char *data;
     unsigned int size, frame;     /* bytes; the frame (16 bytes) being played */
-    float pos;                    /* within the frame's 28 samples */
-    float step;
+    unsigned int phase, step;     /* 16.16 sample position within the frame */
     int s1, s2, decoded[28], have;
     int left, right;              /* 0-0x8000 */
 } Voice;
@@ -55,7 +57,7 @@ static short *event_motion;
 static int channel = -1;
 static Voice voices[VOICES];
 static volatile int running;
-static float master = 1.0f;
+static int master = MASTER_ONE;
 static short __attribute__((aligned(64))) pcm[2][CHUNK * 2];
 
 /* The cache: samples by index, packed into one pool; full, it starts over (the voices using it stop). */
@@ -118,22 +120,22 @@ static int mixer_main(SceSize args, void *argp) {
             if (!v->active) continue;
             for (i = 0; i < CHUNK; ++i) {
                 int s;
-                while (!v->have || v->pos >= 28.0f) {
-                    if (v->have) { v->pos -= 28.0f; ++v->frame; v->have = 0; }
+                while (!v->have || v->phase >= FRAME_PHASE) {
+                    if (v->have) { v->phase -= FRAME_PHASE; ++v->frame; v->have = 0; }
                     if (!decode_frame(v)) { v->active = 0; break; }
                     /* The frame's end flag without loop: the last frame. */
                     if ((v->data[v->frame * 16 + 1] & 1) && !(v->data[v->frame * 16 + 1] & 2)) v->size = v->frame * 16 + 16;
                 }
                 if (!v->active) break;
-                s = v->decoded[(int)v->pos];
+                s = v->decoded[v->phase >> SAMPLE_SHIFT];
                 mix[i * 2] += (s * v->left) >> 15;
                 mix[i * 2 + 1] += (s * v->right) >> 15;
-                v->pos += v->step;
+                v->phase += v->step;
             }
         }
         sceKernelSignalSema(lock, 1);
         for (i = 0; i < CHUNK * 2; ++i) {
-            int s = (int)((float)mix[i] * master);
+            int s = mix[i] * master / MASTER_ONE;
             out[i] = (short)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
         }
         if (sceAudioOutputBlocking(channel, PSP_AUDIO_VOLUME_MAX, out) < 0) sceKernelDelayThread(10000);
@@ -214,7 +216,9 @@ static int play_bank(int bank, int id, float pan, float volume) {
                 if (p < -1.0f) p = -1.0f;
                 if (p > 1.0f) p = 1.0f;
                 memset(v, 0, sizeof *v);
-                v->data = data; v->size = (b->samples[e->sample].size) & ~15u; v->step = e->step;
+                v->data = data;
+                v->size = b->samples[e->sample].size & ~15u;
+                v->step = (unsigned int)(e->step * (1u << SAMPLE_SHIFT) + 0.5f);
                 v->left = (int)(gain * (p > 0.0f ? 1.0f - p : 1.0f) * 32768.0f);
                 v->right = (int)(gain * (p < 0.0f ? 1.0f + p : 1.0f) * 32768.0f);
                 v->active = 1;
@@ -334,7 +338,7 @@ static void footstep(int kind) {
     sfx_play_bank(BANK_ROOM, at, 0.0f, 1.0f);
 }
 
-void sfx_volume(float v) { master = v; }
+void sfx_volume(float v) { master = (int)(v * MASTER_ONE + 0.5f); }
 
 /* A motion's sound events whose frames it passed this frame (after from, up to to; from < 0: it just began, so
  * those at to and before it too). */
