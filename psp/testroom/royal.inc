@@ -135,23 +135,51 @@ static void royal_note(const RoyalBody *b, float px, float pz) {
                              e->kind == ENEMY_QUEEN ? "queen" : "king", royal_t[slot], b->action, b->sub, b->events,
                              b->pos[0], b->pos[1], b->pos[2], sqrtf(dx * dx + dz * dz), e->health);
 }
+/* CEm017's common defeat entry, FUN_00406d50, has separate effects and voices for the royals. */
+static void royal_die(float px, float pz) {
+    float floor[3] = {e->pos[0], e->floor_y, e->pos[2]};
+    float burst[3] = {e->pos[0], e->pos[1] + 220.0f, e->pos[2]};
+    float yaw = atan2f(px - e->pos[0], pz - e->pos[2]);
+    float c = cosf(yaw), s = sinf(yaw), ct = cosf(-PI / 9), st = sinf(-PI / 9);
+    const float axes[3][3] = {{c, s*st, s*ct}, {0, ct, -st}, {-s, c*st, c*ct}};
+    int k, fx;
+    e->health = 0;
+    e->plan = P_DEATH;
+    e->timer = 0.0f;
+    enemy_chess_actor()->busy = 0;
+    for (k = 0; k < 4; ++k) royal_fx_kill(k);
+    enemy_sound(e->kind == ENEMY_QUEEN ? 0x35 : 0x3e);
+    enemy_sound(0x33);
+    nfx_spawn(NFX_ROYAL, 0x235, floor, 0.0f, 0);
+    fx = nfx_spawn(NFX_ROYAL, 0x205, burst, yaw, 0);
+    /* The native default pitch. The port doesn't carry the hit-direction variant byte. */
+    nfx_set_frame(fx, burst, axes);
+    giga_note("royal death", enemy_chess_actor()->est, (float)fx);
+    died();
+}
+
 static void royal_update_glue(float f, float px, float py, float pz) {
     RoyalBody *b = royal_body();
-    int slot = (int)(e - enemies), k;
+    int slot = (int)(e - enemies);
     float g, old[3];
+    if (e->plan == P_DEATH) {
+        if (e->timer == 0.0f) for (int k = 0; k < 4; ++k) royal_fx_kill(k);
+        e->timer += f;
+        if (e->timer >= 60.0f) e->active = 0;
+        return;
+    }
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
         const Motion *m = motion_get(e->motion);
+        int bank = enemy_sound_bank(e->kind);
+        float before = e->frame;
         e->frame += f;
         if (e->frame >= m->end_frame) { e->done = 1; e->frame = royal_loop[slot] ? motion_wrap(m, e->frame) : m->end_frame; }
-    }
-    if (e->plan == P_DEATH) {
-        /* [stand-in] the death (CEm017's 0x406d50) isn't read: it sinks 60 frames and goes. */
-        e->timer += f;
-        e->pos[1] -= 2.0f * f;
-        for (k = 0; k < 4; ++k) royal_fx_kill(k);
-        if (e->timer > 60.0f) e->active = 0;
-        return;
+        if (e->frame < before) {
+            sfx_enemy_motion(bank, b->motion, before, m->end_frame);
+            before = m->loop_start - 0.5f;
+        }
+        sfx_enemy_motion(bank, b->motion, before, e->frame);
     }
     old[0] = b->pos[0] = e->pos[0]; old[1] = b->pos[1] = e->pos[1]; old[2] = b->pos[2] = e->pos[2];
     b->yaw = e->yaw;
@@ -162,9 +190,8 @@ static void royal_update_glue(float f, float px, float py, float pz) {
         ChessPiece *p = enemy_chess_actor();
         /* the King gone: the master's death cascade (+0x3bc bit 0x8000) */
         if (p->kill) {
-            p->kill = 0; e->health = 0; e->plan = P_DEATH; e->timer = 0.0f; p->busy = 0;
-            for (k = 0; k < 4; ++k) royal_fx_kill(k);
-            died();
+            p->kill = 0;
+            royal_die(px, pz);
             return;
         }
         if (p->command == ROYAL_CMD_CASTLE) { b->dest[0] = p->destination[0]; b->dest[1] = p->destination[1]; b->dest[2] = p->destination[2]; }
@@ -206,18 +233,12 @@ static void royal_update_glue(float f, float px, float py, float pz) {
 static void royal_hit_glue(HitKind kind, float from_x, float from_z) {
     RoyalBody *b = royal_body();
     float at[3] = {e->pos[0], e->pos[1] + 120.0f, e->pos[2]};
-    int k;
     if (e->plan == P_DEATH || b->action == ROYAL_CASTLE) return;
     fx_hit_spark(at);
     if (mortal) {
         e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
-            e->health = 0;
-            e->plan = P_DEATH;
-            e->timer = 0.0f;
-            enemy_chess_actor()->busy = 0;
-            for (k = 0; k < 4; ++k) royal_fx_kill(k);
-            died();
+            royal_die(from_x, from_z);
             return;
         }
     }

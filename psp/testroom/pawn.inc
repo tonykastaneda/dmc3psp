@@ -68,7 +68,7 @@ static void pawn_update(float f, float px, float py, float pz) {
             e->vel[1]-=3.2f*f;
             e->pos[1]=fmaxf(e->floor_y,e->pos[1]+e->vel[1]*f);
         }
-        if (e->timer > 30.0f) e->active = 0;
+        if (e->timer >= 60.0f) e->active = 0;
         return;
     }
     switch (e->action) {
@@ -108,7 +108,9 @@ static void pawn_update(float f, float px, float py, float pz) {
         break;
     case PW_STRIKE: {
         const Motion *m = motion_get(pawn_motion);
+        float before = e->frame;
         e->frame += f;
+        sfx_enemy_motion(17, 3, before, fminf(e->frame, m->end_frame));
         if (!e->step && e->frame > m->end_frame * 0.5f) {
             e->step = 1;
             if (attacks_on && pawn_facing(px, pz, PAWN_REACH + 30.0f) && fabsf(py - e->pos[1]) < 200.0f) land_attack(0);
@@ -129,14 +131,9 @@ static void pawn_hit(HitKind kind) {
     if (mortal) {
         e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
-            int k;
             e->plan = P_DEATH;
             pawn_state(PW_DEATH);
-            for (k = 0; k < 8; ++k) {
-                float p[3] = {e->pos[0] + ai_unit() * 100.0f - 50.0f, e->pos[1] + ai_unit() * 200.0f, e->pos[2] + ai_unit() * 100.0f - 50.0f};
-                float v[3] = {0.0f, 40.0f + ai_unit() * 40.0f, 0.0f};
-                fx_mote(p, v, 60.0f, 25.0f, 0.4f, 0xc0c0c0ffu);
-            }
+            chess_minor_defeat();
             died();
         }
     }

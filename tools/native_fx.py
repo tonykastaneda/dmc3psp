@@ -318,8 +318,8 @@ def main():
         effects = next(p for p in pnst_entries(read(slot)) if isinstance(p, (bytes, bytearray)) and _is_effect_pack(p))
         summary.append(write_bank(lines, bank, records(effects), vs, (), (), (30, 31) if bank == 22 else ()))   # A&R's trails
     # 26 em021's pack (GDATA 128, PAC entry 1): the Queen's charge V0x31b / V0x242 (FUN_00437ab0) and the King's blast
-    # V0x36c / V0x233 (FUN_0043ea30, 0043ebe0). docs/CHESS_ROYALS_SPEC.md.
-    summary.append(write_bank(lines, 26, records(pac_list(read(128))[1]), (0x31b, 0x242, 0x36c, 0x233), ()))
+    # V0x36c / V0x233 (FUN_0043ea30, 0043ebe0) and the royals' defeat V0x235 / V0x205 (FUN_00406d50).
+    summary.append(write_bank(lines, 26, records(pac_list(read(128))[1]), (0x31b, 0x242, 0x36c, 0x233, 0x235, 0x205), ()))
     # 27 em035's pack (GDATA 139, PAC entry 57): Vergil's. V0x338 as he vanishes and appears (FUN_004dac60, 004ddbf0);
     # the slashes FUN_004e0fc0 starts with an action on his body: 0x1a V0x2fc, 0x1b V0x2fd, 0x1c V0x2fe, 0x47 V0x2ff,
     # 0x2a V0x300 + V0x32e, 0x27 V0x34f. docs/VERGIL_SPEC.md "Effects".

@@ -682,16 +682,28 @@ static int collide_boxes(float *x, float *z, float y, float radius) {
 
 int stage_has_hit_flags(void) { return header && hits->flags; }
 
+/* HITS vertices are finite. Inline the broad-phase extrema in the inner wall loop. */
+static float tri_min(float a, float b, float c) {
+    float ab = a < b ? a : b;
+    return ab < c ? ab : c;
+}
+static float tri_max(float a, float b, float c) {
+    float ab = a > b ? a : b;
+    return ab > c ? ab : c;
+}
+
 int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int *contact) {
     static const float heights[3] = {45.0f, 105.0f, 160.0f};
-    int moved = 0, iteration, h;
+    int moved = 0, iteration, h, cell_reach;
     unsigned int k;
     const unsigned int *flags = contact && stage_has_hit_flags() ? (const unsigned int *)(blob + hits->flags) : NULL;
+    const unsigned int *indices;
     if (!header) return 0;
+    indices = grid_indices(hits->wall_grid);
+    cell_reach = radius > 60 ? (int)ceilf((radius-60)/(float)header->grid_cell) : 0;
     for (iteration = 0; iteration < 8; ++iteration) {
-        const unsigned int *indices = grid_indices(hits->wall_grid);
         int pushed = 0;
-        int gx,gz,cell_reach=radius>60 ? (int)ceilf((radius-60)/(float)header->grid_cell) : 0;
+        int gx, gz;
         float bx=*x,bz=*z;
         /* Wall indices have 60 cm padding. Larger boss bodies must inspect
          * neighbouring cells rather than discovering a wall only at its face. */
@@ -704,9 +716,9 @@ int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int 
             /* Out of reach by its bounds: the closest point lies inside them, so a triangle more than the radius
              * away across x or z, or above the top height or below the bottom one by more than it, fails the tests
              * below at every height. Skipping it here changes nothing (the street's rubble cells cost up to 8 ms). */
-            if (*x < fminf(t[0], fminf(t[3], t[6])) - radius || *x > fmaxf(t[0], fmaxf(t[3], t[6])) + radius ||
-                *z < fminf(t[2], fminf(t[5], t[8])) - radius || *z > fmaxf(t[2], fmaxf(t[5], t[8])) + radius ||
-                y + heights[0] > fmaxf(t[1], fmaxf(t[4], t[7])) + radius || y + heights[2] < fminf(t[1], fminf(t[4], t[7])) - radius)
+            if (*x < tri_min(t[0], t[3], t[6]) - radius || *x > tri_max(t[0], t[3], t[6]) + radius ||
+                *z < tri_min(t[2], t[5], t[8]) - radius || *z > tri_max(t[2], t[5], t[8]) + radius ||
+                y + heights[0] > tri_max(t[1], t[4], t[7]) + radius || y + heights[2] < tri_min(t[1], t[4], t[7]) - radius)
                 continue;
             for (h = 0; h < 3; ++h) {
                 float p[3] = {*x, y + heights[h], *z}, q[3], dx, dz, dy, dist2, reach;
@@ -748,7 +760,7 @@ int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int 
         }
         }
         if (collide_boxes(x, z, y, radius)) pushed = moved = 1;
-        if (!pushed) break;
+        if (!pushed || (*x == bx && *z == bz)) break;  /* a repeated pass would reach the same point */
     }
     return moved;
 }

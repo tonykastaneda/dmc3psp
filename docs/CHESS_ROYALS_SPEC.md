@@ -196,6 +196,9 @@ blast.
 - The brains are `psp/testroom/queen.c`, `king.c` and `royal.c`. enemy.c's side is `royal.inc`:
   - the motions are qn00–02 and kg00, as the scripts map them;
   - the effects come from nfx banks 25 (em017) and 26 (em021), plus P44 on landings;
+  - defeat starts V0x235 on the floor and V0x205 220 cm above the body. The Queen plays 0x35 and 0x33, the
+    King 0x3e and 0x33, and both remain for 60 motion frames. The burst uses the default −20° pitch. The port
+    still drops reward orbs on entry to the death state;
   - the hits are the Queen's capsules during motion 7 and the King's blast;
   - Dante's hits take 1 / 2 and knock them as 00407fe8 does.
 - Stand-ins are in StandIns.md. Host checks: `python tools/tests/run_royal_logic.py`.
