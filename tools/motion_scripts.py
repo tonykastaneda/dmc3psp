@@ -83,6 +83,11 @@ def disasm(d, p, limit=4096):
     return ops
 
 
+def enemy_play_opcode(group, index):
+    """Pack a motion-definition selector above the enemy runner's low three opcode bits."""
+    return (1 + group * 256 + index) << 3
+
+
 def motion_def(d, mbase, grp, sub):
     t = mbase + u16(d, mbase + grp * 2)
     p = t + u16(d, t + sub * 2)

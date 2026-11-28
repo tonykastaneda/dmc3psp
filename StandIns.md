@@ -87,8 +87,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn), and some fixed
   rank-zero movement parameters remain approximations. The difficulty clock uses the base rate and omits retries. `enemy.c`, GAME_FLOW.md (Missions 14, 18).
 - **The Damned Queen and King** (EST 39 / 40, `queen.c`, `king.c`, `royal.c`, `royal.inc`; docs/CHESS_ROYALS_SPEC.md):
-  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; the extended stun shakes and
-  their sounds (banks 0x15 / 0x16) aren't played; the King's +0x3c4 is taken as the HP before the hit [inferred];
+  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; extended stun shakes and some motion and attack sounds are pending; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
   death (CEm017's 0x406d50) is a 60-frame sink. Incoming melee and E&I use their records and receiver profiles; hits without an exported packet use the port's fallback damage.
 - **Hell Greeds**: the coffin's flight, landing, summon cap and visuals are estimates. Summons use Prides and the coffins cannot be broken. `greed.inc`.

@@ -42,12 +42,12 @@ def generate(iso_path, output):
         xyz=struct.unpack_from('<3f',pack[11],index*80+16)
         radius=struct.unpack_from('<f',pack[11],index*80+32)[0]
         caps.append((kind,bone,*xyz,radius))
-    ops,starts=compile_scripts(pack[9],caps,table_end=len(pack[9]))
+    ops,starts=compile_scripts(pack[9],caps,table_end=len(pack[9]),sound_defs=True)
     translated=[];offsets=[]
     for state in range(14):
         offsets.append(len(translated))
         end=starts[0][state+1] if state<13 else len(ops)
-        translated += [op for op in ops[starts[0][state]:end] if op[0]<5]
+        translated += [op for op in ops[starts[0][state]:end] if (op[0] & 7) < 5]
     # The final script has no WAIT: native action13 owns its completion. Add a safe stop.
     translated.append((1,1,1,0))
     data=['/* Local Knight scripts, caps and attack records. */','#pragma once',

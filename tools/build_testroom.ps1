@@ -110,8 +110,8 @@ if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "dante_ca
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_dante_caps.py"), $Iso.FullName, "--out", (Join-Path $Generated "dante_caps_runtime.h"))
 }
 
-# The system bank's sound effects (tools/gen_sfx.py).
-if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Build "SFX_W9.BIN")) -or -not (Test-Path -LiteralPath (Join-Path $Generated "sfx_runtime.h")) -or
+# Sound effects and motion events (tools/gen_sfx.py).
+if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Build "SFX_W9.BIN")) -or -not (Test-Path -LiteralPath (Join-Path $Build "SFX_EN00.BIN")) -or -not (Test-Path -LiteralPath (Join-Path $Generated "sfx_runtime.h")) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\gen_sfx.py")).LastWriteTime -gt (Get-Item -LiteralPath (Join-Path $Generated "sfx_runtime.h")).LastWriteTime) {
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_sfx.py"), $Iso.FullName, "--output", $Build, "--header", (Join-Path $Generated "sfx_runtime.h"))
