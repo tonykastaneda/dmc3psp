@@ -13,5 +13,11 @@ void sfx_room(int room);
 void sfx_floor(int material);
 /* The room's bank (the game's type 8): the table's id, played with a bank (its program offset; the crest switch's 0x20). */
 void sfx_play_room(int id, int bank, float pan, float volume);
+/* Type 7: per-enemy program offsets and logical IDs shared by script and code events. */
+void sfx_enemy_prepare(int bank);
+void sfx_enemy_mission(void);
+void sfx_enemy(int bank, int id);
+void sfx_enemy_motion(int track, int motion, float from, float to);
+void sfx_enemy_stats(int out[3]);
 void sfx_step_stats(int out[5]);   /* tests: steps played, the last one's material, steps unplayable, room sounds played, unplayable */
 #endif

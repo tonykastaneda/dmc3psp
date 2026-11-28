@@ -20,7 +20,7 @@
 typedef struct { unsigned short sample; unsigned char volume, pan; float step; short next; short pad; } SfxId;
 typedef struct { unsigned int offset, size; } SfxSample;
 typedef struct {
-    int active;
+    int active, bank;
     const unsigned char *data;
     unsigned int size, frame;     /* bytes; the frame (16 bytes) being played */
     float pos;                    /* within the frame's 28 samples */
@@ -41,8 +41,10 @@ typedef struct {
 #define ROOM_IDS 180
 static const char *const bank_files[SFX_BANKS] = {"SFX_SYS.BIN", "SFX_DANTE.BIN", "SFX_W0.BIN", "SFX_W1.BIN",
     "SFX_W2.BIN", "SFX_W3.BIN", "SFX_W4.BIN", "SFX_W5.BIN", "SFX_W6.BIN", "SFX_W7.BIN", "SFX_W8.BIN", "SFX_W9.BIN"};
-static Bank banks[SFX_BANKS + 1];   /* + the room's footsteps (SFX_ST<room>.BIN, sfx_room) */
-#define BANK_ROOM SFX_BANKS
+enum { BANK_ROOM = SFX_BANKS, BANK_ENEMY, BANK_COUNT = BANK_ENEMY + SFX_ENEMY_BANKS };
+static Bank banks[BANK_COUNT];
+static signed char enemy_bank_state[SFX_ENEMY_BANKS];   /* 0 unopened, 1 ready, -1 unavailable */
+static int enemy_loaded, enemy_played, enemy_missing;
 #define STEP_EVENT 255             /* gen_sfx.py STEP_BANK: an event that's a footstep, its id the foot's kind */
 static char sfx_dir[256];
 static int floor_material, room_open = -1;
@@ -71,7 +73,7 @@ static const unsigned char *sample_data(Bank *b, int s) {
     if (size > CACHE_BYTES) return 0;
     if (pool_used + size > CACHE_BYTES) {
         for (k = 0; k < VOICES; ++k) voices[k].active = 0;
-        for (j = 0; j <= SFX_BANKS; ++j) for (k = 0; k < banks[j].sample_count; ++k) banks[j].cached_at[k] = -1;
+        for (j = 0; j < BANK_COUNT; ++j) for (k = 0; k < banks[j].sample_count; ++k) banks[j].cached_at[k] = -1;
         pool_used = 0;
     }
     sceIoLseek(b->fd, b->body_at + b->samples[s].offset, PSP_SEEK_SET);
@@ -139,6 +141,12 @@ static int mixer_main(SceSize args, void *argp) {
     return 0;
 }
 
+static void bank_close(Bank *b) {
+    if (b->fd > 0) sceIoClose(b->fd);
+    free(b->ids); free(b->samples); free(b->cached_at);
+    memset(b, 0, sizeof *b);
+}
+
 static int bank_open(Bank *b, const char *game_dir, const char *file) {
     char path[300];
     struct { char magic[4]; unsigned int ids, samples, body; } h;
@@ -146,21 +154,24 @@ static int bank_open(Bank *b, const char *game_dir, const char *file) {
     snprintf(path, sizeof path, "%s%s", game_dir, file);
     b->fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     if (b->fd < 0) return 0;
-    if (sceIoRead(b->fd, &h, sizeof h) != (int)sizeof h) return 0;
+    if (sceIoRead(b->fd, &h, sizeof h) != (int)sizeof h) goto fail;
     if (memcmp(h.magic, "SFX2", 4) == 0) {
-        if (sceIoRead(b->fd, b->map, sizeof b->map) != (int)sizeof b->map) return 0;
+        if (sceIoRead(b->fd, b->map, sizeof b->map) != (int)sizeof b->map) goto fail;
         b->mapped = 1;
-    } else if (memcmp(h.magic, "SFX1", 4) != 0) return 0;
+    } else if (memcmp(h.magic, "SFX1", 4) != 0) goto fail;
     b->id_count = (int)h.ids; b->sample_count = (int)h.samples; b->body_at = h.body;
     b->ids = malloc(sizeof(SfxId) * b->id_count);
     b->samples = malloc(sizeof(SfxSample) * b->sample_count);
     b->cached_at = malloc(sizeof(int) * b->sample_count);
-    if (!b->ids || !b->samples || !b->cached_at) return 0;
-    if (sceIoRead(b->fd, b->ids, sizeof(SfxId) * b->id_count) != (int)(sizeof(SfxId) * b->id_count)) return 0;
+    if (!b->ids || !b->samples || !b->cached_at) goto fail;
+    if (sceIoRead(b->fd, b->ids, sizeof(SfxId) * b->id_count) != (int)(sizeof(SfxId) * b->id_count)) goto fail;
     if (sceIoRead(b->fd, b->samples, sizeof(SfxSample) * b->sample_count) != (int)(sizeof(SfxSample) * b->sample_count))
-        return 0;
+        goto fail;
     for (k = 0; k < b->sample_count; ++k) b->cached_at[k] = -1;
     return 1;
+fail:
+    bank_close(b);
+    return 0;
 }
 
 int sfx_init(const char *game_dir) {
@@ -170,7 +181,7 @@ int sfx_init(const char *game_dir) {
     pool = memalign(64, CACHE_BYTES);
     if (!pool) return 0;
     for (k = 0; k < SFX_BANKS; ++k)
-        if (!bank_open(&banks[k], game_dir, bank_files[k])) { banks[k].id_count = banks[k].sample_count = 0; if (!k) goto fail; }
+        if (!bank_open(&banks[k], game_dir, bank_files[k]) && !k) goto fail;
     channel = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, CHUNK, PSP_AUDIO_FORMAT_STEREO);
     if (channel < 0) goto fail;
     lock = sceKernelCreateSema("sfx", 0, 1, 1, NULL);
@@ -185,10 +196,10 @@ fail:
 }
 
 /* One id of a bank and those it chains to. pan: -1 left to 1 right, added to its own. */
-void sfx_play_bank(int bank, int id, float pan, float volume) {
-    int guard;
+static int play_bank(int bank, int id, float pan, float volume) {
+    int guard, played = 0;
     Bank *b;
-    if (!ready || bank < 0 || bank > SFX_BANKS) return;
+    if (!ready || bank < 0 || bank >= BANK_COUNT) return 0;
     b = &banks[bank];
     sceKernelWaitSema(lock, 1, 0);
     for (guard = 0; guard < 4 && id >= 0 && id < b->id_count; ++guard) {
@@ -207,13 +218,18 @@ void sfx_play_bank(int bank, int id, float pan, float volume) {
                 v->left = (int)(gain * (p > 0.0f ? 1.0f - p : 1.0f) * 32768.0f);
                 v->right = (int)(gain * (p < 0.0f ? 1.0f + p : 1.0f) * 32768.0f);
                 v->active = 1;
+                v->bank = bank;
+                played = 1;
             }
         }
         if (e->next < 0 || e->next == id) break;
         id = e->next;
     }
     sceKernelSignalSema(lock, 1);
+    return played;
 }
+
+void sfx_play_bank(int bank, int id, float pan, float volume) { play_bank(bank, id, pan, volume); }
 
 void sfx_play(int id, float pan, float volume) { sfx_play_bank(SFX_BANK_SYS, id, pan, volume); }
 
@@ -224,20 +240,70 @@ void sfx_room(int room) {
     int k;
     if (!ready || room == room_open) return;
     sceKernelWaitSema(lock, 1, 0);
-    for (k = 0; k < VOICES; ++k) if (voices[k].active && b->sample_count) voices[k].active = 0;   /* they may read it */
-    if (b->fd > 0) sceIoClose(b->fd);
-    free(b->ids); free(b->samples); free(b->cached_at);
-    memset(b, 0, sizeof *b);
+    for (k = 0; k < VOICES; ++k) if (voices[k].bank == BANK_ROOM) voices[k].active = 0;
+    bank_close(b);
     room_open = room;
-    snprintf(file, sizeof file, "SFX_ST%03d.BIN", room);
-    if (room < 0 || !bank_open(b, sfx_dir, file)) {
-        if (b->fd > 0) sceIoClose(b->fd);
-        free(b->ids); free(b->samples); free(b->cached_at);
-        memset(b, 0, sizeof *b);
+    if (room >= 0) {
+        snprintf(file, sizeof file, "SFX_ST%03d.BIN", room);
+        bank_open(b, sfx_dir, file);
     }
     sceKernelSignalSema(lock, 1);
 }
 void sfx_floor(int material) { floor_material = material; }
+
+/* Type 7 banks are kept from first use until a new mission starts. Only their index is resident. */
+void sfx_enemy_prepare(int bank) {
+    char file[32];
+    if (!ready || bank < 0 || bank >= SFX_ENEMY_BANKS || enemy_bank_state[bank]) return;
+    snprintf(file, sizeof file, "SFX_EN%02d.BIN", bank);
+    sceKernelWaitSema(lock, 1, 0);
+    if (bank_open(&banks[BANK_ENEMY + bank], sfx_dir, file)) {
+        enemy_bank_state[bank] = 1;
+        ++enemy_loaded;
+    } else enemy_bank_state[bank] = -1;
+    sceKernelSignalSema(lock, 1);
+}
+
+void sfx_enemy_mission(void) {
+    int i;
+    if (!ready) return;
+    sceKernelWaitSema(lock, 1, 0);
+    for (i = 0; i < VOICES; ++i) if (voices[i].bank >= BANK_ENEMY) voices[i].active = 0;
+    for (i = BANK_ENEMY; i < BANK_COUNT; ++i) bank_close(&banks[i]);
+    memset(enemy_bank_state, 0, sizeof enemy_bank_state);
+    enemy_loaded = enemy_played = enemy_missing = 0;
+    sceKernelSignalSema(lock, 1);
+}
+
+void sfx_enemy(int bank, int id) {
+    if (!ready || bank < 0 || bank >= SFX_ENEMY_BANKS) return;
+    sfx_enemy_prepare(bank);
+    if (id >= 20) id += sfx_enemy_base[bank] - 20;   /* FUN_0033ee10 */
+    if (play_bank(BANK_ENEMY + bank, id, 0.0f, 1.0f)) ++enemy_played;
+    else ++enemy_missing;
+}
+
+void sfx_enemy_motion(int track, int motion, float from, float to) {
+    unsigned key, lo = 0, hi = sizeof sfx_enemy_events / sizeof *sfx_enemy_events;
+    if (!ready || track < 0 || track >= SFX_ENEMY_BANKS || motion < 0 || motion >= SFX_ENEMY_MOTION_SLOTS) return;
+    key = (unsigned)track * SFX_ENEMY_MOTION_SLOTS + (unsigned)motion;
+    while (lo < hi) {
+        unsigned mid = lo + (hi - lo) / 2;
+        if (sfx_enemy_events[mid].key < key) lo = mid + 1;
+        else hi = mid;
+    }
+    for (; lo < sizeof sfx_enemy_events / sizeof *sfx_enemy_events; ++lo) {
+        const SfxEnemyEvent *ev = &sfx_enemy_events[lo];
+        if (ev->key != key || ev->frame > to) break;
+        if (ev->frame > from) sfx_enemy(ev->bank, ev->id);
+    }
+}
+
+void sfx_enemy_stats(int out[3]) {
+    out[0] = enemy_loaded;
+    out[1] = enemy_played;
+    out[2] = enemy_missing;
+}
 
 /* FUN_0033ef00: a step of kind 0-3 plays rand(2) + 2 kind, kinds 4 and 5 ids 8 and 9, on the program of the floor's
  * material (none on material 0). */

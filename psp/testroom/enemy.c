@@ -15,6 +15,7 @@
 
 #include "cloth.h"
 #include "motion.h"
+#include "sfx.h"
 #include "player.h"
 #include "stage.h"
 #include "vanguard.h"
@@ -179,6 +180,7 @@ typedef struct {
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
     unsigned int wall_flags;
     float chess_shake;
+    int sound_motion;
     int ar_flash;                  /* pedestal flash on his own sword */
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
@@ -647,6 +649,7 @@ static void spawn_one_body(int kind, float x, float z) {
     e->veil = 0.0f;
     e->shade = 0.0f;
     e->chess_shake = 0.0f;
+    e->sound_motion = -1;
     e->bullet_hp = 0.0f;
     e->active = 1;
     if (kind == ENEMY_ENIGMA) { enigma_spawn(); return; }
@@ -686,11 +689,48 @@ static void spawn_one(int kind, float x, float z) {
 }
 /* A room's script spawns this class: a boss's model buffers are made now, during the room load, not at his spawn
  * (21-26 ms on the PSP's clock the first time: textures copied and swizzled). */
+/* Native type-7 program offsets, by the runtime kind (FUN_00359da0 and the boss slots). */
+static int enemy_sound_bank(int kind) {
+    if (kind <= ENEMY_GREED) return 0;
+    switch (kind) {
+    case ENEMY_ABYSS: return 6;
+    case ENEMY_ENVY: return 7;
+    case ENEMY_VANGUARD: return 8;
+    case ENEMY_ARACHNE: return 10;
+    case ENEMY_FALLEN: return 11;
+    case ENEMY_DULLAHAN: return 12;
+    case ENEMY_ENIGMA: return 13;
+    case ENEMY_GOYLE: return 14;
+    case ENEMY_SOUL: return 16;
+    case ENEMY_PAWN: return 17;
+    case ENEMY_KNIGHT: return 18;
+    case ENEMY_BISHOP: return 19;
+    case ENEMY_ROOK: return 20;
+    case ENEMY_QUEEN: return 21;
+    case ENEMY_KING: return 22;
+    case ENEMY_GIGAPEDE: return 23;
+    case ENEMY_CERBERUS: return 25;
+    case ENEMY_AGNI: case ENEMY_RUDRA: return 26;
+    case ENEMY_NEVAN: return 28;
+    case ENEMY_GERYON: return 29;
+    case ENEMY_BEOWULF: return 30;
+    case ENEMY_DOPPELGANGER: return 31;
+    case ENEMY_ARKHAM: return 32;
+    case ENEMY_LADY: return 34;
+    case ENEMY_VERGIL: return 35;
+    case ENEMY_JESTER: return 37;
+    default: return -1;
+    }
+}
+
+static void enemy_sound(int id) { sfx_enemy(enemy_sound_bank(e->kind), id); }
+
 static unsigned int boss_preload_us[6];
 void enemy_preload_class(int spawn_class) {
-    int b = boss_slot(enemy_kind_for_class(spawn_class));
+    int kind = enemy_kind_for_class(spawn_class), b = boss_slot(kind);
     unsigned int t0 = sceKernelGetSystemTimeLow();
-    switch (enemy_kind_for_class(spawn_class)) {
+    sfx_enemy_prepare(enemy_sound_bank(kind));
+    switch (kind) {
     case ENEMY_VERGIL: vergil_boss_data_load(); break;
     case ENEMY_CERBERUS: cerberus_boss_data_load(); break;
     case ENEMY_GERYON: geryon_boss_data_load(); break;
@@ -1157,6 +1197,10 @@ static const ScriptBank *script_bank(void) {
 static int script_event;   /* the last script event the runner met this frame, + 1 (0: none) */
 static const EnemyAiOp *script_ops(void) { const ScriptBank *k = script_bank(); return k ? k->ops : e->kind == ENEMY_ENVY ? envy_ai_ops : e->kind == ENEMY_ABYSS ? abyss_ai_ops : enemy_ai_ops; }
 
+static void enemy_script_sound(float from, float to) {
+    if (e->sound_motion >= 0) sfx_enemy_motion(enemy_sound_bank(e->kind), e->sound_motion, from, to);
+}
+
 static void script_play_op(const EnemyAiOp *op) {
     int m, blend = op->c & 0xff;
     if (script_bank()) {
@@ -1197,6 +1241,8 @@ static void script_play_op(const EnemyAiOp *op) {
     e->motion = m;
     e->frame = op->b < 0 ? 0.0f : (float)op->b;
     e->loop = (unsigned char)(op->c >> 8);
+    e->sound_motion = op->a;
+    enemy_script_sound(e->frame - 0.5f, e->frame);
 }
 
 static void script_run(void) {
@@ -1258,6 +1304,8 @@ static void script_tick(float f, float root[3]) {
     motion_root(m, before, a);
     if (e->loop) {
         if (e->frame > m->end_frame) {
+            enemy_script_sound(before, m->end_frame);
+            before = m->loop_start - 0.5f;
             motion_root(m, m->end_frame, b);
             for (k = 0; k < 3; ++k) root[k] = b[k] - a[k];
             e->frame = motion_wrap(m, e->frame);
@@ -1265,10 +1313,12 @@ static void script_tick(float f, float root[3]) {
         }
         motion_root(m, e->frame, b);
         for (k = 0; k < 3; ++k) root[k] += b[k] - a[k];
+        enemy_script_sound(before, e->frame);
     } else {
         float stop = e->stop < 0 ? m->end_frame : (float)e->stop;
         int passed = e->frame > stop;
         motion_root(m, passed ? stop : e->frame, b);
+        enemy_script_sound(before, passed ? stop : e->frame);
         for (k = 0; k < 3; ++k) root[k] = b[k] - a[k];
         if (passed) {
             if (e->stop_finish) { e->frame = stop; e->done = 1; }
@@ -4340,6 +4390,7 @@ static void jester_hit(HitKind kind) {
 static void chess_landing(float duration) {
     e->chess_shake = duration;
     nfx_spawn_p(NFX_STATIC, 44, e->pos, e->yaw, 0);
+    enemy_sound(0x14);
 }
 
 /* FUN_002f17a0: the receiver's element and attack-family percentages multiply the input record.

@@ -56,7 +56,7 @@ The effects are banks of SPU ADPCM samples that the game's own EE code plays (th
   callers pass are its filled records]. The menus play 2 as the cursor moves, 3 on a choice and 4 going back
   (`00415290`); an orb plays 0 (sizes below 3) or 1 as it's taken (`FUN_002f3750`).
 
-**The other types** (not ported yet; what's known):
+**Sound types and room loading**
 
 - Dante's weapon and footstep sounds come from his motion definitions' timed events (`FUN_00255d30`; `tools/motion_scripts.py`
   decodes them): 0x30 plays type byte 2 with id byte 3 at his position (his are type 1: ids 0, 2, 5, 36, 44 ...); 0x31
@@ -64,13 +64,10 @@ The effects are banks of SPU ADPCM samples that the game's own EE code plays (th
   +0x114 bytes giving slots 3-6, which `FUN_0033e820` folds into type 2 with the bank's base from `0x5af3c0`: 40,
   80 ... 400); 0x33 a footstep (`FUN_0033ef00`: type 8, ids 0-9 by the foot's kind and the floor's material).
 - A call's bank also offsets the program (`FUN_00302230`'s pairs: index 0 adds to the record's +6): `FUN_0033e820`
-  folds a weapon slot into type 2 and passes the bank there, so type 2's head holds every weapon's programs; where that
-  head is installed isn't found yet (`FUN_0033dff0`'s callers install types 1 and 7; `FUN_0028f490` installs the room's
-  type 7 from its files of kind 6, entries 0xc / 0xd).
-- GDATA 172 holds two tables, 180 ids (all program 0) and 470 (programs 0-5: the type-2 layout, banks of 40 from 40,
-  440 on for direct type-2 calls); 141-152, 165 and 179-205 hold a Head and samples with no table of their own,
-  153-166 and 173-178 a table, Head and samples each. Which of them each type and slot gets (`FUN_001b0020` installs
-  type 1 from a task's file; rooms and the title type 7, the title from GDATA 219) isn't followed yet.
+  folds a weapon slot into type 2 and passes the bank there, so type 2's head holds the equipped weapons' programs.
+  The weapon table is in GDATA 209 and the program packs start at 179.
+- GDATA 172 holds the common room and enemy tables (180 and 470 ids respectively). `FUN_0028f490` installs sound
+  type 7 from the room's kind-6 files. It uses the enemy PAC's own table if present and GDATA 172 entry 1 otherwise.
 In the port, `tools/gen_sfx.py` resolves the system bank into `SFX_SYS.BIN` (per id: the sample, volume, pan, its
 playback step at 44.1 kHz and the id it chains to; then the samples as they are), and `psp/testroom/sfx.c` mixes up to
 eight voices on a hardware channel of its own, decoding the ADPCM as it plays (16-byte frames: a shift, one of five
@@ -101,6 +98,18 @@ material, and `sfx.c` plays Dante's steps from his motions' events (his moves', 
 material under him (`stage_floor_material`). Checked in PPSSPP: running in rooms 000, 100 and 201 plays a step at each
 event on materials 9, 1 and 3, none missing, and charging Mission 3's switch plays its hit, hum and run-down (88 sounds,
 none missing). Enemies' steps aren't hooked (their motions' events aren't read), nor the other gimmicks' sounds.
+
+**Enemy banks** use type 7 and a program offset for the enemy family. `FUN_00359da0` maps an EST to its bank for
+calls from enemy code. `FUN_0033ee10` looks up IDs below 20 directly and translates the rest using the bank's
+base in the executable (0x5af430). Motion events 0x32 and 0x36 supply the same bank and ID. The Hells use bank 0
+from GDATA 141, the Abyss and Envy 6 and 7 from 142 and 143, and chessmen 17–22 from 151 and 152.
+
+At build time, `gen_sfx.py` resolves `SFX_EN<bank>.BIN` from the enemy PACs and exports motion events. A mission
+opens just the bank indices needed as its rooms queue spawns. On-demand spawns can open a bank at their first
+sound. A mission restart releases the indices. Enemy samples share the mixer's existing 192 KiB cache with
+Dante, his weapons and room sounds. The Hells, Abyss, Envy and Knight play sound events in their motion runner,
+including across a loop. Chess landings and royal castles use code events. Motion variants that share a clip use
+the union of its sound events for now. Enemy emitters currently use centered mixing.
 
 ## Cutscenes
 

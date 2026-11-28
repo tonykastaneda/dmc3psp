@@ -43,6 +43,18 @@ OUT_RATE = 44100
 BANKS = (("SYS", (170, 169, 171)), ("DANTE", 173)) + tuple((f"W{w}", ("weapon", w)) for w in range(10))
 EVENT_TYPES = {0: 0, 1: 1}   # the game's sound type -> the port's bank
 WEAPON_TABLE, WEAPON_FILE, WEAPON_BANK = 209, 179, 2   # the port's bank of weapon w: WEAPON_BANK + w
+ENEMY_BASE_TABLE = 0x5AF430
+# The populated program slots in each enemy audio PAC. Chess royals use the same minor-piece slots as pack 151.
+ENEMY_PACKS = {
+    141: (0, 1, 2, 3, 4), 142: (6,), 143: (7,), 144: (8,),
+    145: (10,), 146: (11,), 147: (12,), 148: (13,), 149: (14,),
+    150: (16,), 151: (17, 18, 19, 20), 152: (21, 22),
+    153: (23,), 154: (25,), 155: (26,), 157: (28,), 158: (29,),
+    159: (30,), 160: (31,), 161: (32,), 162: (34,), 163: (35,), 164: (37,),
+}
+ENEMY_BANK_COUNT = 38
+ENEMY_MOTION_COUNT = 512
+ENEMY_MOTIONS = {0: (117, 38), 6: (118, 38), 7: (119, 38), 18: (127, 9)}
 STEP_BANK = 255   # an event that's a footstep (sfx.c picks the room bank's id by the floor's material)
 
 
@@ -81,6 +93,29 @@ def motion_events(script):
                     out.add((name, ev["frame"], STEP_BANK, raw[2]))
                 elif ev["op"] == 0x37 and len(raw) > 3 and raw[3] <= 5:
                     out.add((name, ev["frame"], STEP_BANK, raw[3]))
+    return sorted(out)
+
+
+def enemy_motion_events(script):
+    """Sound events (0x32, and 0x36 on a bone) keyed by the layer-zero motion slot."""
+    base = motion_scripts.u16(script, 2)
+    out = set()
+    for g in range(motion_scripts.u16(script, base) // 2):
+        offset = motion_scripts.u16(script, base + 2 * g)
+        if offset == 0xFFFF:
+            continue
+        group = base + offset
+        for n in range(motion_scripts.u16(script, group) // 2):
+            if motion_scripts.u16(script, group + 2 * n) == 0xFFFF:
+                continue
+            md = motion_scripts.motion_def(script, base, g, n)
+            layer = next((l for l in md["layers"] if l["layer"] == 0), None)
+            if layer is None or layer["motion"] >= ENEMY_MOTION_COUNT:
+                continue
+            for ev in md["events"]:
+                if ev["op"] in (0x32, 0x36):
+                    raw = bytes.fromhex(ev["raw"])
+                    out.add((layer["motion"], ev["frame"], raw[2], raw[3]))
     return sorted(out)
 
 
@@ -194,6 +229,30 @@ def room_footsteps(iso, read, output):
     return done
 
 
+def write_bank(path, ids, vagi, body):
+    id_rows = b"".join(struct.pack("<HBBfh2x", 0xFFFF if v is None else v, vol, pan, step, nxt)
+                       for v, vol, pan, step, nxt in ids)
+    sample_rows = b"".join(struct.pack("<2I", off, size) for off, size, _, _ in vagi)
+    at = 16 + len(id_rows) + len(sample_rows)
+    header = struct.pack("<4s3I", b"SFX1", len(ids), len(vagi), at)
+    path.write_bytes(header + id_rows + sample_rows + body)
+    used = sum(1 for v, *_ in ids if v is not None)
+    print(f"{path.name}: {len(ids)} ids ({used} playable), {len(vagi)} samples, {len(body)} bytes")
+
+
+def enemy_banks(exe, read, output):
+    """Resolve type-7 program offsets using a PAC's local dbsT, or common GDATA 172 entry 1."""
+    common = pac_list(read(STEP_TABLE))[1]
+    for slot, banks in ENEMY_PACKS.items():
+        local, head, body = pac_list(read(slot))[:3]
+        table = local if local[:4] == b"dbsT" else common
+        programs, smpl, vagi = parse_head(head)
+        for bank in banks:
+            ids = resolve(table, programs, smpl, vagi, program_offset=bank)
+            write_bank(output / f"SFX_EN{bank:02d}.BIN", ids, vagi, body)
+    return struct.unpack_from(f"<{ENEMY_BANK_COUNT}I", exe, ENEMY_BASE_TABLE - EXE_BASE)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("iso", type=Path)
@@ -217,23 +276,26 @@ def main():
                 table, head, body = pac_list(read(source))[:3]
             programs, smpl, vagi = parse_head(head)
             ids = resolve(table, programs, smpl, vagi, first, count, offset)
-            header = struct.pack("<4s3I", b"SFX1", len(ids), len(vagi), 0)
-            id_rows = b"".join(struct.pack("<HBBfh2x", 0xFFFF if v is None else v, vol, pan, step, nxt)
-                               for v, vol, pan, step, nxt in ids)
-            sample_rows = b"".join(struct.pack("<2I", off, size) for off, size, _, _ in vagi)
-            at = len(header) + len(id_rows) + len(sample_rows)
-            header = struct.pack("<4s3I", b"SFX1", len(ids), len(vagi), at)
-            path = args.output / f"SFX_{name}.BIN"
-            path.write_bytes(header + id_rows + sample_rows + body)
-            used = sum(1 for v, *_ in ids if v is not None)
-            print(f"{path.name}: {len(ids)} ids ({used} playable), {len(vagi)} samples, {len(body)} bytes")
-        rooms = room_footsteps(iso, read, args.output)
+            write_bank(args.output / f"SFX_{name}.BIN", ids, vagi, body)
+        enemy_ids = enemy_banks(iso.read_file("SLUS_213.61"), read, args.output)
+        enemy_events = [(track * ENEMY_MOTION_COUNT + m, f, b, i)
+                        for track, (slot, chunk) in sorted(ENEMY_MOTIONS.items())
+                        for m, f, b, i in enemy_motion_events(pac_list(read(slot))[chunk])]
+        room_footsteps(iso, read, args.output)
     lines = ["/* Generated by tools/gen_sfx.py: Dante's motion sound events (FUN_00255d30 ops 0x30 / 0x34). */",
              "#pragma once",
              "typedef struct { const char *motion; unsigned short frame; unsigned char bank, id; } SfxEvent;",
              f"#define SFX_EVENT_COUNT {len(events)}",
              "static const SfxEvent sfx_events[SFX_EVENT_COUNT] = {"]
     lines += [f'    {{"{m}", {f}, {b}, {i}}},' for m, f, b, i in events]
+    lines += ["};",
+              f"#define SFX_ENEMY_BANKS {ENEMY_BANK_COUNT}",
+              f"#define SFX_ENEMY_MOTION_SLOTS {ENEMY_MOTION_COUNT}",
+              "static const unsigned short sfx_enemy_base[SFX_ENEMY_BANKS] = {" +
+              ", ".join(map(str, enemy_ids)) + "};",
+              "typedef struct { unsigned short key, frame; unsigned char bank, id; } SfxEnemyEvent;",
+              "static const SfxEnemyEvent sfx_enemy_events[] = {"]
+    lines += [f"    {{{m}, {f}, {b}, {i}}}," for m, f, b, i in enemy_events]
     lines.append("};")
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.write_text("\n".join(lines) + "\n", encoding="ascii")
