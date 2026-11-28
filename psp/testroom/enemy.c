@@ -4568,7 +4568,7 @@ static int ar_hop_run(int n, float tx, float tz, float f, ArBrain *b, float d, i
             e->ar_sub = 0x1f;
             ar_play(h->scripts[3]);
             ar_still();
-            fx_dust(at);
+            nfx_spawn_p(NFX_AGNI_RUDRA, 44, at, e->yaw, 0);
             return 0;
         }
         break;
@@ -4664,7 +4664,7 @@ static void ar_stun(float f, ArBrain *b, float d, int sector) {
     case 0x32:
         if (ar_landed()) {
             float at[3] = {e->pos[0], e->floor_y, e->pos[2]};
-            ar_play(49); ar_still(); fx_dust(at);
+            ar_play(49); ar_still(); nfx_spawn_p(NFX_AGNI_RUDRA, 44, at, e->yaw, 0);
             e->ar_attacked = 1;
             e->step = 0x3c;
         }
@@ -4681,7 +4681,7 @@ static void ar_stun(float f, ArBrain *b, float d, int sector) {
 
 /* States 56 and 65, the leap at Dante (FUN_003a94c0): 56 crouches first (74, turning 0x800, still); the spring (75) at
  * 45 up, slowing 2 a frame; in the air (76) past the top falling 3 a frame to 30, turning 0xc0 (0x5b74b0 + 0x100); ahead
- * at 10 to 30 by how far he is (10 with Dante beside); landed, the landing (77; dust, effect 0x2e5), then idle. */
+ * at 10 to 30 by how far he is (10 with Dante beside); landed, script 77 and effect V0x2e5, then idle. */
 static void ar_pounce(float f, float px, float pz, float d, int sector) {
     const float turn = 0x800 * AR_ANGLE;
     switch (e->step) {
@@ -4709,7 +4709,8 @@ static void ar_pounce(float f, float px, float pz, float d, int sector) {
     case 0x1e:
         if (ar_landed()) {
             float at[3] = {e->pos[0], e->floor_y, e->pos[2]};
-            ar_play(77); ar_still(); fx_dust(at);
+            ar_play(77); ar_still();
+            giga_note("ar_pounce_land", e->kind, nfx_spawn(NFX_AGNI_RUDRA, 0x2e5, at, e->yaw, 0) != 0);
             e->step = 0x29;
             return;
         }
