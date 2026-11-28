@@ -175,6 +175,7 @@ typedef struct {
     unsigned char ar_air;           /* off the floor by his own fall (not Enemy.air: the walls pass checks an airborne
                                        body at its floor's height too, which boxes him in on his pedestal) */
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
+    int ar_flash;                  /* pedestal flash on his own sword */
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
     unsigned char encounter;        /* the Jester: which of his three fights (+0x481e, the spawn record's op 8) */
@@ -4730,8 +4731,30 @@ static void ar_pounce(float f, float px, float pz, float d, int sector) {
     }
 }
 
+static void ar_flash(int start, int rudra) {
+    int bone = kind_hand[e->kind], axis;
+    const float (*r)[3] = world_rot[bone].m;
+    const float *t = world_pos[bone];
+    float at[3], axes[3][3], c = cosf(e->yaw), s = sinf(e->yaw);
+    if (!start && !nfx_alive(e->ar_flash)) return;
+    evaluate_pose();
+    at[0] = e->pos[0] + c * t[0] + s * t[2];
+    at[1] = e->pos[1] + t[1];
+    at[2] = e->pos[2] + c * t[2] - s * t[0];
+    for (axis = 0; axis < 3; ++axis) {
+        axes[0][axis] = c * r[0][axis] + s * r[2][axis];
+        axes[1][axis] = r[1][axis];
+        axes[2][axis] = c * r[2][axis] - s * r[0][axis];
+    }
+    if (start) {
+        e->ar_flash = nfx_spawn(NFX_AR_PEDESTAL, rudra ? 0x3b4 : 0x3b3, at, e->yaw, 0);
+        giga_note("ar_pedestal_flash", rudra, e->ar_flash != 0);
+    }
+    nfx_set_frame(e->ar_flash, at, axes);
+}
+
 /* States 59 / 60 on his own pedestal, taking up both swords (FUN_003aa180 0 / 1): facing the room (78 / 79); at 110
- * frames his sword's flash (FUN_003ac670: effect 0x3b3 / 0x3b4 and sound 0x59, not shown); at 173, 215 more, then the
+ * frames his sword's flash (FUN_003ac670: V0x3b3 / V0x3b4; sound 0x59 is unported); at 173, 215 more, then the
  * call (80 / 81) and 95 more; at its frame 112 he holds both swords (+0x2f40 = 2, the survivor's parameter block
  * 0x61a760) and leaves the pair's brain (+0x2ee7 = 0); then (82 / 83), at its frame 300 set at the pedestal's front
  * edge (y 939) with both swords charged; when it ends, the leap at Dante (56). */
@@ -4747,9 +4770,10 @@ static void ar_pedestal(float f, ArBrain *b) {
         return;
     case 10:
         e->ar_c30 -= f;
-        if ((e->ar_c34 -= f) <= 0.0f) e->step = 11;
+        if ((e->ar_c34 -= f) <= 0.0f) { ar_flash(1, p); e->step = 11; }
         return;
     case 11:
+        ar_flash(0, p);
         if ((e->ar_c30 -= f) <= 0.0f) { e->ar_c30 = 215.0f; e->step = 0x14; }
         return;
     case 0x14:
