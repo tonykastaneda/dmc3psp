@@ -175,6 +175,7 @@ typedef struct {
     unsigned char ar_air;           /* off the floor by his own fall (not Enemy.air: the walls pass checks an airborne
                                        body at its floor's height too, which boxes him in on his pedestal) */
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
+    unsigned int wall_flags;
     int ar_flash;                  /* pedestal flash on his own sword */
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
@@ -470,13 +471,13 @@ static float spawn_search_y = 2000.0f;
 static int vergil_floor(float x, float y, float z, float *out) { return floor_under(x, y - 200.0f, z, out); }
 void enemy_spawn_height(float y) { spawn_search_y = y + 100.0f; }
 
-static void body_wall(float *x, float *z, float y, float radius) {
+static void body_wall(float *x, float *z, float y, float radius, unsigned int *contact) {
     int k;
     /* The stage query has a bounded triangle pass. At corners, another plane
      * can reintroduce a contact already visited in that pass. */
     for (k = 0; k < 4; ++k) {
         float ox = *x, oz = *z;
-        stage_collide(x, z, y, radius);
+        stage_collide_flags(x, z, y, radius, contact);
         if (fabsf(*x-ox)+fabsf(*z-oz) < 0.01f) break;
     }
 }
@@ -488,7 +489,7 @@ static void spawn_site(float *x, float *z) {
     int ring, k;
     if (!stage_loaded()) return;
     if (floor_under(cx, spawn_search_y, cz, &ground)) {
-        body_wall(&cx, &cz, ground, ENEMY_RADIUS);
+        body_wall(&cx, &cz, ground, ENEMY_RADIUS, NULL);
         if (floor_under(cx, spawn_search_y, cz, &ground)) { *x = cx; *z = cz; return; }
     }
     for (ring = 1; ring <= 16; ++ring) {
@@ -496,7 +497,7 @@ static void spawn_site(float *x, float *z) {
             float a = (float)k * (2*PI/32);
             cx = *x+sinf(a)*(float)(ring*64); cz = *z+cosf(a)*(float)(ring*64);
             if (!floor_under(cx, spawn_search_y, cz, &ground)) continue;
-            body_wall(&cx, &cz, ground, ENEMY_RADIUS);
+            body_wall(&cx, &cz, ground, ENEMY_RADIUS, NULL);
             if (!floor_under(cx, spawn_search_y, cz, &ground)) continue;
             *x = cx; *z = cz;
             return;
@@ -2480,6 +2481,7 @@ static void update_one(float dt, float px, float py, float pz) {
  * root-motion lunges and reactions. It runs after their individual brains.
  * The boss modules with independent positions keep their own authored solvers. */
 static void body_move(Enemy *a, float x, float y, float z) {
+    unsigned int *contact = a->kind == ENEMY_QUEEN || a->kind == ENEMY_KING ? &a->wall_flags : NULL;
     float radius = body_radius(a);
     float dx = x-a->pos[0], dz = z-a->pos[2], dy = y-a->pos[1];
     float cx = a->pos[0], cz = a->pos[2], old_y = a->pos[1], ground;
@@ -2493,12 +2495,12 @@ static void body_move(Enemy *a, float x, float y, float z) {
         float nx = cx+dx/steps, nz = cz+dz/steps;
         float sy = old_y+dy*(float)s/steps;
         if (stage_loaded()) {
-            body_wall(&nx, &nz, sy, radius);
+            body_wall(&nx, &nz, sy, radius, contact);
             /* Arena wall footprints also constrain launches and flying actors.
              * Otherwise a launch clears a low door barrier and lands trapped
              * in its sealed pocket (Trial of Wisdom's north doorway). */
             if (body_airborne(a) && sy > a->floor_y+5)
-                body_wall(&nx,&nz,a->floor_y,radius);
+                body_wall(&nx,&nz,a->floor_y,radius,contact);
             /* Open collision edges are often lower than a launched enemy.
              * Keep its footprint over the arena, even above those edge walls. */
             if (!floor_under(nx, fmaxf(old_y,y), nz, &ground) &&
@@ -2515,9 +2517,9 @@ static void body_move(Enemy *a, float x, float y, float z) {
         int k;
         for (k = 0; k < 3; ++k) {
             float before = a->pos[1];
-            body_wall(&a->pos[0], &a->pos[2], a->pos[1],radius);
+            body_wall(&a->pos[0], &a->pos[2], a->pos[1],radius,contact);
             if (body_airborne(a) && a->pos[1] > a->floor_y+5)
-                body_wall(&a->pos[0],&a->pos[2],a->floor_y,radius);
+                body_wall(&a->pos[0],&a->pos[2],a->floor_y,radius,contact);
             if (floor_under(a->pos[0],a->pos[1],a->pos[2],&ground)) {
                 a->floor_y = ground;
                 if (a->pos[1] < ground || grounded) a->pos[1] = ground;
@@ -2736,6 +2738,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         e = &enemies[i];
         was_x = e->pos[0]; was_y = e->pos[1]; was_z = e->pos[2];
         update_one(dt, px, py, pz);
+        e->wall_flags = 0;
         if (e->active && e->kind < ENEMY_KIND_COUNT && enemy_models[e->kind].cloth_count) {
             e->cloth_frames += dt * 60.0f;   /* the chains step at the game's 60 fps (FUN_003b38e0, once a frame) */
             if (e->cloth_frames > 4.0f) e->cloth_frames = 4.0f;

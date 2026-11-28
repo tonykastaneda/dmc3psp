@@ -65,6 +65,9 @@ void stage_add_box(float x, float y, float z, float hx, float hy, float hz, floa
 /* Push a vertical capsule (feet at y, height ~180) out of the stage's
  * collision walls; returns 1 if it moved. */
 int stage_collide(float *x, float *z, float y, float radius);
+/* As stage_collide, OR'ing the flags of the authored triangles that caused a push. */
+int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int *contact);
+int stage_has_hit_flags(void);
 /* First hit of segment a->b against collision walls/floors: *t in [0, 1]. */
 int stage_raycast(const float a[3], const float b[3], float *t);
 /* Read-only native triangle / oriented model-bounds intersection. */

@@ -288,7 +288,8 @@ def parse_hits(data: bytes):
         r = base + 56 * i
         v = struct.unpack_from("<9f", data, r + 4)
         n = struct.unpack_from("<4f", data, r + 40)
-        tris.append(v + n + (data[r],))   # byte 0: the surface's material (a footstep's program in the room's bank)
+        flags = struct.unpack_from("<I", data, r)[0]
+        tris.append(v + n + (flags & 0xFF, flags))   # low byte: the sound material
     return tris
 
 
@@ -807,6 +808,9 @@ def main() -> None:
     # Each collision triangle's material (HITS record byte 0), walls then floors: footsteps pick their sound by it.
     materials_offset = align(blob)
     blob += bytes(int(t[13]) & 0xFF if len(t) > 13 else 0 for t in hit_walls + hit_floors)
+    flags_offset = align(blob)
+    for t in hit_walls + hit_floors:
+        blob += struct.pack("<I", t[14] if len(t) > 14 else 0)
     align(blob)
 
     ground = [b for b in batches if not (len(b) > 5 and b[5])] or batches   # the stage's bounds leave its sky out
@@ -814,7 +818,7 @@ def main() -> None:
     all_y = [v[1] for b in ground for t in b[2] for v in t]
     all_z = [v[2] for b in ground for t in b[2] for v in t]
     struct.pack_into("<4I", blob, 0x80, hits_offset, len(hit_walls), len(hit_floors), wall_grid)
-    struct.pack_into("<2I", blob, 0x90, hfloor_grid, materials_offset)
+    struct.pack_into("<3I", blob, 0x90, hfloor_grid, materials_offset, flags_offset)
     struct.pack_into("<4s7I4f6f6I2f2I", blob, 0, b"STG1", 3,
                      len(textures), len(batches), first, len(floor), gw, gh,
                      sx, sy, sz, math.radians(syaw),

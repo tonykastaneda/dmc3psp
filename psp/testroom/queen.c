@@ -107,6 +107,7 @@ static void queen_charge(QueenBrain *q, float f, float dx, float dz, float (*uni
         float diff = wrap(q->charge_yaw - b->yaw), step = turn_deg[b->rank] * f * (QUEEN_PI / 180.0f);
         if (fabsf(diff) <= step) {
             b->yaw = q->charge_yaw;
+            q->lane = 30.0f;
             b->events |= QUEEN_EV_WINDUP;
             royal_motion(b, 3);
             b->sub = 4;
@@ -124,6 +125,7 @@ static void queen_charge(QueenBrain *q, float f, float dx, float dz, float (*uni
             b->events |= QUEEN_EV_CHARGE;
             royal_motion(b, 7);
             b->timer = charge_base + charge_spread * unit();
+            q->lane = b->timer * 0.5f;
             b->wall = 0;
             b->sub = 6;
         }
