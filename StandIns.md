@@ -82,12 +82,12 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 ## Enemies
 
 - **Seven Hells**: the Wrath's blast uses the port's explosion effect and tests Dante at its feet; friendly fire and its attachment matrix remain unported. ENEMY_AI.md, GAME_FLOW.md.
-- **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), at fixed difficulty 0. Knight 36, Bishop 37
+- **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), with a live base difficulty clock. Knight 36, Bishop 37
   and Rook 38 use native moves / attacks (docs/CHESS.md); received-hit scaling, effect attachment matrices, the Bishop's
-  global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn) and fixed rank remain
-  approximations. `enemy.c`, GAME_FLOW.md (Missions 14, 18).
+  global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn), and some fixed
+  rank-zero movement parameters remain approximations. The difficulty clock uses the base rate and omits retries. `enemy.c`, GAME_FLOW.md (Missions 14, 18).
 - **The Damned Queen and King** (EST 39 / 40, `queen.c`, `king.c`, `royal.c`, `royal.inc`; docs/CHESS_ROYALS_SPEC.md):
-  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rank 0 always; rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; the landing / hit shakes (FUN_0040a2a0) and
+  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; the landing / hit shakes (FUN_0040a2a0) and
   their sounds (banks 0x15 / 0x16) aren't played; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
   death (CEm017's 0x406d50) is a 60-frame sink; damage taken is the port's 1 / 2 a hit.

@@ -10,7 +10,7 @@ static void state(BishopBrain *b,ChessPiece *p,int action,float (*unit)(void)) {
  b->action=action;b->step=0;b->timer=0;b->restart=1;b->cast=0;
  p->waiting=0;p->busy=action!=0;
  b->want=action==4?BISHOP_M_HEAL:action==3?BISHOP_M_CAST:BISHOP_M_IDLE;
- if(!action){p->command=0;p->waited=0;b->wait=chess_wait(37,0,0,unit());}
+ if(!action){p->command=0;p->waited=0;b->wait=chess_wait(37,0,p->rank,unit());}
 }
 void bishop_spawn(BishopBrain *b,int health) {
  b->health=b->max_health=b->previous_hp=health;b->timer=0;b->action=0;b->want=0;b->restart=1;
@@ -49,7 +49,7 @@ void bishop_think(BishopBrain *b,ChessPiece *p,float f,float x,float y,float z,f
  shells(b,f,x,y,z,attacks);b->timer+=f;
  switch(b->action){
  case 0:
-  if(b->wait==0)b->wait=chess_wait(37,0,0,unit());
+  if(b->wait==0)b->wait=chess_wait(37,0,p->rank,unit());
   b->timer+=f*(chess_wait_step(hypotf(x-b->pos[0],z-b->pos[2]),0)-1);
   if(b->timer>b->wait){p->waiting=1;p->waited+=f;
    if(p->command>=10){p->command=0;state(b,p,unit()<.05f?4:2,unit);}}
@@ -58,7 +58,7 @@ void bishop_think(BishopBrain *b,ChessPiece *p,float f,float x,float y,float z,f
   if(b->step==0){b->pos[1]+=2*f;if(b->timer>=20){float v[4],a;int j=unit()<.5f?0:2;
     projections(b,x,z,v);a=atan2f(v[j]-b->pos[0],v[j+1]-b->pos[2]);
     a=floorf(a/(PI/4)+.5f)*(PI/4);b->vx=10*sinf(a);b->vz=10*cosf(a);
-    b->wait=chess_wait(37,2,0,unit());b->timer=0;b->step=1;}}
+    b->wait=chess_wait(37,2,p->rank,unit());b->timer=0;b->step=1;}}
   else if(b->step==1){b->pos[0]+=b->vx*f;b->pos[2]+=b->vz*f;
     if(aligned(b,x,z)||b->timer>=b->wait){b->step=2;b->vy=0;}}
   else {b->vy-=3.2f*f;b->pos[1]+=b->vy*f;if(b->pos[1]<=b->floor_y){b->pos[1]=b->floor_y;state(b,p,aligned(b,x,z)?3:0,unit);}}

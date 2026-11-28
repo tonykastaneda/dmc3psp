@@ -37,11 +37,12 @@ flag, then another every30 updates. Counters here advance per update, as native.
 random spread for each of four ranks. 408320 counts the wait down by
 `3000/max(distance,1000)` per native frame, doubled by +3bc bit800. The port exports
 all six tables through tools/prepare_chess.py into ignored chess_runtime.h.
-Pawns now wait for this scheduler instead of a fitted90-frame turn. The port's
-existing ordinary AI uses rank0, so enemy.c currently supplies dynamic difficulty0
-(one concurrent action); higher-capacity boundaries are implemented/tested but
-not connected to a dynamic difficulty service. Pawn promotion/summoning and
-alternate-readiness flags still require their piece code.
+The chessmen sample the mission difficulty at spawn for rank. The master reads it live.
+The spawn thresholds are 400, 600 and 800 (0040add0). The base, ceiling and rise
+rate come from the disc's mission table at 0x5999cc, and the value rises with mission
+play time (00425490). Bloody Palace uses 300 + 700 × floor / 9000. The port uses
+the base rise rate because it has no style-rank service, and it omits retry reductions.
+Some pieces still use rank-zero movement constants and Pawn promotion remains unported.
 
 Host validation: `python tools/tests/run_chess_logic.py` checks capacity boundaries,
 busy slots, waiting priority, Queen response, paired castle destinations and the

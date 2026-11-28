@@ -2730,7 +2730,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         chess_last_hp[i]=enemies[i].health;
         memcpy(p->pos,enemies[i].pos,sizeof p->pos);
     }
-    chess_update(&chess_master,chess_actors,ENEMY_MAX,0,ai_unit); /* existing AI uses rank0 */
+    chess_update(&chess_master,chess_actors,ENEMY_MAX,chess_difficulty_value(),ai_unit);
     ++trace_tick;
     attack_slots_update(&attack_slots, dt);   /* 00425850 subtracts the simulation frame step / 60. */
     for (i = 0; i < ENEMY_MAX; ++i) {
@@ -6463,7 +6463,8 @@ static void bishop_spawn_glue(void) {
     int i;for(i=0;i<BISHOP_ORBS;++i){nfx_kill(bishop_orb_fx[e-enemies][i]);bishop_orb_fx[e-enemies][i]=0;}
     nfx_kill(bishop_body_fx[e-enemies]);bishop_body_fx[e-enemies]=0;
     e->motion=-1;memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;b->floor_y=e->floor_y;
-    bishop_spawn(b,e->health);p->est=37;p->alternate_percent=chess_alternate_chance(37,0);
+    bishop_spawn(b,e->health);p->est=37;p->rank=chess_rank(chess_difficulty_value());
+    p->alternate_percent=chess_alternate_chance(37,p->rank);
     bishop_play(b->want,1);b->restart=0;e->fade=0;e->plan=P_WATCH;e->action=0;
 }
 static void bishop_shatter(void) {

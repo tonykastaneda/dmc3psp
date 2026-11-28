@@ -9,12 +9,12 @@ void rook_force(RookBrain *b,ChessPiece *p,int action,float (*unit)(void)) {
  b->action=action;b->step=0;b->timer=0;b->restart=1;b->cast=0;
  b->want=action==4?ROOK_M_SPECIAL:action==3?ROOK_M_ATTACK:ROOK_M_IDLE;
  p->waiting=0;p->busy=action!=0;p->swap_blocked=action==11;
- if(!action){p->command=0;p->waited=0;b->wait=chess_wait(38,0,0,unit());}
+ if(!action){p->command=0;p->waited=0;b->wait=chess_wait(38,0,p->rank,unit());}
 }
-void rook_spawn(RookBrain *b,int health,int board,float (*unit)(void)) {
+void rook_spawn(RookBrain *b,int health,int board,int rank,float (*unit)(void)) {
  int i;b->health=health;b->board=board;b->flags=board?3:0;b->summon_turns=10+(int)(unit()*5);
  b->alternate_wait=0;b->action=b->step=b->want=0;b->restart=1;b->done=b->remove=b->land=0;
- b->beam_event=b->summon=b->castle=b->cast=b->blocked=0;b->timer=0;b->wait=chess_wait(38,0,0,unit());
+ b->beam_event=b->summon=b->castle=b->cast=b->blocked=0;b->timer=0;b->wait=chess_wait(38,0,rank,unit());
  b->vx=b->vy=b->vz=0;for(i=0;i<4;++i){b->beam_age[i]=-1;b->beam_hit[i]=0;}
 }
 int rook_beam_hits(const float from[3],float yaw,float x,float y,float z) {
@@ -51,7 +51,7 @@ void rook_think(RookBrain *b,ChessPiece *p,float f,float x,float y,float z,float
  case 2:
   if(!b->step){b->pos[1]+=2*f;if(b->timer>=20){float a;
    a=unit()<.5f?atan2f(x-b->pos[0],0):atan2f(0,z-b->pos[2]);
-   b->vx=10*sinf(a);b->vz=10*cosf(a);b->wait=chess_wait(38,2,0,unit());b->timer=0;b->step=1;}}
+   b->vx=10*sinf(a);b->vz=10*cosf(a);b->wait=chess_wait(38,2,p->rank,unit());b->timer=0;b->step=1;}}
   else if(b->step==1){b->pos[0]+=b->vx*f;b->pos[2]+=b->vz*f;
    if(aligned(b,x,z)||b->timer>=b->wait){b->step=2;b->vy=0;}}
   else {b->vy-=3.2f*f;b->pos[1]+=b->vy*f;if(b->pos[1]<=b->floor_y){b->pos[1]=b->floor_y;rook_force(b,p,aligned(b,x,z)?3:0,unit);}}

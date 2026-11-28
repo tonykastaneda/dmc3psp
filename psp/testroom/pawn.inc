@@ -27,7 +27,7 @@ static void pawn_state(int s) {
     enemy_chess_actor()->busy=s!=PW_THINK && s!=PW_DEATH;
     if(s==PW_THINK) {
         enemy_chess_actor()->waiting=0;enemy_chess_actor()->waited=0;
-        e->wake=chess_wait(35,0,0,ai_unit());
+        e->wake=chess_wait(35,0,enemy_chess_actor()->rank,ai_unit());
     }
 }
 static void pawn_spawn(void) {
@@ -37,7 +37,8 @@ static void pawn_spawn(void) {
     e->fade = 0.0f;
     e->vel[0] = e->vel[1] = e->vel[2] = 0.0f;
     enemy_chess_actor()->est=35;
-    enemy_chess_actor()->alternate_percent=chess_alternate_chance(35,0);
+    enemy_chess_actor()->rank = chess_rank(chess_difficulty_value());
+    enemy_chess_actor()->alternate_percent=chess_alternate_chance(35,enemy_chess_actor()->rank);
     e->shoot_timer[1]=0;
     pawn_state(PW_THINK);
 }
@@ -105,7 +106,7 @@ static void pawn_update(float f, float px, float py, float pz) {
         break;
     case PW_WAIT:
         e->pos[1] = e->floor_y;
-        if (e->timer > 40.0f) { pawn_state(PW_STRIKE); e->frame = 0.0f; }
+        if (e->timer > 40.0f - enemy_chess_actor()->rank * 6.0f) { pawn_state(PW_STRIKE); e->frame = 0.0f; }
         break;
     case PW_STRIKE: {
         const Motion *m = motion_get(pawn_motion);

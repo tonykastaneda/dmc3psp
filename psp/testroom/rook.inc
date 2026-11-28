@@ -15,8 +15,8 @@ static void rook_spawn_glue(void) {
  for(i=0;i<4;++i){nfx_kill(rook_beam_fx[e-enemies][i]);rook_beam_fx[e-enemies][i]=0;}
  nfx_kill(rook_castle_fx[e-enemies]);rook_castle_fx[e-enemies]=0;
  memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;b->floor_y=e->floor_y;
- rook_spawn(b,e->health,chess_room==401 || chess_room==441,ai_unit);
- p->est=38;p->alternate_percent=chess_alternate_chance(38,0);
+ p->est=38;p->rank=chess_rank(chess_difficulty_value());p->alternate_percent=chess_alternate_chance(38,p->rank);
+ rook_spawn(b,e->health,chess_room==401 || chess_room==441,p->rank,ai_unit);
  e->plan=P_WATCH;e->action=0;e->motion=-1;rook_play(1);b->restart=0;e->fade=0;
 }
 static void rook_spawn_param(Enemy *a,int index,int value) {

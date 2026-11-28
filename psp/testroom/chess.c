@@ -1,6 +1,28 @@
 #include "chess.h"
+#include <math.h>
 #include <string.h>
 #include "chess_runtime.h"
+
+static float difficulty_value, difficulty_cap, difficulty_growth;
+
+void chess_difficulty_start(int mission, int difficulty) {
+    const float *row = chess_mission_params[mission >= 1 && mission <= 21 ? mission - 1 : 0][difficulty == 1];
+    difficulty_value = row[0];
+    difficulty_cap = row[1];
+    difficulty_growth = row[2];
+}
+
+void chess_difficulty_step(float frames, int palace_floor) {
+    if (palace_floor > 0) difficulty_value = fminf(1000.0f, 300.0f + 700.0f * palace_floor / 9000.0f);
+    else difficulty_value = fminf(difficulty_cap, difficulty_value + difficulty_growth * frames);
+}
+
+float chess_difficulty_value(void) { return difficulty_value; }
+
+int chess_rank(float difficulty) {
+    /* Every piece's spawn table in FUN_0040add0 uses 400, 600, 800 as the first three upper bounds. */
+    return difficulty < 400.0f ? 0 : difficulty < 600.0f ? 1 : difficulty < 800.0f ? 2 : 3;
+}
 
 float chess_wait(int est,int state,int rank,float unit) {
     if(est<35 || est>40 || state<0 || state>=14 || rank<0 || rank>3)return 0;

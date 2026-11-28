@@ -36,6 +36,7 @@
 #include "stage.h"
 #include "swizzle.h"
 #include "enemy.h"
+#include "chess.h"
 #include "vanguard.h"
 /* The scene frame, for boss traces to line up with SHOT_n captures. */
 int testroom_frame;
@@ -3744,6 +3745,7 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     spheres_enter(mission_mode && mission_choice.mission == 16 ? room_number(room) : -1);   /* 109's and 146's spheres */
     m19_enter(mission_mode && mission_choice.mission == 19 ? room_number(room) : -1, room_is_cleared(room) || item_state[57] != 0);   /* 404's hourglass */
     wagon_enter(mission_mode ? room_number(room) : -1, m10_previous == 240);   /* 216's ride (wagon.c): backward from 240 */
+    if (bp_active()) chess_difficulty_step(0.0f, bp_floor());
     enemy_set_room(mission_mode ? room_number(room) : -1);   /* Agni & Rudra's room places (enemy.c) */
     needles_set_level(mission_difficulty());   /* [inferred] stands in for the value the game picks the level by */
     needles_enter(mission_mode ? room_number(room) : -1,
@@ -4474,6 +4476,7 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     enemy_set_attack_slot_limit(1);   /* Includes the Debug Room path, which skips enter_room. */
     if (focus_cmp) bp_test_start(cmp_bp_floor,cmp_bp_visits,cmp_bp_boss,cmp_bp_group);
     music_stop();   /* the rooms' music from here (music_room) */
+    chess_difficulty_start(choice->mission, choice->difficulty);
     vanguard_set_difficulty(choice->difficulty);
     cerberus_boss_set_difficulty(choice->difficulty);
     vergil_boss_set_difficulty(choice->difficulty);
@@ -5377,7 +5380,10 @@ int main(int argc, char *argv[]) {
                 enemy_set_dante_view(player.yaw, atan2f(camera.tx - camera.x, camera.tz - camera.z),
                                      combat_move_is_gun(combat.move));
             PROF_MARK();
-            if (!credits_fight_frozen()) enemy_update(player.quicksilver ? dt * 0.1f : dt, player.x, player.y, player.z);
+            if (!credits_fight_frozen()) {
+                chess_difficulty_step(dt * 60.0f, bp_active() ? bp_floor() : 0);
+                enemy_update(player.quicksilver ? dt * 0.1f : dt, player.x, player.y, player.z);
+            }
             PROF_END(3);
             {
                 float drained = enemy_take_dt_drain() / 1000.0f;   /* runes [1000 a rune inferred] */

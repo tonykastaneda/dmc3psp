@@ -5,7 +5,7 @@ static void knight_state(int state) {
     ChessPiece *p=enemy_chess_actor();
     e->action=state;e->step=0;e->timer=0;p->waiting=0;p->busy=state!=0;
     if(!state) {
-        p->command=0;p->waited=0;e->wake=chess_wait(36,0,0,ai_unit());
+        p->command=0;p->waited=0;e->wake=chess_wait(36,0,p->rank,ai_unit());
     }
     if(state!=3)script_play(state);
     if(state==2 || state==4) {
@@ -20,7 +20,7 @@ static void knight_state(int state) {
 static void knight_spawn(void) {
     int i;char name[8];ChessPiece *p=enemy_chess_actor();
     for(i=0;i<4;++i){snprintf(name,sizeof name,"cn%02d",i);cn_motion_map[i]=motion_find(name);}
-    p->est=36;p->alternate_percent=chess_alternate_chance(36,0);
+    p->est=36;p->rank=chess_rank(chess_difficulty_value());p->alternate_percent=chess_alternate_chance(36,p->rank);
     e->plan=P_WATCH;e->shoot_timer[0]=0;e->shoot_timer[1]=0;knight_state(0);
 }
 static int knight_close(float px,float pz) {

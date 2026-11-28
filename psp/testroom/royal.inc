@@ -44,10 +44,11 @@ static void royal_spawn_glue(void) {
         ChessPiece *p = enemy_chess_actor();
         memset(p, 0, sizeof *p);
         p->est = e->kind == ENEMY_QUEEN ? 39 : 40;
-        p->alternate_percent = chess_alternate_chance(p->est, 0);
+        p->rank = chess_rank(chess_difficulty_value());
+        p->alternate_percent = chess_alternate_chance(p->est, p->rank);
     }
-    if (e->kind == ENEMY_QUEEN) queen_spawn(&queen_brain[slot], (float)e->health, 0);
-    else king_spawn(&king_brain[slot], (float)e->health, 0);
+    if (e->kind == ENEMY_QUEEN) queen_spawn(&queen_brain[slot], (float)e->health, enemy_chess_actor()->rank);
+    else king_spawn(&king_brain[slot], (float)e->health, enemy_chess_actor()->rank);
     royal_play(b->motion, 1);
     b->restart = 0;
     e->fade = 0.0f;
