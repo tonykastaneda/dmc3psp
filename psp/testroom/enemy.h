@@ -31,6 +31,9 @@ typedef enum {
     HIT_PISTOL    /* Ordinary E&I shot: distinct native damage/reaction record */
 } HitKind;
 
+extern float enemy_melee_damage, enemy_melee_critical;
+extern int enemy_melee_element, enemy_melee_projectile;
+
 
 int enemy_init(void);
 void enemy_spawn(float x, float z);          /* one dummy, here, selected */

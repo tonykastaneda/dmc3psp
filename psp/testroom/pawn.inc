@@ -10,7 +10,6 @@
  *   - between moves (FUN_00408320) a wait counted down by 3 x 1000 / max(distance, 1000) a frame.
  * The shared chess master now grants turns through chess.c (43f160); the idle wait comes from409690's
  * per-piece tables. This actor still approximates the strike collision/damage and its health. */
-#define PAWN_HEALTH (ENEMY_HEALTH * 300 / 250)
 #define PAWN_REACH 170.0f        /* FUN_004387f0: 170 cm, a quarter turn either side */
 enum { PW_THINK, PW_RISE, PW_FALL, PW_WAIT, PW_STRIKE, PW_DEATH };
 static int pawn_motion = -1;
@@ -129,8 +128,7 @@ static void pawn_hit(HitKind kind) {
     ++hits;
     fx_hit_spark(at);
     if (mortal) {
-        int dmg = kind == HIT_PISTOL ? (ai_unit() < 0.2f) : (kind == HIT_LIGHT || kind == HIT_AIR) ? 1 : 2;
-        e->health = (short)(e->health - dmg);
+        e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
             int k;
             e->plan = P_DEATH;

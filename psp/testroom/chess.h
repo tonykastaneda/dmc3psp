@@ -22,6 +22,7 @@ void chess_difficulty_start(int mission, int difficulty);
 void chess_difficulty_step(float frames, int palace_floor);
 float chess_difficulty_value(void);
 int chess_rank(float difficulty);
+float chess_hit_scale(int est, int element, int projectile);
 /* difficulty is the game's dynamic difficulty value (700/1000 boundaries).
  * Counter fields advance per native update, as in43f160, not by animation time. */
 void chess_update(ChessMaster *master, ChessPiece *pieces, int count,

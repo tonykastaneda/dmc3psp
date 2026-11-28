@@ -54,7 +54,7 @@ EXE_BASE = 0xFFF80
 
 
 def attack_damage(exe):
-    """[(bank, [damage of record 0, 1, ...])] for his 34 script banks; a bank's records run to the next bank's."""
+    """[(bank, [damage, critical chance, element and projectile flag per record])] for his 34 script banks; a bank's records run to the next bank's."""
     u32 = lambda a: struct.unpack_from("<I", exe, a - EXE_BASE)[0]
     ptrs = [u32(RECORD_BANKS + 4 * b) for b in range(34)]
     starts = sorted(set(p for p in ptrs if 0x500000 < p < 0x700000))
@@ -65,7 +65,12 @@ def attack_damage(exe):
             continue
         nxt = min([q for q in starts if q > p] + [p + 0x40 * 64])
         n = min(64, (nxt - p) // 0x40)
-        out.append((b, [struct.unpack_from("<f", exe, p + 0x40 * k + 4 - EXE_BASE)[0] for k in range(n)]))
+        records = []
+        for k in range(n):
+            at = p + 0x40 * k - EXE_BASE
+            damage, critical = struct.unpack_from("<2f", exe, at + 4)
+            records.append((damage, critical, exe[at + 1], exe[at + 2]))
+        out.append((b, records))
     return out
 
 
@@ -94,7 +99,9 @@ def main():
     lines += ["/* His attack records' damage (+4), by script bank: dante_damage[first + record] for record < count. */",
               "typedef struct { short first, count; } DanteDamageBank;",
               "static const DanteDamageBank dante_damage_banks[34] = {" + ",".join(f"{{{a},{n}}}" for a, n in first) + "};",
-              "static const float dante_damage[] = {" + (",".join(f"{v:.1f}f" for v in flat) or "0") + "};"]
+              "typedef struct { float damage, critical; unsigned char element, projectile; } DanteDamageRecord;",
+              "static const DanteDamageRecord dante_damage[] = {" +
+              ",".join(f"{{{d:.6f}f,{c:.6f}f,{e},{p}}}" for d, c, e, p in flat) + "};"]
     # His shadow hulls: the body's (chunk 8, on his bones) and the coat's (chunk 14, on the coat's, in its rest space).
     verts, tris, hull_rows = [], [], {8: [], 14: []}
     for chunk in (8, 14):

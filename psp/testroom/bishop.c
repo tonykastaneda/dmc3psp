@@ -81,8 +81,9 @@ void bishop_think(BishopBrain *b,ChessPiece *p,float f,float x,float y,float z,f
  }
  b->previous_hp=b->health;
 }
-int bishop_hit(BishopBrain *b,int heavy,float x,float z,int mortal) {
- (void)x;(void)z;if(b->health<=0)return 0;if(mortal)b->health-=heavy?2:1;
+int bishop_hit(BishopBrain *b,int damage) {
+ if(b->health<=0)return 0;
+ b->health-=damage;
  if(b->health<=0){b->want=BISHOP_M_DEATH;b->restart=1;b->timer=0;return 1;}return 0;
 }
 

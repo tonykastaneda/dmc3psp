@@ -201,11 +201,11 @@ static void royal_update_glue(float f, float px, float py, float pz) {
 static void royal_hit_glue(HitKind kind, float from_x, float from_z) {
     RoyalBody *b = royal_body();
     float at[3] = {e->pos[0], e->pos[1] + 120.0f, e->pos[2]};
-    int heavy = !(kind == HIT_LIGHT || kind == HIT_AIR || kind == HIT_PISTOL), k;
+    int k;
+    if (e->plan == P_DEATH || b->action == ROYAL_CASTLE) return;
     fx_hit_spark(at);
-    if (e->plan == P_DEATH) return;
     if (mortal) {
-        e->health = (short)(e->health - (heavy ? 2 : 1));
+        e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
             e->health = 0;
             e->plan = P_DEATH;

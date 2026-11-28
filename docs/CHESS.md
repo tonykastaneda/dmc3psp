@@ -186,8 +186,13 @@ clocks/radius/one-hit history, summon capacity and turn expiry, castling and dea
 The shared controller now also supplies Pawns' native alternate readiness
 (300..600 cooldown) and lets reactive Knight close strikes avoid consuming a
 master slot while their120-frame reactive timer is live. Pawn King-death requests
-are consumed through its existing death path. Pawn health/strike/promotion and
-full received-hit profiles remain the documented approximations.
+are consumed through its existing death path. Pawn strike and promotion remain documented approximations.
+Its HP comes from 0x5c1030 + 0x2c (700). Incoming melee and E&I use the attack
+packet's element and projectile flag with the six receiver profiles (002f17a0).
+Normal bullets use 100% on the first four pieces, 50% on the Queen and 20% on
+the King before elemental scaling. Easy doubles the result. The port accumulates
+fractional damage in its shared HP units and uses the old per-hit fallback for
+attacks without imported packets.
 
 Rook visual follow-up: E778..780 set their fixed initial X angle to-90 at
 E+150/+154/+158. Native initializer1f08c0 stores that in actor+70c, consumed by

@@ -95,6 +95,8 @@ enum { OP_PLAY, OP_WAIT, OP_HIT, OP_GOTO };
 #define DANTE_BULLET_DAMAGE 10.0f
 float enemy_bullet_damage = DANTE_BULLET_DAMAGE;   /* bullets.c sets the shot's record's damage (its kind) */
 float enemy_melee_damage = -1.0f;   /* combat.c: the sword's attack record's damage (-1: the port's 1 / 2 units) */
+float enemy_melee_critical;
+int enemy_melee_element, enemy_melee_projectile;
 /* Bosses' health from their classes' parameter blocks (+0x2c, the value FUN_002f0560 starts the health with). */
 #define NEVAN_MAX 7000
 #define BEOWULF_MAX 10000
@@ -530,7 +532,7 @@ static int kind_health(int kind) {
     case ENEMY_BISHOP: return ENEMY_HEALTH * 1000 / 250; /* 5c0bd0+2c */
     case ENEMY_ROOK: return ENEMY_HEALTH * 1800 / 250; /* 5c0410+2c */
     case ENEMY_KNIGHT: return ENEMY_HEALTH * 1000 / 250; /* 5c07f0+2c */
-    case ENEMY_PAWN: return ENEMY_HEALTH * 300 / 250;   /* pawn.inc's PAWN_HEALTH */
+    case ENEMY_PAWN: return ENEMY_HEALTH * 700 / 250;   /* 0x5c1030 + 0x2c */
     case ENEMY_QUEEN: return ENEMY_HEALTH * 1800 / 250;   /* 0x5c0030 +0x2c (CEm021 kind 0) */
     case ENEMY_KING: return ENEMY_HEALTH * 2300 / 250;    /* 0x5bfc90 +0x2c (kind 1) */
     case ENEMY_FALLEN: return ENEMY_HEALTH * 1300 / 250;   /* 0x5c32a0 +0x2c (class 11, copied by FUN_00342450) */
@@ -4312,6 +4314,23 @@ static void jester_hit(HitKind kind) {
     if (e->wake < JESTER_ATTACK_WAIT) jester_state(J_VANISH);
 }
 
+/* FUN_002f17a0: the receiver's element and attack-family percentages multiply the input record.
+ * Keep fractional incoming HP across hits in the same units as ordinary enemies. */
+static int chess_received_hit(HitKind kind) {
+    const float unit = 250.0f / ENEMY_HEALTH;
+    float damage = enemy_melee_damage, scale;
+    int element = enemy_melee_element, projectile = enemy_melee_projectile, whole;
+    if (!mortal) return 0;
+    if (kind == HIT_PISTOL) { damage = enemy_bullet_damage; element = 0; projectile = 1; }
+    else if (damage < 0.0f) return kind == HIT_LIGHT || kind == HIT_AIR ? 1 : 2;
+    else if (enemy_melee_critical > 0.0f && ai_unit() * 100.0f < enemy_melee_critical) damage *= 1.1f;
+    scale = chess_hit_scale(enemy_chess_actor()->est, element, projectile);
+    e->bullet_hp += damage * scale;
+    whole = (int)(e->bullet_hp / unit);
+    e->bullet_hp -= whole * unit;
+    return whole;
+}
+
 #include "pawn.inc"
 #include "greed.inc"
 
@@ -6517,7 +6536,8 @@ static void bishop_update_glue(float f,float px,float py,float pz) {
 static void bishop_hit_glue(HitKind kind,float from_x,float from_z) {
     BishopBrain *b=&bishop_brain[e-enemies];float at[3]={e->pos[0],e->pos[1]+60,e->pos[2]};
     if(e->plan==P_DEATH)return;fx_hit_spark(at);
-    if(bishop_hit(b,!(kind==HIT_LIGHT || kind==HIT_AIR || kind==HIT_PISTOL),from_x,from_z,mortal))bishop_shatter();
+    (void)from_x; (void)from_z;
+    if(bishop_hit(b,chess_received_hit(kind)))bishop_shatter();
     e->health=(short)b->health;bishop_play(b->want,b->restart);b->restart=0;
 }
 

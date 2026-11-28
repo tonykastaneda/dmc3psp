@@ -86,6 +86,6 @@ static void rook_hit_glue(HitKind kind) {
  RookBrain *b=&rook_brain[e-enemies];float at[3]={e->pos[0],e->pos[1]+150,e->pos[2]};
  if(e->plan==P_DEATH || b->action==11)return;
  ++hits;fx_hit_spark(at);
- if(mortal)e->health-=kind==HIT_PISTOL?(ai_unit()<.2f):(kind==HIT_LIGHT || kind==HIT_AIR)?1:2;
+ e->health -= chess_received_hit(kind);
  b->health=e->health;if(e->health<=0)rook_shatter();
 }

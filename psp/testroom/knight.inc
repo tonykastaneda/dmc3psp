@@ -91,7 +91,6 @@ static void knight_hit(HitKind kind) {
     float at[3]={e->pos[0],e->pos[1]+200,e->pos[2]};
     if(e->plan==P_DEATH)return;
     ++hits;fx_hit_spark(at);
-    /* Health is native1000; damage uses the existing ordinary-enemy hit units. */
-    if(mortal)e->health-=kind==HIT_PISTOL?(ai_unit()<.2f):(kind==HIT_LIGHT || kind==HIT_AIR)?1:2;
+    e->health -= chess_received_hit(kind);
     if(e->health<=0)knight_death();
 }
