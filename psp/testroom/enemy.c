@@ -4518,6 +4518,17 @@ static void chess_landing(float duration) {
     enemy_sound(0x14);
 }
 
+/* CEm017's defeat effects for EST 35–38 (FUN_00406d50). */
+static void chess_minor_defeat(void) {
+    static const float burst_height[] = {150.0f, 250.0f, 170.0f, 50.0f};
+    int type = enemy_chess_actor()->est - 35;
+    float floor[3] = {e->pos[0], e->floor_y, e->pos[2]};
+    float burst[3] = {e->pos[0], e->pos[1] + burst_height[type], e->pos[2]};
+    enemy_sound(0x15);
+    nfx_spawn(NFX_CHESS, 0x1fb, floor, 0.0f, 0);
+    nfx_spawn(NFX_CHESS, type == 3 ? 0x36a : 0x20c, burst, e->yaw, 0);
+}
+
 /* FUN_002f17a0: the receiver's element and attack-family percentages multiply the input record.
  * Keep fractional incoming HP across hits in the same units as ordinary enemies. */
 static int chess_received_hit(HitKind kind) {
@@ -6697,9 +6708,9 @@ static void bishop_spawn_glue(void) {
     bishop_play(b->want,1);b->restart=0;e->fade=0;e->plan=P_WATCH;e->action=0;
 }
 static void bishop_shatter(void) {
-    int i;float at[3]={e->pos[0],e->pos[1]+170,e->pos[2]};
+    int i;
     e->plan=P_DEATH;e->timer=0;enemy_chess_actor()->busy=0;
-    nfx_spawn(NFX_CHESS,0x1fb,e->pos,e->yaw,0);nfx_spawn(NFX_CHESS,0x20c,at,e->yaw,0);
+    chess_minor_defeat();
     nfx_kill(bishop_body_fx[e-enemies]);bishop_body_fx[e-enemies]=0;
     for(i=0;i<BISHOP_ORBS;++i){nfx_kill(bishop_orb_fx[e-enemies][i]);bishop_orb_fx[e-enemies][i]=0;bishop_brain[e-enemies].orbs[i].stage=0;}
     died();trace_row(0);

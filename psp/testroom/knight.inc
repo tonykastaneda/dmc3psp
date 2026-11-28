@@ -27,14 +27,11 @@ static int knight_close(float px,float pz) {
     return hypotf(px-e->pos[0],pz-e->pos[2])<300 && fabsf(angle_to(px,pz))<ANGLE(80*65536.0f/360.0f);
 }
 static void knight_death(void) {
-    float at[3]={e->pos[0],e->pos[1]+250,e->pos[2]};int i;
     e->plan=P_DEATH;e->timer=0;enemy_chess_actor()->busy=0;
     e->hit_left[0]=e->hit_left[1]=0;
     /* Native406d50: immediate shatter,60-frame actor lifetime. */
     nfx_kill(knight_fx[e-enemies]);knight_fx[e-enemies]=0;
-    nfx_spawn(NFX_CHESS,0x1fb,e->pos,e->yaw,0);
-    nfx_spawn(NFX_CHESS,0x20c,at,e->yaw,0);
-    (void)i;
+    chess_minor_defeat();
     died();trace_row(0);
 }
 static void knight_update(float f,float px,float py,float pz) {

@@ -28,11 +28,11 @@ static int rook_test_state(int state) {
  rook_play(1);b->restart=0;return 1;
 }
 static void rook_shatter(void) {
- RookBrain *b=&rook_brain[e-enemies];int i;float at[3]={e->pos[0],e->pos[1]+50,e->pos[2]};
+ RookBrain *b=&rook_brain[e-enemies];int i;
  e->plan=P_DEATH;b->timer=0;enemy_chess_actor()->busy=0;
  for(i=0;i<4;++i){b->beam_age[i]=-1;nfx_kill(rook_beam_fx[e-enemies][i]);rook_beam_fx[e-enemies][i]=0;}
  nfx_kill(rook_castle_fx[e-enemies]);rook_castle_fx[e-enemies]=0;
- nfx_spawn(NFX_CHESS,0x1fb,e->pos,e->yaw,0);nfx_spawn(NFX_CHESS,0x36a,at,e->yaw,0);
+ chess_minor_defeat();
  died();trace_row(0);
 }
 static void rook_summon(int est) {

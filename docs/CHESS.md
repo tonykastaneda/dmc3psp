@@ -73,8 +73,10 @@ The script selects attack1 at motion55, cap3 for12 frames: bone4 sphere centred
 Table5c0770 records are1000/reaction500/kind0 and700/reaction350/kind0.
 Health is1000 (damage-profile5c07f0+2c), converted to the port's ordinary hit units.
 
-The common death406d50 starts shatter V1fb and ground effect20c and removes the
-actor after60 frames. Shared `NFX_CHESS=25` exports all30 V timelines from pack127
+The common defeat handler 0x406d50 plays sound 0x15 and starts V0x1fb on the
+floor for Pawn, Knight, Bishop and Rook. The burst above the body is V0x20c
+(V0x36a for the Rook), with a height by piece. Defeat lasts 60 motion frames.
+Shared `NFX_CHESS=25` exports all30 V timelines from pack127
 chunk1 for this and the other pieces. Knight plunge usesV396, strikeV241.
 Incoming damage uses the native hit percentages where an attack record is available.
 Landings spawn P44 and shake the rendered root for five motion frames (ten for
