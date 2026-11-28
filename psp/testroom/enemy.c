@@ -181,7 +181,7 @@ typedef struct {
     unsigned char encounter;        /* the Jester: which of his three fights (+0x481e, the spawn record's op 8) */
     unsigned char j_second, j_pending, j_up;   /* the Jester's second set (+0x481d), its threshold crossed (+0x4d30),
                                                   up off the floor (+0x4818) */
-    unsigned char j_hops; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
+    unsigned char j_hops, j_edge; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
     unsigned char mirror_bound;     /* 405's Abyss (their spawn records' op 8 (1, 1)): only the mirrors kill them */
     /* Its parts' chains (Nevan's hair and dress): each extra bone's state, whether they hang yet, and the 60 fps
      * frames of game time not stepped yet. */
@@ -3882,7 +3882,7 @@ static void goyle_hit(HitKind kind, float from_x, float from_z) {
 #define JESTER_HEALTH (ENEMY_HEALTH * 1500 / 250)
 #define JESTER_STUN_AT 249.0f       /* the stun meter's threshold (0x5e2f30) */
 #define JESTER_STUN_FRAMES 500.0f   /* the stun's length (0x5e2ed0) */
-#define JESTER_ARENA 1400.0f   /* how far from the arena's centre he may go (its floor runs to 1550) */
+#define JESTER_ARENA 1000.0f   /* FUN_0053bdd0's radial clamp around (3500, 3500) */
 enum { J_IDLE, J_WALK, J_CANE, J_CANE2, J_BOMB, J_VANISH, J_APPEAR, J_TAUNT, J_FLINCH, J_STUN, J_LAUNCHED, J_DEATH,
        J_ATK_TP, J_ATK0, J_ATK1, J_ATK2,
        /* His second set (+0x481d): 0x79 up out of the middle (states 0x32-0x34), 0x7b the fall (0x35), 0x7f the charge
@@ -3959,7 +3959,7 @@ static void jester_spawn(void) {
     e->goyle_stone = 0.0f;   /* his stun gauge */
     e->health = 1;
     e->encounter = 0;   /* his first unless the spawn record says (enemy_set_spawn_param) */
-    e->j_second = e->j_pending = e->j_up = 0;
+    e->j_second = e->j_pending = e->j_up = e->j_edge = 0;
     e->ar_health = jester_max_health(0);
     e->wake = 0.0f;
     jester_projectiles_reset(&jester_world);
@@ -4016,6 +4016,12 @@ static void jester_update(float f, float px, float py, float pz) {
         e->j_pending = 1;
         jester_projectiles_stop(&jester_world);
         jester_state(J_RISE);
+    }
+    if (ar_force == 0x7f && e->encounter) {   /* tests: exercise the second set charge directly */
+        ar_force = -1;
+        e->j_second = e->j_up = 1;
+        jester_projectiles_stop(&jester_world);
+        jester_state(J_CHARGE);
     }
     jester_projectiles_update(&jester_world, f, e->pos[0], e->pos[1], e->pos[2], e->yaw, px, py, pz, attacks_on, ai_unit);
     {
@@ -4128,22 +4134,23 @@ static void jester_update(float f, float px, float py, float pz) {
     case J_CHARGE:
         /* 0x7f (FUN_0053a550; states 0x3e-0x40): 120 frames (0x5e3020) turning to him 5 degrees a frame, then 300
          * (0x5e302c) charging along his facing at 45 a frame (0x5e3024), turned back toward the middle within 35
-         * degrees at random (0x5e3028) at the arena's edge (+0x4d1d) [the edge as the port's arena clamp]; his
+         * degrees at random (0x5e3028) after the radial clamp sets +0x4d1d; his
          * sphere (kind 1: 160 cm, record 6, 1000) is live, resting 30 frames after a hit. Then 60 frames (js03). */
         if ((int)(e->timer / 10.0f) != (int)((e->timer - f) / 10.0f)) jester_fx(e->step == 0 ? 0x3cb : 0x3cc);
         if (e->step == 0) {
             goyle_turn_to(px, pz, 5.0f * PI / 180.0f, f);
             if (e->timer >= 120.0f) { e->step = 1; e->timer = 0.0f; e->vel[0] = sinf(e->yaw) * 45.0f; e->vel[2] = cosf(e->yaw) * 45.0f; e->vel[1] = 0.0f; }
         } else {
-            float ox = e->pos[0] - 3500.0f, oz = e->pos[2] - 3500.0f;
+            float blend = fminf(f * 0.3f, 1.0f);
             e->pos[0] += e->vel[0] * f; e->pos[2] += e->vel[2] * f;
-            if (fabsf(ox) > JESTER_ARENA - 50.0f || fabsf(oz) > JESTER_ARENA - 50.0f) {
-                if (e->vel[0] * ox + e->vel[2] * oz > 0.0f) {
-                    float a = atan2f(-ox, -oz) + (ai_unit() * 2.0f - 1.0f) * 35.0f * PI / 180.0f;
-                    e->vel[0] = sinf(a) * 45.0f; e->vel[2] = cosf(a) * 45.0f;
-                }
+            if (e->j_edge) {
+                float a = atan2f(3500.0f - e->pos[0], 3500.0f - e->pos[2]);
+                a += (ai_unit() * 2.0f - 1.0f) * 35.0f * PI / 180.0f;
+                e->vel[0] = sinf(a) * 45.0f; e->vel[2] = cosf(a) * 45.0f;
+                giga_note("jester charge turn", 0x7f, a);
             }
-            e->yaw = atan2f(e->vel[0], e->vel[2]);
+            e->yaw = atan2f(sinf(e->yaw) * (1.0f - blend) + e->vel[0] * (blend / 45.0f),
+                            cosf(e->yaw) * (1.0f - blend) + e->vel[2] * (blend / 45.0f));
             if (e->vel[1] > 0.0f) e->vel[1] -= f;   /* resting after a hit */
             else if (jester_sphere(px, py, pz, 1000.0f)) e->vel[1] = 30.0f;
             if (e->timer >= 300.0f) jester_state(J_RECOVER);
@@ -4171,10 +4178,10 @@ static void jester_update(float f, float px, float py, float pz) {
         if (e->timer >= 60.0f || e->done) jester_state(J_IDLE);
         break;
     case J_IDLE:
-        /* FUN_00535310: his first 60 frames turn him to Dante (FUN_0053ed60(10) [its rate: inferred]); js27 / js28
+        /* FUN_00535310: for 60 frames, FUN_0053ed60(10) turns by the target's projection onto his right axis. js27 / js28
          * carry him by their root; at the motion's end, 0x64 again (or 0x7b, the fall, in his second set off the
          * floor: taken by the attack choice here). */
-        if (e->timer < 60.0f) goyle_turn_to(px, pz, 0.08f, f);
+        if (e->timer < 60.0f && d > 0.0f) e->yaw += (dx * c - dz * s) / d * (10.0f * PI / 180.0f) * f;
         if (jester_idle_pick >= 3) {
             float a[3], b[3], from = e->frame - f < 0.0f ? 0.0f : e->frame - f;
             motion_root(m, from, a);
@@ -4246,12 +4253,16 @@ static void jester_update(float f, float px, float py, float pz) {
     default:
         jester_state(J_IDLE);
     }
-    /* His arena is a square platform, +-1550 cm about (3500, 3500) at 492, with nothing past its edge: he stays
-     * on it (teleports and walks included), on its floor. */
-    if (e->pos[0] < 3500.0f - JESTER_ARENA) e->pos[0] = 3500.0f - JESTER_ARENA;
-    if (e->pos[0] > 3500.0f + JESTER_ARENA) e->pos[0] = 3500.0f + JESTER_ARENA;
-    if (e->pos[2] < 3500.0f - JESTER_ARENA) e->pos[2] = 3500.0f - JESTER_ARENA;
-    if (e->pos[2] > 3500.0f + JESTER_ARENA) e->pos[2] = 3500.0f + JESTER_ARENA;
+    {
+        float x = e->pos[0] - 3500.0f, z = e->pos[2] - 3500.0f;
+        float limit2 = JESTER_ARENA * JESTER_ARENA, dist2 = x * x + z * z;
+        e->j_edge = dist2 > limit2;
+        if (e->j_edge) {
+            float scale = JESTER_ARENA / sqrtf(dist2);
+            e->pos[0] = 3500.0f + x * scale;
+            e->pos[2] = 3500.0f + z * scale;
+        }
+    }
     if (!floor_under(e->pos[0], e->pos[1], e->pos[2], &g)) g = 492.0f;
     e->floor_y = g;
     if (e->action != J_VANISH && e->action != J_RISE && e->action != J_FALL && e->action != J_HOPS) e->pos[1] = e->floor_y;
