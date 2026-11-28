@@ -179,6 +179,7 @@ typedef struct {
                                        body at its floor's height too, which boxes him in on his pedestal) */
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
     unsigned int wall_flags;
+    unsigned char escape_sample;
     float chess_shake;
     int sound_motion;
     int ar_flash;                  /* pedestal flash on his own sword */
@@ -553,6 +554,7 @@ static void spawn_one_body(int kind, float x, float z) {
     const EnemyModel *m;
     int i;
     last_spawned = e;
+    e->escape_sample = 0;
     e->mirror_bound = 0;
     if (hold_owner == e) hold_let_go(1);   /* a slot taken again lets go of him */
     if (kind == ENEMY_GIGAPEDE) { giga_spawn(); return; }
@@ -2612,145 +2614,248 @@ static int torso_circle(const Enemy *a,const Enemy *b,float px,float py,float pz
     return 1;
 }
 
-static float body_overlap_score(const Enemy *a, float px, float py, float pz) {
+static float overlap_depth(float dx, float dz, float radius) {
+    float d2 = dx * dx + dz * dz;
+    return d2 < radius * radius ? radius - sqrtf(d2) : 0.0f;
+}
+
+static float body_overlap_score(const Enemy *a, float px, float py, float pz, const int *bodies, int count) {
     float score = 0, depth;
     float tx,tz,tr;
     int i;
     if (fabsf(a->pos[1]-py) < 170) {
-        depth = body_radius(a)+PLAYER_RADIUS-hypotf(a->pos[0]-px,a->pos[2]-pz);
-        if (depth > 0) score += depth*depth;
+        depth = overlap_depth(a->pos[0]-px, a->pos[2]-pz, body_radius(a)+PLAYER_RADIUS);
+        score += depth*depth;
     }
     if(torso_circle(a,0,px,py,pz,&tx,&tz,&tr)) {
-        depth=tr-hypotf(a->pos[0]-tx,a->pos[2]-tz);
-        if(depth>0)score+=depth*depth;
+        depth = overlap_depth(a->pos[0]-tx, a->pos[2]-tz, tr);
+        score += depth*depth;
     }
-    for (i = 0; i < ENEMY_MAX; ++i) {
-        const Enemy *b = &enemies[i];
-        if (b == a || !body_solid(b)) continue;
-        depth = (body_radius(a)+body_radius(b))-hypotf(a->pos[0]-b->pos[0],a->pos[2]-b->pos[2]);
-        if (depth > 0 && fabsf(a->pos[1]-b->pos[1]) < 170) score += depth*depth;
+    for (i = 0; i < count; ++i) {
+        const Enemy *b = &enemies[bodies[i]];
+        if (b == a) continue;
+        if (fabsf(a->pos[1]-b->pos[1]) < 170) {
+            depth = overlap_depth(a->pos[0]-b->pos[0], a->pos[2]-b->pos[2], body_radius(a)+body_radius(b));
+            score += depth*depth;
+        }
         if(torso_circle(a,b,0,0,0,&tx,&tz,&tr)) {
-            depth=tr-hypotf(a->pos[0]-tx,a->pos[2]-tz);
-            if(depth>0)score+=depth*depth;
+            depth = overlap_depth(a->pos[0]-tx, a->pos[2]-tz, tr);
+            score += depth*depth;
         }
     }
     return score;
 }
 
-/* A radial push into a wall cannot separate a body pinned between that wall
- * and another actor. Try nearby points on the contact circle, sweeping each
- * candidate through the stage and accepting only a lower total penetration. */
-static void body_escape(Enemy *a, float px, float py, float pz) {
+/* A pinned body searches points around its deepest contact. Limit both the number
+ * and the length of speculative sweeps per frame. A stable contact resumes the
+ * search next frame, including the outer rings needed around doorway shoulders. */
+enum {
+    CONTACT_SWEEP_STEPS = 272,
+    ESCAPE_SWEEP_STEPS = 144,
+    FINAL_SWEEP_STEPS = 128,
+    ESCAPE_RETRY_STEPS = 60,
+    ESCAPE_TRIES_PER_BODY = 28
+};
+
+static int correction_cost(float dx, float dz) {
+    /* The 15 cm sweep plus the final wall and floor projections. */
+    return (int)(sqrtf(dx * dx + dz * dz) / 15.0f) + 4;
+}
+
+static void body_escape(Enemy *a, float px, float py, float pz, const int *bodies, int count, int *steps_left) {
+    static const unsigned char rings[] = {0, 4, 7, 2, 6, 1, 3, 5};
     float cx = px, cz = pz, radius = body_radius(a)+PLAYER_RADIUS;
-    float worst = fabsf(a->pos[1]-py) < 170 ? radius-hypotf(a->pos[0]-px,a->pos[2]-pz) : 0;
+    float worst = fabsf(a->pos[1]-py) < 170 ? overlap_depth(a->pos[0]-px, a->pos[2]-pz, radius) : 0;
     float original[3], best[3], original_floor = a->floor_y, best_floor = a->floor_y;
-    float best_score = body_overlap_score(a,px,py,pz), best_move = 0, angle;
-    float tx,tz,tr,depth;
-    int i, k, ring;
-    if (best_score <= 0.25f) return;
-    if(torso_circle(a,0,px,py,pz,&tx,&tz,&tr) && (depth=tr-hypotf(a->pos[0]-tx,a->pos[2]-tz))>worst)
-        {worst=depth;cx=tx;cz=tz;radius=tr;}
-    for (i = 0; i < ENEMY_MAX; ++i) {
-        const Enemy *b = &enemies[i];
-        float depth;
-        if (b == a || !body_solid(b)) continue;
-        depth = (body_radius(a)+body_radius(b))-hypotf(a->pos[0]-b->pos[0],a->pos[2]-b->pos[2]);
-        if (fabsf(a->pos[1]-b->pos[1]) < 170 && depth > worst) { worst = depth; cx = b->pos[0]; cz = b->pos[2]; radius = (body_radius(a)+body_radius(b)); }
-        if(torso_circle(a,b,0,0,0,&tx,&tz,&tr) && (depth=tr-hypotf(a->pos[0]-tx,a->pos[2]-tz))>worst)
-            {worst=depth;cx=tx;cz=tz;radius=tr;}
+    unsigned int original_flags = a->wall_flags, best_flags = original_flags;
+    float best_score = body_overlap_score(a, px, py, pz, bodies, count), best_move = 0, angle;
+    float tx, tz, tr, depth;
+    int i, k;
+    if (best_score <= 0.25f) { a->escape_sample = 0; return; }
+    if (torso_circle(a, NULL, px, py, pz, &tx, &tz, &tr) &&
+        (depth = overlap_depth(a->pos[0]-tx, a->pos[2]-tz, tr)) > worst) {
+        worst = depth; cx = tx; cz = tz; radius = tr;
     }
-    if (worst <= 0.5f) return;
-    memcpy(original,a->pos,sizeof(original)); memcpy(best,original,sizeof(best));
-    angle = atan2f(a->pos[0]-cx,a->pos[2]-cz);
-    /* The outer rings let a landing body go around a doorway's shoulder.
-     * Staying within one body diameter can leave every candidate blocked by
-     * that same corner (M18's room 420). Every route remains wall-swept. */
-    for (ring = 0; ring < 8; ++ring) for (k = 0; k < 32; ++k) {
-        float turn = (float)((k+1)/2)*(PI/16)*(k&1 ? 1 : -1);
-        float score, moved;
-        memcpy(a->pos,original,sizeof(original)); a->floor_y = original_floor;
-        float contact_radius = radius+.02f+(float)(ring*ring*4);
-        body_move(a,cx+sinf(angle+turn)*contact_radius,original[1],cz+cosf(angle+turn)*contact_radius);
-        score = body_overlap_score(a,px,py,pz);
-        moved = hypotf(a->pos[0]-original[0],a->pos[2]-original[2]);
-        if (score < best_score-0.001f || (score <= best_score && moved < best_move)) {
-            best_score = score; best_move = moved; memcpy(best,a->pos,sizeof(best)); best_floor = a->floor_y;
+    for (i = 0; i < count; ++i) {
+        const Enemy *b = &enemies[bodies[i]];
+        float reach;
+        if (b == a) continue;
+        reach = body_radius(a)+body_radius(b);
+        if (fabsf(a->pos[1]-b->pos[1]) < 170 &&
+            (depth = overlap_depth(a->pos[0]-b->pos[0], a->pos[2]-b->pos[2], reach)) > worst) {
+            worst = depth; cx = b->pos[0]; cz = b->pos[2]; radius = reach;
         }
-        if (best_score < 0.0001f) { ring = 8; break; }
+        if (torso_circle(a, b, 0, 0, 0, &tx, &tz, &tr) &&
+            (depth = overlap_depth(a->pos[0]-tx, a->pos[2]-tz, tr)) > worst) {
+            worst = depth; cx = tx; cz = tz; radius = tr;
+        }
     }
-    memcpy(a->pos,best,sizeof(best)); a->floor_y = best_floor;
+    if (worst <= 0.5f) { a->escape_sample = 0; return; }
+    memcpy(original, a->pos, sizeof original);
+    memcpy(best, original, sizeof best);
+    angle = atan2f(a->pos[0]-cx, a->pos[2]-cz);
+    for (k = 0; k < ESCAPE_TRIES_PER_BODY; ++k) {
+        int sample = a->escape_sample;
+        int spoke = sample & 7, ring = rings[sample >> 3 & 7];
+        int direction = (spoke & 1 ? 1 : -1) * ((spoke + 1) / 2) * 4 + (sample >> 6);
+        float heading = angle + direction * (PI / 16);
+        float reach = radius + 0.02f + ring * ring * 4.0f;
+        float x = cx + sinf(heading)*reach, z = cz + cosf(heading)*reach;
+        int steps = correction_cost(x-original[0], z-original[2]);
+        float score, moved;
+        if (steps > *steps_left) break;
+        *steps_left -= steps;
+        ++a->escape_sample;
+        memcpy(a->pos, original, sizeof original);
+        a->floor_y = original_floor;
+        a->wall_flags = original_flags;
+        body_move(a, x, original[1], z);
+        score = body_overlap_score(a, px, py, pz, bodies, count);
+        moved = hypotf(a->pos[0]-original[0], a->pos[2]-original[2]);
+        if (score < best_score-0.001f || (score <= best_score && moved < best_move)) {
+            best_score = score; best_move = moved;
+            memcpy(best, a->pos, sizeof best);
+            best_floor = a->floor_y;
+            best_flags = a->wall_flags;
+        }
+        if (best_score < 0.0001f) { a->escape_sample = 0; break; }
+    }
+    memcpy(a->pos, best, sizeof best);
+    a->floor_y = best_floor;
+    a->wall_flags = best_flags;
+}
+
+static int correct_body(Enemy *a, float dx, float dz, int *budget) {
+    int steps = correction_cost(dx, dz);
+    if (steps > *budget) return 0;
+    *budget -= steps;
+    body_move(a, a->pos[0]+dx, a->pos[1], a->pos[2]+dz);
+    return 1;
+}
+
+static int separate_pair(Enemy *a, Enemy *b, float dx, float dz, int *budget) {
+    int steps = 2 * correction_cost(dx, dz);
+    if (steps > *budget) return 0;
+    *budget -= steps;
+    body_move(a, a->pos[0]+dx, a->pos[1], a->pos[2]+dz);
+    body_move(b, b->pos[0]-dx, b->pos[1], b->pos[2]-dz);
+    return 1;
+}
+
+/* One projected pass in slot order. Return -1 when the current sweep budget is spent. */
+static int project_body_contacts(float px, float py, float pz, const int *bodies, int count, int *budget) {
+    int i, j, contacts = 0;
+    for (i = 0; i < count; ++i) {
+        Enemy *a = &enemies[bodies[i]];
+        float dx, dz, distance, depth;
+        for (j = i+1; j < count; ++j) {
+            Enemy *b = &enemies[bodies[j]];
+            float tx,tz,tr;
+            dx = a->pos[0]-b->pos[0]; dz = a->pos[2]-b->pos[2];
+            float reach = body_radius(a) + body_radius(b);
+            depth = overlap_depth(dx, dz, reach);
+            if (depth > 0.01f && fabsf(a->pos[1]-b->pos[1]) < 170) {
+                float step = depth*.5f+.01f;
+                distance = reach - depth;
+                if (distance < 0.001f) { dx = 1; dz = 0; distance = 1; }
+                dx /= distance; dz /= distance;
+                if (!separate_pair(a, b, dx*step, dz*step, budget)) return -1;
+                /* Give the second body the part its neighbour could not take. */
+                dx = b->pos[0]-a->pos[0]; dz = b->pos[2]-a->pos[2];
+                depth = overlap_depth(dx, dz, reach);
+                distance = reach - depth;
+                if (depth > 0.01f && distance > 0.001f &&
+                    !correct_body(b, dx/distance*(depth+.01f), dz/distance*(depth+.01f), budget)) return -1;
+                ++contacts;
+            }
+            if(torso_circle(a,b,0,0,0,&tx,&tz,&tr)) {
+                dx=a->pos[0]-tx;dz=a->pos[2]-tz;depth=overlap_depth(dx,dz,tr);
+                if(depth > 0.01f) {
+                    distance=tr-depth;
+                    if(distance<.001f){dx=a->pos[0]-b->pos[0];dz=a->pos[2]-b->pos[2];distance=hypotf(dx,dz);}
+                    if(distance<.001f){dx=1;dz=0;distance=1;}
+                    dx/=distance;dz/=distance;
+                    float step = depth*.5f+.01f;
+                    if (!separate_pair(a, b, dx*step, dz*step, budget)) return -1;
+                    ++contacts;
+                }
+            }
+        }
+        if (fabsf(a->pos[1]-py) < 170) {
+            float reach = body_radius(a) + PLAYER_RADIUS;
+            dx = a->pos[0]-px; dz = a->pos[2]-pz;
+            depth = overlap_depth(dx, dz, reach);
+            if (depth > 0.01f) {
+                distance = reach - depth;
+                if (distance < 0.001f) { dx = 1; dz = 0; distance = 1; }
+                if (!correct_body(a, dx/distance*(depth+.01f), dz/distance*(depth+.01f), budget)) return -1;
+                ++contacts;
+            }
+        }
+        {
+            float tx,tz,tr;
+            if(torso_circle(a,0,px,py,pz,&tx,&tz,&tr)) {
+                dx=a->pos[0]-tx;dz=a->pos[2]-tz;depth=overlap_depth(dx,dz,tr);
+                if(depth > 0.01f) {
+                    distance=tr-depth;
+                    if(distance<.001f){dx=a->pos[0]-px;dz=a->pos[2]-pz;distance=hypotf(dx,dz);}
+                    if(distance<.001f){dx=1;dz=0;distance=1;}
+                    if (!correct_body(a, dx/distance*(depth+.01f), dz/distance*(depth+.01f), budget)) return -1;
+                    ++contacts;
+                }
+            }
+        }
+    }
+    return contacts;
 }
 
 static void resolve_bodies(float px, float py, float pz) {
-    int pass, i, j;
-    /* Revisit contacts after every enemy has moved: the old one-sided pass
-     * could undo a previous actor's separation, especially in mid-air. */
+    static unsigned int repair_turn;
+    int bodies[ENEMY_MAX], count = 0, budget = CONTACT_SWEEP_STEPS;
+    float before[ENEMY_MAX][4];
+    int pass, i;
+    for (i = 0; i < ENEMY_MAX; ++i) if (body_solid(&enemies[i])) bodies[count++] = i;
+    if (!count) return;
+    /* Revisit contacts that another body's correction could have reintroduced. */
     for (pass = 0; pass < 24; ++pass) {
-        int contacts = 0;
-        for (i = 0; i < ENEMY_MAX; ++i) {
-            Enemy *a = &enemies[i];
-            float dx, dz, distance, depth;
-            if (!body_solid(a)) continue;
-            for (j = i+1; j < ENEMY_MAX; ++j) {
-                Enemy *b = &enemies[j];
-                float tx,tz,tr;
-                if (!body_solid(b)) continue;
-                dx = a->pos[0]-b->pos[0]; dz = a->pos[2]-b->pos[2];
-                distance = hypotf(dx, dz); depth = (body_radius(a)+body_radius(b))-distance;
-                if (depth > 0.01f && fabsf(a->pos[1]-b->pos[1]) < 170) {
-                if (distance < 0.001f) { dx = 1; dz = 0; distance = 1; }
-                dx /= distance; dz /= distance;
-                body_move(a, a->pos[0]+dx*(depth*.5f+.01f), a->pos[1], a->pos[2]+dz*(depth*.5f+.01f));
-                body_move(b, b->pos[0]-dx*(depth*.5f+.01f), b->pos[1], b->pos[2]-dz*(depth*.5f+.01f));
-                /* Give the unblocked body the part its pinned neighbour could
-                 * not take, instead of repeatedly losing half the correction. */
-                dx = b->pos[0]-a->pos[0]; dz = b->pos[2]-a->pos[2]; distance = hypotf(dx,dz);
-                depth = (body_radius(a)+body_radius(b))-distance;
-                if (depth > 0.01f && distance > 0.001f)
-                    body_move(b,b->pos[0]+dx/distance*(depth+.01f),b->pos[1],b->pos[2]+dz/distance*(depth+.01f));
-                ++contacts;
-                }
-                if(torso_circle(a,b,0,0,0,&tx,&tz,&tr)) {
-                    dx=a->pos[0]-tx;dz=a->pos[2]-tz;distance=hypotf(dx,dz);depth=tr-distance;
-                    if(depth>.01f) {
-                        if(distance<.001f){dx=a->pos[0]-b->pos[0];dz=a->pos[2]-b->pos[2];distance=hypotf(dx,dz);}
-                        if(distance<.001f){dx=1;dz=0;distance=1;}
-                        dx/=distance;dz/=distance;
-                        body_move(a,a->pos[0]+dx*(depth*.5f+.01f),a->pos[1],a->pos[2]+dz*(depth*.5f+.01f));
-                        body_move(b,b->pos[0]-dx*(depth*.5f+.01f),b->pos[1],b->pos[2]-dz*(depth*.5f+.01f));
-                        ++contacts;
-                    }
-                }
-            }
-            if (fabsf(a->pos[1]-py) < 170) {
-            dx = a->pos[0]-px; dz = a->pos[2]-pz;
-            distance = hypotf(dx, dz); depth = body_radius(a)+PLAYER_RADIUS-distance;
-            if (depth > 0.01f) {
-                if (distance < 0.001f) { dx = 1; dz = 0; distance = 1; }
-                body_move(a, a->pos[0]+dx/distance*(depth+.01f), a->pos[1], a->pos[2]+dz/distance*(depth+.01f));
-                ++contacts;
-            }
-            }
-            {
-                float tx,tz,tr;
-                if(torso_circle(a,0,px,py,pz,&tx,&tz,&tr)) {
-                    dx=a->pos[0]-tx;dz=a->pos[2]-tz;distance=hypotf(dx,dz);depth=tr-distance;
-                    if(depth>.01f) {
-                        if(distance<.001f){dx=a->pos[0]-px;dz=a->pos[2]-pz;distance=hypotf(dx,dz);}
-                        if(distance<.001f){dx=1;dz=0;distance=1;}
-                        body_move(a,a->pos[0]+dx/distance*(depth+.01f),a->pos[1],a->pos[2]+dz/distance*(depth+.01f));
-                        ++contacts;
-                    }
-                }
-            }
+        int contacts;
+        if (pass >= 3) for (i = 0; i < count; ++i) {
+            const Enemy *a = &enemies[bodies[i]];
+            memcpy(before[i], a->pos, sizeof a->pos);
+            before[i][3] = a->floor_y;
         }
-        if (!contacts) break;
-        if (pass == 7 || pass == 15 || pass == 23) {
-            for (i = 0; i < ENEMY_MAX; ++i) {
-                Enemy *a = &enemies[i];
-                if (body_solid(a)) body_escape(a,px,py,pz);
-            }
+        contacts = project_body_contacts(px, py, pz, bodies, count, &budget);
+        if (contacts == 0) {
+            for (i = 0; i < count; ++i) enemies[bodies[i]].escape_sample = 0;
+            return;
         }
+        if (contacts < 0) break;
+        if (pass >= 3) {
+            for (i = 0; i < count; ++i) {
+                const Enemy *a = &enemies[bodies[i]];
+                if (memcmp(before[i], a->pos, sizeof a->pos) || before[i][3] != a->floor_y) break;
+            }
+            if (i == count) break;
+        }
+    }
+    budget = ESCAPE_SWEEP_STEPS;
+    unsigned int first = repair_turn++ % (unsigned int)count;
+    for (i = 0; i < count && budget > 0; ++i) {
+        Enemy *a = &enemies[bodies[(first + i) % count]];
+        body_escape(a, px, py, pz, bodies, count, &budget);
+    }
+    /* The escape changes the nearby bodies' contacts. Settle the new ones with
+     * a separate small budget so the original pinned contact can't consume it. */
+    budget = FINAL_SWEEP_STEPS;
+    for (pass = 0; pass < 8; ++pass) {
+        int contacts = project_body_contacts(px, py, pz, bodies, count, &budget);
+        if (contacts == 0) return;
+        if (contacts < 0) break;
+    }
+    budget = ESCAPE_RETRY_STEPS;
+    for (i = 0; i < count && budget > 0; ++i) {
+        Enemy *a = &enemies[bodies[(first + i) % count]];
+        body_escape(a, px, py, pz, bodies, count, &budget);
     }
 }
 

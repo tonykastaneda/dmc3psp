@@ -86,7 +86,10 @@ to a saved executable for reproducible before/after captures.
 
 The corner correction also tries nearby supported points around a pinned body,
 accepting a reduction in total penetration and sweeping every candidate against
-the room. Airborne enemies retain their ground-level wall footprint, preventing
+the room. Contact projection, escape searches and the final separation pass have
+separate per-frame sweep budgets. A pinned actor resumes its search on later
+frames, with the first actor rotated so several bodies can share the budget.
+Airborne enemies retain their ground-level wall footprint, preventing
 a launch from clearing a doorway barrier and landing in a sealed pocket. This
 is a conservative port constraint, not a decoded native pathfinding rule.
 With the corrected grids, M6 / 126 changed from 58 contacts to **zero** over
