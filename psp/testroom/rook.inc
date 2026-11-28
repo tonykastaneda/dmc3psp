@@ -52,7 +52,11 @@ static void rook_update_glue(float f,float px,float py,float pz) {
  const Motion *m=motion_get(e->motion);float g,c,s;int i,k,was=e->action;
  static const int bones[4]={7,9,3,5};
  if(e->fade>0){e->fade-=e->fade_rate*f;if(e->fade<0)e->fade=0;}
- if(m){float end=b->want==ROOK_M_IDLE?1:m->end_frame;e->frame+=f;if(e->frame>=end){e->done=1;e->frame=end;}}
+ if(m){
+  float before=e->frame,end=b->want==ROOK_M_IDLE?1:m->end_frame;
+  e->frame+=f;if(e->frame>=end){e->done=1;e->frame=end;}
+  if(b->want!=ROOK_M_IDLE)sfx_enemy_motion(20,b->want+2,before,e->frame);
+ }
  memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;b->health=e->health;
  if(floor_under(e->pos[0],e->pos[1]+100,e->pos[2],&g))e->floor_y=g;
  b->floor_y=e->floor_y;b->frame=e->frame;b->done=e->done;b->count=b->board?enemy_alive_count():chess_master.count;b->blocked=0;

@@ -287,10 +287,8 @@ void sfx_enemy(int bank, int id) {
     else ++enemy_missing;
 }
 
-void sfx_enemy_motion(int track, int motion, float from, float to) {
-    unsigned key, lo = 0, hi = sizeof sfx_enemy_events / sizeof *sfx_enemy_events;
-    if (!ready || track < 0 || track >= SFX_ENEMY_BANKS || motion < 0 || motion >= SFX_ENEMY_MOTION_SLOTS) return;
-    key = (unsigned)track * SFX_ENEMY_MOTION_SLOTS + (unsigned)motion;
+static void enemy_events_between(unsigned key, float from, float to) {
+    unsigned lo = 0, hi = sizeof sfx_enemy_events / sizeof *sfx_enemy_events;
     while (lo < hi) {
         unsigned mid = lo + (hi - lo) / 2;
         if (sfx_enemy_events[mid].key < key) lo = mid + 1;
@@ -300,6 +298,26 @@ void sfx_enemy_motion(int track, int motion, float from, float to) {
         const SfxEnemyEvent *ev = &sfx_enemy_events[lo];
         if (ev->key != key || ev->frame > to) break;
         if (ev->frame > from) sfx_enemy(ev->bank, ev->id);
+    }
+}
+
+void sfx_enemy_motion(int track, int motion, float from, float to) {
+    if (!ready || track < 0 || track >= SFX_ENEMY_BANKS || motion < 0 || motion >= SFX_ENEMY_MOTION_SLOTS) return;
+    enemy_events_between((unsigned)track * SFX_ENEMY_MOTION_SLOTS + (unsigned)motion, from, to);
+}
+
+void sfx_enemy_clip(const Motion *clip, float from, float to) {
+    unsigned lo = 0, hi = sizeof sfx_enemy_clips / sizeof *sfx_enemy_clips;
+    if (!ready || !clip) return;
+    while (lo < hi) {
+        unsigned mid = lo + (hi - lo) / 2;
+        int cmp = strcmp(clip->name, sfx_enemy_clips[mid]);
+        if (cmp < 0) hi = mid;
+        else if (cmp > 0) lo = mid + 1;
+        else {
+            enemy_events_between(SFX_ENEMY_BANKS * SFX_ENEMY_MOTION_SLOTS + mid, from, to);
+            return;
+        }
     }
 }
 

@@ -108,7 +108,9 @@ static void pawn_update(float f, float px, float py, float pz) {
         break;
     case PW_STRIKE: {
         const Motion *m = motion_get(pawn_motion);
+        float before = e->frame;
         e->frame += f;
+        sfx_enemy_motion(17, 3, before, fminf(e->frame, m->end_frame));
         if (!e->step && e->frame > m->end_frame * 0.5f) {
             e->step = 1;
             if (attacks_on && pawn_facing(px, pz, PAWN_REACH + 30.0f) && fabsf(py - e->pos[1]) < 200.0f) land_attack(0);

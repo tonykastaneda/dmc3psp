@@ -109,7 +109,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   guarded blade counts 2) is taken as always, and its "+5 is 3, +6 his id" (counts 2 in a swing) as never [inferred];
   Dante's recoil from a guarded blow (the hit's +0x34) isn't modelled; a wall's push for the leap (vtable +0x1c0) is
   read as the walls pass moving him over 1 cm since his own move [inferred]; the survivor's moves below each health
-  mark (57 / 58) aren't picked (their shots aren't decoded); the pedestal flash's sound (0x59) remains unported;
+  mark (57 / 58) aren't picked (their shots aren't decoded);
   the slam hurting within 300 as record 12 [estimate], its effects at
   the hand's floor point [estimate]. `agni_rudra.c`, `enemy.c` Agni & Rudra, PortJobs.
 - **Nevan**: 23's swarm leaves from her formation slots (FUN_003b9c40's wide table, turned toward Dante; the table choice flag +0x1b2 taken as 0 [inferred]) and homes as decoded, its vectors taken in her frame [inferred]; breaking free of the kiss doesn't play her [3] 21 (above); 29 / 38's event 5

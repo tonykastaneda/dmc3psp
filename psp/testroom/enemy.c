@@ -1204,6 +1204,15 @@ static void enemy_script_sound(float from, float to) {
     if (e->sound_motion >= 0) sfx_enemy_motion(track, e->sound_motion, from, to);
 }
 
+static void enemy_clip_sound(const Motion *m, float before, float after) {
+    if (!m || before == after) return;
+    if (after < before) {
+        sfx_enemy_clip(m, before, m->end_frame);
+        before = m->loop_start - 0.5f;
+    } else if (before == 0.0f) before = -0.5f;
+    sfx_enemy_clip(m, before, fminf(after, m->end_frame));
+}
+
 static void script_play_op(const EnemyAiOp *op) {
     int m, blend = op->c & 0xff;
     if (script_bank()) {
@@ -3582,19 +3591,23 @@ static void enigma_update(float f, float px, float py, float pz) {
     if (e->plan == P_DEATH) {
         e->overlay_motion = -1;
         if (e->motion >= 0) {
+            float before = e->frame;
             m = motion_get(e->motion);
             e->frame += f;
             if (e->frame >= m->end_frame) { e->frame = m->end_frame; e->timer += f; }
+            enemy_clip_sound(m, before, e->frame);
         }
         if (e->timer > 20.0f) e->active = 0;
         return;
     }
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     /* Body: idle, or a reaction playing out. */
+    float before = e->frame;
     m = motion_get(e->motion);
     e->frame += f;
     if (e->motion == enigma_motion_idle) e->frame = motion_wrap(m, e->frame);
-    else if (e->frame >= m->end_frame) enigma_play(enigma_motion_idle);
+    enemy_clip_sound(m, before, e->frame);
+    if (e->motion != enigma_motion_idle && e->frame >= m->end_frame) enigma_play(enigma_motion_idle);
     if (d > ENIGMA_WAKE || !attacks_on) return;
     /* Turn in place. */
     turn(px, pz, 0x100, f);
@@ -3621,8 +3634,10 @@ static void enigma_update(float f, float px, float py, float pz) {
     e->shoot_t += f;
     if (e->overlay_motion >= 0) {
         const Motion *om = motion_get(e->overlay_motion);
+        float old = e->overlay_frame;
         e->overlay_frame += f;
         if (e->shoot_phase == 0) e->overlay_frame = motion_wrap(om, e->overlay_frame);
+        enemy_clip_sound(om, old, e->overlay_frame);
     }
     switch (e->shoot_phase) {
     case 0:
@@ -3828,11 +3843,13 @@ static void goyle_update(float f, float px, float py, float pz) {
     if (e->goyle_shots > 0.0f) e->goyle_shots -= f;
     if (e->goyle_split > 0.0f) { float dd = d < 1000.0f ? 1000.0f : d; e->goyle_split -= 1.0e6f / (dd * dd) * f; }
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
+    float before = e->frame;
     m = motion_get(e->motion);
     e->frame += f;
     e->timer += f;
     if (e->frame >= m->end_frame) { e->done = 1; e->frame = (e->action == G_HOVER || e->action == G_APPROACH || e->action == G_BACK ||
                                                               e->action == G_STATUE || e->action == G_DIVE) ? motion_wrap(m, e->frame) : m->end_frame; }
+    enemy_clip_sound(m, before, e->frame);
     if (!floor_under(e->pos[0], e->pos[1], e->pos[2], &g)) g = e->floor_y;
     e->floor_y = g;
     if (e->plan == P_DEATH) {
@@ -4180,6 +4197,7 @@ static void jester_update(float f, float px, float py, float pz) {
     const Motion *m;
     float dx = px - e->pos[0], dz = pz - e->pos[2], d = sqrtf(dx * dx + dz * dz), g, s, c;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
+    float before = e->frame;
     m = motion_get(e->motion);
     e->frame += f;
     e->timer += f;
@@ -4187,6 +4205,7 @@ static void jester_update(float f, float px, float py, float pz) {
         e->done = 1;
         e->frame = (e->action == J_WALK || e->action == J_TAUNT) ? motion_wrap(m, e->frame) : m->end_frame;
     }
+    enemy_clip_sound(m, before, e->frame);
     if (floor_under(e->pos[0], e->pos[1], e->pos[2], &g)) e->floor_y = g;
     if (e->plan == P_DEATH) {
         jester_projectiles_reset(&jester_world);
@@ -6531,12 +6550,14 @@ static void nevan_update_glue(float f, float px, float py, float pz) {
     float g;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
+        float before = e->frame;
         m = motion_get(e->motion);
         e->frame += f;
         if (e->frame >= m->end_frame) {
             e->done = 1;
             e->frame = nevan_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
         }
+        enemy_clip_sound(m, before, e->frame);
     }
     b->pos[0] = e->pos[0]; b->pos[2] = e->pos[2]; b->yaw = e->yaw;
     b->frame = e->frame; b->done = e->done;
@@ -6612,12 +6633,14 @@ static void dullahan_update_glue(float f, float px, float py, float pz) {
     float g;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
+        float before = e->frame;
         m = motion_get(e->motion);
         e->frame += f;
         if (e->frame >= m->end_frame) {
             e->done = 1;
             e->frame = dullahan_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
         }
+        enemy_clip_sound(m, before, e->frame);
     }
     b->pos[0] = e->pos[0]; b->pos[1] = e->pos[1]; b->pos[2] = e->pos[2]; b->yaw = e->yaw;
     b->frame = e->frame; b->done = e->done;
@@ -6686,8 +6709,13 @@ static void bishop_update_glue(float f,float px,float py,float pz) {
     const Motion *m;float g;int i,was=e->action;
     if(e->fade>0){e->fade-=e->fade_rate*f;if(e->fade<0)e->fade=0;}
     m=motion_get(e->motion);
-    if(m){e->frame+=f;float end=b->want==BISHOP_M_IDLE?1:m->end_frame;
-        if(e->frame>=end){e->done=1;e->frame=end;}}
+    if(m){
+        float before = e->frame, end = b->want == BISHOP_M_IDLE ? 1 : m->end_frame;
+        e->frame += f;
+        if(e->frame>=end){e->done=1;e->frame=end;}
+        if (b->want == BISHOP_M_CAST || b->want == BISHOP_M_HEAL)
+            sfx_enemy_motion(19, b->want + 2, before, e->frame);
+    }
     memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;
     if(floor_under(e->pos[0],e->pos[1]+100,e->pos[2],&g))e->floor_y=g;
     b->floor_y=e->floor_y;b->frame=e->frame;b->done=e->done;b->blocked=0;
@@ -7442,12 +7470,14 @@ static void fallen_update_glue(float f, float px, float py, float pz) {
     if (!fallen_appearing(b)) { b->pos[0] = e->pos[0]; b->pos[2] = e->pos[2]; }
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
+        float before = e->frame;
         m = motion_get(e->motion);
         e->frame += f;
         if (e->frame >= m->end_frame) {
             e->done = 1;
             e->frame = fallen_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
         }
+        enemy_clip_sound(m, before, e->frame);
     }
     if (floor_under(b->pos[0], b->pos[1] + 100.0f, b->pos[2], &g)) b->floor_y = g;
     b->frame = e->frame; b->done = e->done;
@@ -7556,6 +7586,7 @@ static void lady_update_glue(float f, float px, float py, float pz) {
             e->done = 1;
             e->frame = lady_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
         }
+        enemy_clip_sound(m, before, e->frame);
         if (e->motion == lady_motion_id[LADY_M_RUN]) {
             float start[3], end[3];
             motion_root(m, before, start);

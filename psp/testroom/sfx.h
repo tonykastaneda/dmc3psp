@@ -1,5 +1,7 @@
 #ifndef DMC3PSP_TESTROOM_SFX_H
 #define DMC3PSP_TESTROOM_SFX_H
+#include "motion.h"
+
 /* The game's sound effects (sfx.c, docs/MUSIC.md). Ids are the system bank's (the game's type 0). */
 enum { SFX_BANK_SYS, SFX_BANK_DANTE, SFX_BANK_WEAPON0, SFX_BANKS = SFX_BANK_WEAPON0 + 10 };
 int sfx_init(const char *game_dir);
@@ -18,6 +20,7 @@ void sfx_enemy_prepare(int bank);
 void sfx_enemy_mission(void);
 void sfx_enemy(int bank, int id);
 void sfx_enemy_motion(int track, int motion, float from, float to);
+void sfx_enemy_clip(const Motion *clip, float from, float to);
 void sfx_enemy_stats(int out[3]);
 void sfx_step_stats(int out[5]);   /* tests: steps played, the last one's material, steps unplayable, room sounds played, unplayable */
 #endif

@@ -109,9 +109,11 @@ opens just the bank indices needed as its rooms queue spawns. On-demand spawns c
 sound. A mission restart releases the indices. Enemy samples share the mixer's existing 192 KiB cache with
 Dante, his weapons and room sounds. The Hells, Abyss, Envy, Arachne, Soul Eater, Knight, Agni and Rudra play
 audio from the motion definition their script selects, including across a loop. This preserves differences between
-definitions that play the same clip. Chess landings, royal castles, the Queen's wind-up and the brothers'
-pedestal flashes also play their code events. The mixer advances sample positions in 16.16 fixed point. Enemy
-emitters currently use centered mixing.
+definitions that play the same clip. The other chessmen select their definitions directly. The Fallen, Dullahan,
+Enigma, Blood-goyle, Nevan, Lady and Jester play the events of their running clips. Hand-driven animators that use
+a clip for several definitions share its event list. Chess landings, royal castles, the Queen's wind-up and the
+brothers' pedestal flashes also play their code events. The mixer advances sample positions in 16.16 fixed point.
+Enemy emitters currently use centered mixing. Some authored IDs have no matching tone in the loaded bank.
 
 ## Cutscenes
 

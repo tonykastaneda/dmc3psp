@@ -142,8 +142,15 @@ static void royal_update_glue(float f, float px, float py, float pz) {
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
         const Motion *m = motion_get(e->motion);
+        int bank = enemy_sound_bank(e->kind);
+        float before = e->frame;
         e->frame += f;
         if (e->frame >= m->end_frame) { e->done = 1; e->frame = royal_loop[slot] ? motion_wrap(m, e->frame) : m->end_frame; }
+        if (e->frame < before) {
+            sfx_enemy_motion(bank, b->motion, before, m->end_frame);
+            before = m->loop_start - 0.5f;
+        }
+        sfx_enemy_motion(bank, b->motion, before, e->frame);
     }
     if (e->plan == P_DEATH) {
         /* [stand-in] the death (CEm017's 0x406d50) isn't read: it sinks 60 frames and goes. */
