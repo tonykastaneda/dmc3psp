@@ -11,6 +11,6 @@ typedef struct {
 } BishopBrain;
 void bishop_spawn(BishopBrain *b,int health);
 void bishop_think(BishopBrain *b,ChessPiece *piece,float f,float x,float y,float z,float (*unit)(void),int attacks);
-int bishop_hit(BishopBrain *b,int heavy,float x,float z,int mortal);
+int bishop_hit(BishopBrain *b,int damage);
 int bishop_loops(int motion);
 void bishop_force(BishopBrain *b,ChessPiece *p,int action,float (*unit)(void)); /* scene QA */

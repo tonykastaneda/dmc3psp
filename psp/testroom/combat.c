@@ -913,10 +913,14 @@ static void caps_update(Combat *c, const Player *player, float frames) {
         if (!caps_touch(c, player, e)) continue;
         {
             /* The attack record's damage (ops 6 / 7 in this script's bank) [his attack power, +0x2a18, taken as 1]. */
-            extern float enemy_melee_damage;
             int bank = c->script >= 0 ? atoi(script_data[c->script].key) : -1;
-            enemy_melee_damage = bank >= 0 && bank < 34 && c->attack_record < dante_damage_banks[bank].count
-                ? dante_damage[dante_damage_banks[bank].first + c->attack_record] : -1.0f;
+            if (bank >= 0 && bank < 34 && c->attack_record >= 0 && c->attack_record < dante_damage_banks[bank].count) {
+                const DanteDamageRecord *hit = &dante_damage[dante_damage_banks[bank].first + c->attack_record];
+                enemy_melee_damage = hit->damage;
+                enemy_melee_critical = hit->critical;
+                enemy_melee_element = hit->element;
+                enemy_melee_projectile = hit->projectile;
+            }
             enemy_hit((HitKind)d->hit_kind, player->x, player->z);
             enemy_melee_damage = -1.0f;
         }

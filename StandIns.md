@@ -82,16 +82,15 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 ## Enemies
 
 - **Seven Hells**: the Wrath's blast uses the port's explosion effect and tests Dante at its feet; friendly fire and its attachment matrix remain unported. ENEMY_AI.md, GAME_FLOW.md.
-- **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), at fixed difficulty 0. Knight 36, Bishop 37
-  and Rook 38 use native moves / attacks (docs/CHESS.md); received-hit scaling, effect attachment matrices, the Bishop's
-  global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn) and fixed rank remain
-  approximations. `enemy.c`, GAME_FLOW.md (Missions 14, 18).
+- **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), with a live base difficulty clock. Knight 36, Bishop 37
+  and Rook 38 use native moves / attacks (docs/CHESS.md); effect attachment matrices, the Bishop's
+  global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn), and some fixed
+  rank-zero movement parameters remain approximations. The difficulty clock uses the base rate and omits retries. `enemy.c`, GAME_FLOW.md (Missions 14, 18).
 - **The Damned Queen and King** (EST 39 / 40, `queen.c`, `king.c`, `royal.c`, `royal.inc`; docs/CHESS_ROYALS_SPEC.md):
-  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rank 0 always; walls are the room's floor ending or a step up of more than 60 cm (the raised squares), not the
-  collision's flags; V0x242's lane lies flat (its fixed -90 X) but isn't stretched (1, 1, 30); the landing / hit shakes (FUN_0040a2a0) and
+  their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; the extended stun shakes and
   their sounds (banks 0x15 / 0x16) aren't played; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
-  death (CEm017's 0x406d50) is a 60-frame sink; damage taken is the port's 1 / 2 a hit.
+  death (CEm017's 0x406d50) is a 60-frame sink. Incoming melee and E&I use their records and receiver profiles; hits without an exported packet use the port's fallback damage.
 - **Hell Greeds**: the coffin's flight, landing, summon cap and visuals are estimates. Summons use Prides and the coffins cannot be broken. `greed.inc`.
 - **Blood-goyle**: sword damage scaling, projectile hit volume and the simplified bullet emitter. ENEMY_SPECS.md D.
 - **Arachne**: its class is ported (ENEMY_SPECS H); stand-ins: the second rig's attack bone is mirrored from the first rig, the wall's normal (the ray back, flattened) and its pose there (turned 90 degrees), 0x6d's
@@ -104,17 +103,15 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Soul Eater**: dodge action 16 uses the port's gun move classification for Dante's state 0x11. DT drain conversion
   (1000 units per rune) is inferred.
   `enemy.c` soul_*.
-- **Jester**: all three encounters and his second set run; stand-ins: the charge (0x7f) turns at the port's arena
-  clamp, his throws are taken to end on the floor (+0x4818) [inferred], the second set's effects and room flag aren't
-  shown, his idle's turn rate [inferred], the bomb stays rigid with estimated tumbling; the hand trap plays its native motion and opacity envelope, the cross and the bomb play the game's effects (the bomb's with its P particles), the trap's ring is motes; ordinary E&I stun uses the native raw10 x1.75, the arena clamp is the stand-in's. G0x1c8 belongs to a separate player-weapon actor, not his hand (ENEMY_SPECS E). `enemy.c` The Jester, `jester.c`, PortJobs.
+- **Jester**: all three encounters and his second set run. His throws are taken to end on the floor (+0x4818) [inferred], the second set's room flag is absent, and the bomb stays rigid with estimated tumbling. The hand trap plays its native motion and opacity envelope, the cross and bomb play the game's effects (the bomb's with its P particles), and the trap's ring is motes. Ordinary E&I stun uses the native raw 10 x 1.75. G0x1c8 belongs to a separate player-weapon actor, not his hand (ENEMY_SPECS E). `enemy.c` The Jester, `jester.c`, PortJobs.
 - **Agni & Rudra**: the opening (state 64) is ported; Rudra's 60-frame delay reads +0x2ee0 as his place in the pair
   (inference); they wait as statues (ar71 / ar72) where the game starts them in state 1 at y 100 (the cutscene's) and
   wake within 900, when struck or after 600 frames [estimate]. The pedestal climb, the guard and the hops are the game's; stand-ins: a blow's "Dante's +5 is 0-2" (a
   guarded blade counts 2) is taken as always, and its "+5 is 3, +6 his id" (counts 2 in a swing) as never [inferred];
   Dante's recoil from a guarded blow (the hit's +0x34) isn't modelled; a wall's push for the leap (vtable +0x1c0) is
   read as the walls pass moving him over 1 cm since his own move [inferred]; the survivor's moves below each health
-  mark (57 / 58) aren't picked (their shots aren't decoded); the pedestal's sword flash (0x3b3 / 0x3b4) isn't shown and
-  the landings' effects (0x2c, 0x2e5) are dust; the slam hurting within 300 as record 12 [estimate], its effects at
+  mark (57 / 58) aren't picked (their shots aren't decoded); the pedestal flash's sound (0x59) remains unported;
+  the slam hurting within 300 as record 12 [estimate], its effects at
   the hand's floor point [estimate]. `agni_rudra.c`, `enemy.c` Agni & Rudra, PortJobs.
 - **Nevan**: 23's swarm leaves from her formation slots (FUN_003b9c40's wide table, turned toward Dante; the table choice flag +0x1b2 taken as 0 [inferred]) and homes as decoded, its vectors taken in her frame [inferred]; breaking free of the kiss doesn't play her [3] 21 (above); 29 / 38's event 5
   (FUN_003ba660) charges the bats about her (+0x1b7: record 7, 500, not 0's 300, on their next swarm, till
@@ -127,7 +124,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Lady**: her grapple (0x1d), native hook/skinned cable and its direction (0044b780), and ledge mode (0x1e) are ported;
   her ledges now use the room's authored box collision; FUN_00449120 taken as the ledge nearest Dante; the hop's landing 0x0e plays 0x61's (its slot is
   empty); 0x8f fires one pistol shot [inferred];  what 0x1b / 0x1c fire (a rocket, a
-  grenade each [inferred]); 0x5c's motion (its slot is empty: the gun's draw); her run's speed [estimate]; the room
+  grenade each [inferred]); 0x5c's motion (its slot is empty: the gun's draw); the room
   clamp (1500 about the middle, for its walls); shots per burst (3; the second gun 1); which record each weapon uses
   [inferred]; her flinches and knock-back gauge. `lady_boss.c`, PortJobs.
 - **Cerberus**: the breath's generators and the punch's P58 / P59 take the body's turn, not their bone's (the places are the

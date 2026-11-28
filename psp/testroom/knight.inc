@@ -5,7 +5,7 @@ static void knight_state(int state) {
     ChessPiece *p=enemy_chess_actor();
     e->action=state;e->step=0;e->timer=0;p->waiting=0;p->busy=state!=0;
     if(!state) {
-        p->command=0;p->waited=0;e->wake=chess_wait(36,0,0,ai_unit());
+        p->command=0;p->waited=0;e->wake=chess_wait(36,0,p->rank,ai_unit());
     }
     if(state!=3)script_play(state);
     if(state==2 || state==4) {
@@ -20,7 +20,7 @@ static void knight_state(int state) {
 static void knight_spawn(void) {
     int i;char name[8];ChessPiece *p=enemy_chess_actor();
     for(i=0;i<4;++i){snprintf(name,sizeof name,"cn%02d",i);cn_motion_map[i]=motion_find(name);}
-    p->est=36;p->alternate_percent=chess_alternate_chance(36,0);
+    p->est=36;p->rank=chess_rank(chess_difficulty_value());p->alternate_percent=chess_alternate_chance(36,p->rank);
     e->plan=P_WATCH;e->shoot_timer[0]=0;e->shoot_timer[1]=0;knight_state(0);
 }
 static int knight_close(float px,float pz) {
@@ -65,8 +65,8 @@ static void knight_update(float f,float px,float py,float pz) {
         break;
     case 8:
         e->vel[0]-=3.2f*f;move_local(0,e->vel[0]*f,0);
-        if(e->pos[1]<=e->floor_y){float at[3]={e->pos[0],e->floor_y,e->pos[2]};
-            e->pos[1]=e->floor_y;fx_hit_spark(at);
+        if(e->pos[1]<=e->floor_y){
+            e->pos[1]=e->floor_y;chess_landing(5.0f);
             nfx_kill(knight_fx[e-enemies]);knight_fx[e-enemies]=0;
             if(e->shoot_set>0 && --e->shoot_set>0){int repeats=e->shoot_set;knight_state(4);e->shoot_set=repeats;}
             else knight_state(9);}
@@ -91,7 +91,6 @@ static void knight_hit(HitKind kind) {
     float at[3]={e->pos[0],e->pos[1]+200,e->pos[2]};
     if(e->plan==P_DEATH)return;
     ++hits;fx_hit_spark(at);
-    /* Health is native1000; damage uses the existing ordinary-enemy hit units. */
-    if(mortal)e->health-=kind==HIT_PISTOL?(ai_unit()<.2f):(kind==HIT_LIGHT || kind==HIT_AIR)?1:2;
+    e->health -= chess_received_hit(kind);
     if(e->health<=0)knight_death();
 }

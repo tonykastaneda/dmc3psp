@@ -124,7 +124,7 @@ void nfx_set_demo_bank(const unsigned char *blob, unsigned int at) {
 
 static const NfxBank *bank_of(int b) {
     return b == NFX_CHESS ? &nfx25 : b == NFX_PALACE ? &nfx19 : b == NFX_DEMO ? &demo_bank : b == NFX_NEVAN ? &nfx7 : b == NFX_LADY ? &nfx8 : b == NFX_ARACHNE ? &nfx9 : b == NFX_FALLEN ? &nfx10 : b == NFX_MIRROR ? &nfx11 : b == NFX_CRYSTAL ? &nfx12 : b == NFX_NAUSIKA ? &nfx13 : b == NFX_GUN_EI ? &nfx14 : b == NFX_GUN_SHOTGUN ? &nfx15 : b == NFX_GUN_ARTEMIS ? &nfx16 :
-           b == NFX_GUN_SPIRAL ? &nfx17 : b == NFX_GUN_KALINA ? &nfx18 : b == NFX_DANTE ? &nfx20 : b == NFX_ARM_CERBERUS ? &nfx21 : b == NFX_ARM_AGNI ? &nfx22 : b == NFX_ARM_NEVAN ? &nfx23 : b == NFX_ARM_BEOWULF ? &nfx24 : b == NFX_ROYAL ? &nfx26 : b == NFX_VERGIL ? &nfx27 : b == NFX_ROOM144 ? &nfx28 : b == NFX_BP_WARP ? &nfx29 : b == NFX_VANGUARD ? &nfx6 : b == NFX_JESTER ? &nfx5 : b == NFX_AGNI_RUDRA ? &nfx4 : b == NFX_LEVIATHAN ? &nfx2
+           b == NFX_GUN_SPIRAL ? &nfx17 : b == NFX_GUN_KALINA ? &nfx18 : b == NFX_DANTE ? &nfx20 : b == NFX_ARM_CERBERUS ? &nfx21 : b == NFX_ARM_AGNI ? &nfx22 : b == NFX_ARM_NEVAN ? &nfx23 : b == NFX_ARM_BEOWULF ? &nfx24 : b == NFX_ROYAL ? &nfx26 : b == NFX_VERGIL ? &nfx27 : b == NFX_ROOM144 ? &nfx28 : b == NFX_BP_WARP ? &nfx29 : b == NFX_AR_PEDESTAL ? &nfx30 : b == NFX_VANGUARD ? &nfx6 : b == NFX_JESTER ? &nfx5 : b == NFX_AGNI_RUDRA ? &nfx4 : b == NFX_LEVIATHAN ? &nfx2
          : b == NFX_CERBERUS ? &nfx1 : &nfx0;
 }
 static float frand(void) { seed = seed * 1664525u + 1013904223u; return (float)(seed >> 8) / 16777216.0f; }
@@ -246,6 +246,13 @@ int nfx_spawn_e(int bank, int e_id, const float pos[3], float yaw, int loop) {
 void nfx_move(int h, const float pos[3], float yaw) {
     Seq *s = from_handle(h);
     if (s) { memcpy(s->pos, pos, sizeof(s->pos)); s->yaw = yaw; }
+}
+void nfx_set_frame(int h, const float pos[3], const float axes[3][3]) {
+    Seq *s = from_handle(h);
+    if (!s || s->parent >= 0) return;
+    memcpy(s->frame.p, pos, sizeof(s->frame.p));
+    memcpy(s->frame.m, axes, sizeof(s->frame.m));
+    s->fixed = 1;
 }
 void nfx_scale(int h, float scale) { Seq *s = from_handle(h); if (s) s->scale = scale; }
 void nfx_tint(int h, unsigned int r, unsigned int g, unsigned int b) {

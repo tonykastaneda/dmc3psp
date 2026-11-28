@@ -44,10 +44,11 @@ static void royal_spawn_glue(void) {
         ChessPiece *p = enemy_chess_actor();
         memset(p, 0, sizeof *p);
         p->est = e->kind == ENEMY_QUEEN ? 39 : 40;
-        p->alternate_percent = chess_alternate_chance(p->est, 0);
+        p->rank = chess_rank(chess_difficulty_value());
+        p->alternate_percent = chess_alternate_chance(p->est, p->rank);
     }
-    if (e->kind == ENEMY_QUEEN) queen_spawn(&queen_brain[slot], (float)e->health, 0);
-    else king_spawn(&king_brain[slot], (float)e->health, 0);
+    if (e->kind == ENEMY_QUEEN) queen_spawn(&queen_brain[slot], (float)e->health, enemy_chess_actor()->rank);
+    else king_spawn(&king_brain[slot], (float)e->health, enemy_chess_actor()->rank);
     royal_play(b->motion, 1);
     b->restart = 0;
     e->fade = 0.0f;
@@ -86,7 +87,7 @@ static void royal_events(RoyalBody *b, float px, float py, float pz) {
     else { bone[0] = b->pos[0]; bone[1] = b->pos[1]; bone[2] = b->pos[2]; }
     unsigned ev = b->events;
     (void)px; (void)py; (void)pz;
-    if (ev & ROYAL_EV_LAND) nfx_spawn_p(NFX_STATIC, 44, at, b->yaw, 0);   /* FUN_0040a2a0's P44 */
+    if (ev & ROYAL_EV_LAND) chess_landing(b->shake);
     if (ev & ROYAL_EV_CASTLE) { royal_fx_kill(3); royal_fx[slot][3] = nfx_spawn(NFX_CHESS, 0x390, at, b->yaw, 1); }
     if (ev & ROYAL_EV_CASTLE_DOWN) { royal_fx_kill(3); nfx_spawn(NFX_CHESS, 0x1fa, at, b->yaw, 0); }
     if (b->action != ROYAL_CASTLE) royal_fx_kill(3);
@@ -95,12 +96,16 @@ static void royal_events(RoyalBody *b, float px, float py, float pz) {
         if (ev & QUEEN_EV_WINDUP) {
             royal_fx_kill(0); royal_fx_kill(1);
             royal_fx[slot][0] = nfx_spawn(NFX_ROYAL, 0x31b, bone, b->yaw, 1);
-            royal_fx[slot][1] = nfx_spawn(NFX_ROYAL, 0x242, at, b->yaw, 1);   /* [stand-in] not stretched (1, 1, 30) */
+            royal_fx[slot][1] = nfx_spawn(NFX_ROYAL, 0x242, at, b->yaw, 1);
         }
         if (ev & QUEEN_EV_CHARGE) { royal_fx_kill(2); royal_fx[slot][2] = nfx_spawn(NFX_CHESS, 0x390, bone, b->yaw, 1); }
         if ((ev & QUEEN_EV_CHARGE_END) || b->action != ROYAL_ATTACK) { royal_fx_kill(0); royal_fx_kill(1); royal_fx_kill(2); }
         if (royal_fx[slot][0] > 0) nfx_move(royal_fx[slot][0], bone, b->yaw);
-        if (royal_fx[slot][1] > 0) nfx_move(royal_fx[slot][1], at, b->yaw);
+        if (royal_fx[slot][1] > 0) {
+            float len = queen_brain[slot].lane, c = cosf(b->yaw), s = sinf(b->yaw);
+            float axes[3][3] = {{c, 0.0f, s * len}, {0.0f, 1.0f, 0.0f}, {-s, 0.0f, c * len}};
+            nfx_set_frame(royal_fx[slot][1], at, axes);
+        }
         if (royal_fx[slot][2] > 0) nfx_move(royal_fx[slot][2], bone, b->yaw);
     } else {
         const KingBlast *x = &king_brain[slot].blast;
@@ -146,6 +151,7 @@ static void royal_update_glue(float f, float px, float py, float pz) {
     old[0] = b->pos[0] = e->pos[0]; old[1] = b->pos[1] = e->pos[1]; old[2] = b->pos[2] = e->pos[2];
     b->yaw = e->yaw;
     b->frame = e->frame; b->done = e->done; b->hp = (float)e->health;
+    if (stage_has_hit_flags()) b->wall = (e->wall_flags & 0x30000) != 0;
     if (floor_under(e->pos[0], e->pos[1] + 100.0f, e->pos[2], &g)) b->floor_y = e->floor_y = g;
     {
         ChessPiece *p = enemy_chess_actor();
@@ -160,11 +166,10 @@ static void royal_update_glue(float f, float px, float py, float pz) {
     }
     if (e->kind == ENEMY_QUEEN) royal_command(queen_think(&queen_brain[slot], f, px, py, pz, royal_command(-1), ai_unit));
     else royal_command(king_think(&king_brain[slot], f, px, py, pz, royal_command(-1), ai_unit));
-    /* [stand-in] walls, not the collision's +0xcac flags: the room's floor ending, or a step up of more than 60 cm (the
-     * board's raised squares), puts the piece back and stops a charge. */
-    b->wall = 0;
-    if (!floor_under(b->pos[0], b->pos[1] + 2000.0f, b->pos[2], &g) || g > b->pos[1] + 60.0f) {
-        b->pos[0] = old[0]; b->pos[2] = old[2]; b->wall = 1;
+    /* Older STG1 blobs have no triangle flags. Retain their floor-based boundary until rebuilt. */
+    if (!stage_has_hit_flags()) {
+        b->wall = !floor_under(b->pos[0], b->pos[1] + 2000.0f, b->pos[2], &g) || g > b->pos[1] + 60.0f;
+        if (b->wall) { b->pos[0] = old[0]; b->pos[2] = old[2]; }
     }
     e->pos[0] = b->pos[0]; e->pos[1] = b->pos[1]; e->pos[2] = b->pos[2]; e->yaw = b->yaw;
     e->air = e->pos[1] > e->floor_y + 5.0f;
@@ -196,11 +201,11 @@ static void royal_update_glue(float f, float px, float py, float pz) {
 static void royal_hit_glue(HitKind kind, float from_x, float from_z) {
     RoyalBody *b = royal_body();
     float at[3] = {e->pos[0], e->pos[1] + 120.0f, e->pos[2]};
-    int heavy = !(kind == HIT_LIGHT || kind == HIT_AIR || kind == HIT_PISTOL), k;
+    int k;
+    if (e->plan == P_DEATH || b->action == ROYAL_CASTLE) return;
     fx_hit_spark(at);
-    if (e->plan == P_DEATH) return;
     if (mortal) {
-        e->health = (short)(e->health - (heavy ? 2 : 1));
+        e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
             e->health = 0;
             e->plan = P_DEATH;

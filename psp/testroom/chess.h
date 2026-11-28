@@ -12,11 +12,17 @@
  * A consumed command must be cleared by its actor, not by this controller. */
 typedef struct ChessPiece {
     int active, est, waiting, busy, hurt, alternate_ready, swap_ready, swap_blocked;
+    int rank;                 /* native +0x3ab, set from mission difficulty at spawn */
     int command, kill; /* king gone: native +3bc bit8000, one actor per30 updates */
     float waited, alternate_percent, pos[3], destination[3];
 } ChessPiece;
 typedef struct { int king_seen, death_clock, recent_hurt, capacity, count, busy; } ChessMaster;
 void chess_reset(ChessMaster *master);
+void chess_difficulty_start(int mission, int difficulty);
+void chess_difficulty_step(float frames, int palace_floor);
+float chess_difficulty_value(void);
+int chess_rank(float difficulty);
+float chess_hit_scale(int est, int element, int projectile);
 /* difficulty is the game's dynamic difficulty value (700/1000 boundaries).
  * Counter fields advance per native update, as in43f160, not by animation time. */
 void chess_update(ChessMaster *master, ChessPiece *pieces, int count,

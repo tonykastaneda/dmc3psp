@@ -95,6 +95,8 @@ enum { OP_PLAY, OP_WAIT, OP_HIT, OP_GOTO };
 #define DANTE_BULLET_DAMAGE 10.0f
 float enemy_bullet_damage = DANTE_BULLET_DAMAGE;   /* bullets.c sets the shot's record's damage (its kind) */
 float enemy_melee_damage = -1.0f;   /* combat.c: the sword's attack record's damage (-1: the port's 1 / 2 units) */
+float enemy_melee_critical;
+int enemy_melee_element, enemy_melee_projectile;
 /* Bosses' health from their classes' parameter blocks (+0x2c, the value FUN_002f0560 starts the health with). */
 #define NEVAN_MAX 7000
 #define BEOWULF_MAX 10000
@@ -175,12 +177,15 @@ typedef struct {
     unsigned char ar_air;           /* off the floor by his own fall (not Enemy.air: the walls pass checks an airborne
                                        body at its floor's height too, which boxes him in on his pedestal) */
     unsigned char placed;           /* set where it is this frame, not moved there: the walls pass doesn't sweep it */
+    unsigned int wall_flags;
+    float chess_shake;
+    int ar_flash;                  /* pedestal flash on his own sword */
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
     unsigned char encounter;        /* the Jester: which of his three fights (+0x481e, the spawn record's op 8) */
     unsigned char j_second, j_pending, j_up;   /* the Jester's second set (+0x481d), its threshold crossed (+0x4d30),
                                                   up off the floor (+0x4818) */
-    unsigned char j_hops; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
+    unsigned char j_hops, j_edge; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
     unsigned char mirror_bound;     /* 405's Abyss (their spawn records' op 8 (1, 1)): only the mirrors kill them */
     /* Its parts' chains (Nevan's hair and dress): each extra bone's state, whether they hang yet, and the 60 fps
      * frames of game time not stepped yet. */
@@ -469,13 +474,13 @@ static float spawn_search_y = 2000.0f;
 static int vergil_floor(float x, float y, float z, float *out) { return floor_under(x, y - 200.0f, z, out); }
 void enemy_spawn_height(float y) { spawn_search_y = y + 100.0f; }
 
-static void body_wall(float *x, float *z, float y, float radius) {
+static void body_wall(float *x, float *z, float y, float radius, unsigned int *contact) {
     int k;
     /* The stage query has a bounded triangle pass. At corners, another plane
      * can reintroduce a contact already visited in that pass. */
     for (k = 0; k < 4; ++k) {
         float ox = *x, oz = *z;
-        stage_collide(x, z, y, radius);
+        stage_collide_flags(x, z, y, radius, contact);
         if (fabsf(*x-ox)+fabsf(*z-oz) < 0.01f) break;
     }
 }
@@ -487,7 +492,7 @@ static void spawn_site(float *x, float *z) {
     int ring, k;
     if (!stage_loaded()) return;
     if (floor_under(cx, spawn_search_y, cz, &ground)) {
-        body_wall(&cx, &cz, ground, ENEMY_RADIUS);
+        body_wall(&cx, &cz, ground, ENEMY_RADIUS, NULL);
         if (floor_under(cx, spawn_search_y, cz, &ground)) { *x = cx; *z = cz; return; }
     }
     for (ring = 1; ring <= 16; ++ring) {
@@ -495,7 +500,7 @@ static void spawn_site(float *x, float *z) {
             float a = (float)k * (2*PI/32);
             cx = *x+sinf(a)*(float)(ring*64); cz = *z+cosf(a)*(float)(ring*64);
             if (!floor_under(cx, spawn_search_y, cz, &ground)) continue;
-            body_wall(&cx, &cz, ground, ENEMY_RADIUS);
+            body_wall(&cx, &cz, ground, ENEMY_RADIUS, NULL);
             if (!floor_under(cx, spawn_search_y, cz, &ground)) continue;
             *x = cx; *z = cz;
             return;
@@ -528,7 +533,7 @@ static int kind_health(int kind) {
     case ENEMY_BISHOP: return ENEMY_HEALTH * 1000 / 250; /* 5c0bd0+2c */
     case ENEMY_ROOK: return ENEMY_HEALTH * 1800 / 250; /* 5c0410+2c */
     case ENEMY_KNIGHT: return ENEMY_HEALTH * 1000 / 250; /* 5c07f0+2c */
-    case ENEMY_PAWN: return ENEMY_HEALTH * 300 / 250;   /* pawn.inc's PAWN_HEALTH */
+    case ENEMY_PAWN: return ENEMY_HEALTH * 700 / 250;   /* 0x5c1030 + 0x2c */
     case ENEMY_QUEEN: return ENEMY_HEALTH * 1800 / 250;   /* 0x5c0030 +0x2c (CEm021 kind 0) */
     case ENEMY_KING: return ENEMY_HEALTH * 2300 / 250;    /* 0x5bfc90 +0x2c (kind 1) */
     case ENEMY_FALLEN: return ENEMY_HEALTH * 1300 / 250;   /* 0x5c32a0 +0x2c (class 11, copied by FUN_00342450) */
@@ -641,6 +646,7 @@ static void spawn_one_body(int kind, float x, float z) {
     e->cloth_frames = 0.0f;
     e->veil = 0.0f;
     e->shade = 0.0f;
+    e->chess_shake = 0.0f;
     e->bullet_hp = 0.0f;
     e->active = 1;
     if (kind == ENEMY_ENIGMA) { enigma_spawn(); return; }
@@ -2334,6 +2340,7 @@ static void update_one(float dt, float px, float py, float pz) {
     float f = dt * MOTION_FPS, root[3];
     int plan_was = e->plan, action_was = e->action;
     if (!e->active) return;
+    if (e->chess_shake > 0.0f) e->chess_shake = fmaxf(0.0f, e->chess_shake - f);
     dante_y = py;
     if (e->kind == ENEMY_GIGAPEDE) { giga_part_update(f, px, py, pz); return; }
     if (e->kind == ENEMY_LEVIATHAN) {
@@ -2479,6 +2486,7 @@ static void update_one(float dt, float px, float py, float pz) {
  * root-motion lunges and reactions. It runs after their individual brains.
  * The boss modules with independent positions keep their own authored solvers. */
 static void body_move(Enemy *a, float x, float y, float z) {
+    unsigned int *contact = a->kind == ENEMY_QUEEN || a->kind == ENEMY_KING ? &a->wall_flags : NULL;
     float radius = body_radius(a);
     float dx = x-a->pos[0], dz = z-a->pos[2], dy = y-a->pos[1];
     float cx = a->pos[0], cz = a->pos[2], old_y = a->pos[1], ground;
@@ -2492,12 +2500,12 @@ static void body_move(Enemy *a, float x, float y, float z) {
         float nx = cx+dx/steps, nz = cz+dz/steps;
         float sy = old_y+dy*(float)s/steps;
         if (stage_loaded()) {
-            body_wall(&nx, &nz, sy, radius);
+            body_wall(&nx, &nz, sy, radius, contact);
             /* Arena wall footprints also constrain launches and flying actors.
              * Otherwise a launch clears a low door barrier and lands trapped
              * in its sealed pocket (Trial of Wisdom's north doorway). */
             if (body_airborne(a) && sy > a->floor_y+5)
-                body_wall(&nx,&nz,a->floor_y,radius);
+                body_wall(&nx,&nz,a->floor_y,radius,contact);
             /* Open collision edges are often lower than a launched enemy.
              * Keep its footprint over the arena, even above those edge walls. */
             if (!floor_under(nx, fmaxf(old_y,y), nz, &ground) &&
@@ -2514,9 +2522,9 @@ static void body_move(Enemy *a, float x, float y, float z) {
         int k;
         for (k = 0; k < 3; ++k) {
             float before = a->pos[1];
-            body_wall(&a->pos[0], &a->pos[2], a->pos[1],radius);
+            body_wall(&a->pos[0], &a->pos[2], a->pos[1],radius,contact);
             if (body_airborne(a) && a->pos[1] > a->floor_y+5)
-                body_wall(&a->pos[0],&a->pos[2],a->floor_y,radius);
+                body_wall(&a->pos[0],&a->pos[2],a->floor_y,radius,contact);
             if (floor_under(a->pos[0],a->pos[1],a->pos[2],&ground)) {
                 a->floor_y = ground;
                 if (a->pos[1] < ground || grounded) a->pos[1] = ground;
@@ -2727,7 +2735,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         chess_last_hp[i]=enemies[i].health;
         memcpy(p->pos,enemies[i].pos,sizeof p->pos);
     }
-    chess_update(&chess_master,chess_actors,ENEMY_MAX,0,ai_unit); /* existing AI uses rank0 */
+    chess_update(&chess_master,chess_actors,ENEMY_MAX,chess_difficulty_value(),ai_unit);
     ++trace_tick;
     attack_slots_update(&attack_slots, dt);   /* 00425850 subtracts the simulation frame step / 60. */
     for (i = 0; i < ENEMY_MAX; ++i) {
@@ -2735,6 +2743,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         e = &enemies[i];
         was_x = e->pos[0]; was_y = e->pos[1]; was_z = e->pos[2];
         update_one(dt, px, py, pz);
+        e->wall_flags = 0;
         if (e->active && e->kind < ENEMY_KIND_COUNT && enemy_models[e->kind].cloth_count) {
             e->cloth_frames += dt * 60.0f;   /* the chains step at the game's 60 fps (FUN_003b38e0, once a frame) */
             if (e->cloth_frames > 4.0f) e->cloth_frames = 4.0f;
@@ -2986,6 +2995,15 @@ static void update_pose(float elapsed, float interval, int index, int count) {
 
 static int goyle_is_stone(void);
 
+/* The CEm017 root-pose shake uses separate, centered samples for each transform axis. */
+static float chess_jitter(float spread) {
+    static unsigned int rng = 0x841a0ab5u;
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return ((float)(rng >> 16) / 65536.0f - 0.5f) * spread;
+}
+
 static void draw_one(void) {
     int i, bound = -1, translucent, blend_was = 0;
     unsigned int blend_on = 0;
@@ -3002,6 +3020,16 @@ static void draw_one(void) {
         sceGumTranslate(&p);
         sceGumRotateY(e->yaw);
         if (e->tilt != 0.0f) sceGumRotateX(e->tilt);
+    }
+    if (e->chess_shake > 0.0f) {
+        const float rotation = 0.06283f;
+        ScePspFVector3 offset = {chess_jitter(5.0f), chess_jitter(1.0f), chess_jitter(5.0f)};
+        ScePspFVector3 scale = {1.0f + chess_jitter(0.1f), 1.0f + chess_jitter(0.1f), 1.0f + chess_jitter(0.1f)};
+        sceGumTranslate(&offset);
+        sceGumRotateX(chess_jitter(rotation));
+        sceGumRotateY(chess_jitter(rotation));
+        sceGumRotateZ(chess_jitter(rotation));
+        sceGumScale(&scale);
     }
     if (test_no_texture) sceGuDisable(GU_TEXTURE_2D); else sceGuEnable(GU_TEXTURE_2D);
     if (test_no_lighting) sceGuDisable(GU_LIGHTING); else sceGuEnable(GU_LIGHTING);
@@ -3881,7 +3909,7 @@ static void goyle_hit(HitKind kind, float from_x, float from_z) {
 #define JESTER_HEALTH (ENEMY_HEALTH * 1500 / 250)
 #define JESTER_STUN_AT 249.0f       /* the stun meter's threshold (0x5e2f30) */
 #define JESTER_STUN_FRAMES 500.0f   /* the stun's length (0x5e2ed0) */
-#define JESTER_ARENA 1400.0f   /* how far from the arena's centre he may go (its floor runs to 1550) */
+#define JESTER_ARENA 1000.0f   /* FUN_0053bdd0's radial clamp around (3500, 3500) */
 enum { J_IDLE, J_WALK, J_CANE, J_CANE2, J_BOMB, J_VANISH, J_APPEAR, J_TAUNT, J_FLINCH, J_STUN, J_LAUNCHED, J_DEATH,
        J_ATK_TP, J_ATK0, J_ATK1, J_ATK2,
        /* His second set (+0x481d): 0x79 up out of the middle (states 0x32-0x34), 0x7b the fall (0x35), 0x7f the charge
@@ -3958,7 +3986,7 @@ static void jester_spawn(void) {
     e->goyle_stone = 0.0f;   /* his stun gauge */
     e->health = 1;
     e->encounter = 0;   /* his first unless the spawn record says (enemy_set_spawn_param) */
-    e->j_second = e->j_pending = e->j_up = 0;
+    e->j_second = e->j_pending = e->j_up = e->j_edge = 0;
     e->ar_health = jester_max_health(0);
     e->wake = 0.0f;
     jester_projectiles_reset(&jester_world);
@@ -4015,6 +4043,12 @@ static void jester_update(float f, float px, float py, float pz) {
         e->j_pending = 1;
         jester_projectiles_stop(&jester_world);
         jester_state(J_RISE);
+    }
+    if (ar_force == 0x7f && e->encounter) {   /* tests: exercise the second set charge directly */
+        ar_force = -1;
+        e->j_second = e->j_up = 1;
+        jester_projectiles_stop(&jester_world);
+        jester_state(J_CHARGE);
     }
     jester_projectiles_update(&jester_world, f, e->pos[0], e->pos[1], e->pos[2], e->yaw, px, py, pz, attacks_on, ai_unit);
     {
@@ -4127,22 +4161,23 @@ static void jester_update(float f, float px, float py, float pz) {
     case J_CHARGE:
         /* 0x7f (FUN_0053a550; states 0x3e-0x40): 120 frames (0x5e3020) turning to him 5 degrees a frame, then 300
          * (0x5e302c) charging along his facing at 45 a frame (0x5e3024), turned back toward the middle within 35
-         * degrees at random (0x5e3028) at the arena's edge (+0x4d1d) [the edge as the port's arena clamp]; his
+         * degrees at random (0x5e3028) after the radial clamp sets +0x4d1d; his
          * sphere (kind 1: 160 cm, record 6, 1000) is live, resting 30 frames after a hit. Then 60 frames (js03). */
         if ((int)(e->timer / 10.0f) != (int)((e->timer - f) / 10.0f)) jester_fx(e->step == 0 ? 0x3cb : 0x3cc);
         if (e->step == 0) {
             goyle_turn_to(px, pz, 5.0f * PI / 180.0f, f);
             if (e->timer >= 120.0f) { e->step = 1; e->timer = 0.0f; e->vel[0] = sinf(e->yaw) * 45.0f; e->vel[2] = cosf(e->yaw) * 45.0f; e->vel[1] = 0.0f; }
         } else {
-            float ox = e->pos[0] - 3500.0f, oz = e->pos[2] - 3500.0f;
+            float blend = fminf(f * 0.3f, 1.0f);
             e->pos[0] += e->vel[0] * f; e->pos[2] += e->vel[2] * f;
-            if (fabsf(ox) > JESTER_ARENA - 50.0f || fabsf(oz) > JESTER_ARENA - 50.0f) {
-                if (e->vel[0] * ox + e->vel[2] * oz > 0.0f) {
-                    float a = atan2f(-ox, -oz) + (ai_unit() * 2.0f - 1.0f) * 35.0f * PI / 180.0f;
-                    e->vel[0] = sinf(a) * 45.0f; e->vel[2] = cosf(a) * 45.0f;
-                }
+            if (e->j_edge) {
+                float a = atan2f(3500.0f - e->pos[0], 3500.0f - e->pos[2]);
+                a += (ai_unit() * 2.0f - 1.0f) * 35.0f * PI / 180.0f;
+                e->vel[0] = sinf(a) * 45.0f; e->vel[2] = cosf(a) * 45.0f;
+                giga_note("jester charge turn", 0x7f, a);
             }
-            e->yaw = atan2f(e->vel[0], e->vel[2]);
+            e->yaw = atan2f(sinf(e->yaw) * (1.0f - blend) + e->vel[0] * (blend / 45.0f),
+                            cosf(e->yaw) * (1.0f - blend) + e->vel[2] * (blend / 45.0f));
             if (e->vel[1] > 0.0f) e->vel[1] -= f;   /* resting after a hit */
             else if (jester_sphere(px, py, pz, 1000.0f)) e->vel[1] = 30.0f;
             if (e->timer >= 300.0f) jester_state(J_RECOVER);
@@ -4170,10 +4205,10 @@ static void jester_update(float f, float px, float py, float pz) {
         if (e->timer >= 60.0f || e->done) jester_state(J_IDLE);
         break;
     case J_IDLE:
-        /* FUN_00535310: his first 60 frames turn him to Dante (FUN_0053ed60(10) [its rate: inferred]); js27 / js28
+        /* FUN_00535310: for 60 frames, FUN_0053ed60(10) turns by the target's projection onto his right axis. js27 / js28
          * carry him by their root; at the motion's end, 0x64 again (or 0x7b, the fall, in his second set off the
          * floor: taken by the attack choice here). */
-        if (e->timer < 60.0f) goyle_turn_to(px, pz, 0.08f, f);
+        if (e->timer < 60.0f && d > 0.0f) e->yaw += (dx * c - dz * s) / d * (10.0f * PI / 180.0f) * f;
         if (jester_idle_pick >= 3) {
             float a[3], b[3], from = e->frame - f < 0.0f ? 0.0f : e->frame - f;
             motion_root(m, from, a);
@@ -4245,12 +4280,16 @@ static void jester_update(float f, float px, float py, float pz) {
     default:
         jester_state(J_IDLE);
     }
-    /* His arena is a square platform, +-1550 cm about (3500, 3500) at 492, with nothing past its edge: he stays
-     * on it (teleports and walks included), on its floor. */
-    if (e->pos[0] < 3500.0f - JESTER_ARENA) e->pos[0] = 3500.0f - JESTER_ARENA;
-    if (e->pos[0] > 3500.0f + JESTER_ARENA) e->pos[0] = 3500.0f + JESTER_ARENA;
-    if (e->pos[2] < 3500.0f - JESTER_ARENA) e->pos[2] = 3500.0f - JESTER_ARENA;
-    if (e->pos[2] > 3500.0f + JESTER_ARENA) e->pos[2] = 3500.0f + JESTER_ARENA;
+    {
+        float x = e->pos[0] - 3500.0f, z = e->pos[2] - 3500.0f;
+        float limit2 = JESTER_ARENA * JESTER_ARENA, dist2 = x * x + z * z;
+        e->j_edge = dist2 > limit2;
+        if (e->j_edge) {
+            float scale = JESTER_ARENA / sqrtf(dist2);
+            e->pos[0] = 3500.0f + x * scale;
+            e->pos[2] = 3500.0f + z * scale;
+        }
+    }
     if (!floor_under(e->pos[0], e->pos[1], e->pos[2], &g)) g = 492.0f;
     e->floor_y = g;
     if (e->action != J_VANISH && e->action != J_RISE && e->action != J_FALL && e->action != J_HOPS) e->pos[1] = e->floor_y;
@@ -4295,6 +4334,30 @@ static void jester_hit(HitKind kind) {
     if (gun) { e->vel[0] = 3.0f; jester_state(J_FLINCH); return; }   /* 0x67-0x6a: js06, on the spot (row 0) */
     /* 0x6d: a blade's hit sends him off (row 1, 50-550 cm about Dante) unless his attack is due. */
     if (e->wake < JESTER_ATTACK_WAIT) jester_state(J_VANISH);
+}
+
+/* FUN_0040a2a0: start the root-pose shake and spawn the landing dust. */
+static void chess_landing(float duration) {
+    e->chess_shake = duration;
+    nfx_spawn_p(NFX_STATIC, 44, e->pos, e->yaw, 0);
+}
+
+/* FUN_002f17a0: the receiver's element and attack-family percentages multiply the input record.
+ * Keep fractional incoming HP across hits in the same units as ordinary enemies. */
+static int chess_received_hit(HitKind kind) {
+    const float unit = 250.0f / ENEMY_HEALTH;
+    float damage = enemy_melee_damage, scale;
+    int element = enemy_melee_element, projectile = enemy_melee_projectile, whole;
+    if (!mortal) return 0;
+    e->chess_shake = 5.0f;
+    if (kind == HIT_PISTOL) { damage = enemy_bullet_damage; element = 0; projectile = 1; }
+    else if (damage < 0.0f) return kind == HIT_LIGHT || kind == HIT_AIR ? 1 : 2;
+    else if (enemy_melee_critical > 0.0f && ai_unit() * 100.0f < enemy_melee_critical) damage *= 1.1f;
+    scale = chess_hit_scale(enemy_chess_actor()->est, element, projectile);
+    e->bullet_hp += damage * scale;
+    whole = (int)(e->bullet_hp / unit);
+    e->bullet_hp -= whole * unit;
+    return whole;
 }
 
 #include "pawn.inc"
@@ -4568,7 +4631,7 @@ static int ar_hop_run(int n, float tx, float tz, float f, ArBrain *b, float d, i
             e->ar_sub = 0x1f;
             ar_play(h->scripts[3]);
             ar_still();
-            fx_dust(at);
+            nfx_spawn_p(NFX_AGNI_RUDRA, 44, at, e->yaw, 0);
             return 0;
         }
         break;
@@ -4664,7 +4727,7 @@ static void ar_stun(float f, ArBrain *b, float d, int sector) {
     case 0x32:
         if (ar_landed()) {
             float at[3] = {e->pos[0], e->floor_y, e->pos[2]};
-            ar_play(49); ar_still(); fx_dust(at);
+            ar_play(49); ar_still(); nfx_spawn_p(NFX_AGNI_RUDRA, 44, at, e->yaw, 0);
             e->ar_attacked = 1;
             e->step = 0x3c;
         }
@@ -4681,7 +4744,7 @@ static void ar_stun(float f, ArBrain *b, float d, int sector) {
 
 /* States 56 and 65, the leap at Dante (FUN_003a94c0): 56 crouches first (74, turning 0x800, still); the spring (75) at
  * 45 up, slowing 2 a frame; in the air (76) past the top falling 3 a frame to 30, turning 0xc0 (0x5b74b0 + 0x100); ahead
- * at 10 to 30 by how far he is (10 with Dante beside); landed, the landing (77; dust, effect 0x2e5), then idle. */
+ * at 10 to 30 by how far he is (10 with Dante beside); landed, script 77 and effect V0x2e5, then idle. */
 static void ar_pounce(float f, float px, float pz, float d, int sector) {
     const float turn = 0x800 * AR_ANGLE;
     switch (e->step) {
@@ -4709,7 +4772,8 @@ static void ar_pounce(float f, float px, float pz, float d, int sector) {
     case 0x1e:
         if (ar_landed()) {
             float at[3] = {e->pos[0], e->floor_y, e->pos[2]};
-            ar_play(77); ar_still(); fx_dust(at);
+            ar_play(77); ar_still();
+            giga_note("ar_pounce_land", e->kind, nfx_spawn(NFX_AGNI_RUDRA, 0x2e5, at, e->yaw, 0) != 0);
             e->step = 0x29;
             return;
         }
@@ -4729,8 +4793,30 @@ static void ar_pounce(float f, float px, float pz, float d, int sector) {
     }
 }
 
+static void ar_flash(int start, int rudra) {
+    int bone = kind_hand[e->kind], axis;
+    const float (*r)[3] = world_rot[bone].m;
+    const float *t = world_pos[bone];
+    float at[3], axes[3][3], c = cosf(e->yaw), s = sinf(e->yaw);
+    if (!start && !nfx_alive(e->ar_flash)) return;
+    evaluate_pose();
+    at[0] = e->pos[0] + c * t[0] + s * t[2];
+    at[1] = e->pos[1] + t[1];
+    at[2] = e->pos[2] + c * t[2] - s * t[0];
+    for (axis = 0; axis < 3; ++axis) {
+        axes[0][axis] = c * r[0][axis] + s * r[2][axis];
+        axes[1][axis] = r[1][axis];
+        axes[2][axis] = c * r[2][axis] - s * r[0][axis];
+    }
+    if (start) {
+        e->ar_flash = nfx_spawn(NFX_AR_PEDESTAL, rudra ? 0x3b4 : 0x3b3, at, e->yaw, 0);
+        giga_note("ar_pedestal_flash", rudra, e->ar_flash != 0);
+    }
+    nfx_set_frame(e->ar_flash, at, axes);
+}
+
 /* States 59 / 60 on his own pedestal, taking up both swords (FUN_003aa180 0 / 1): facing the room (78 / 79); at 110
- * frames his sword's flash (FUN_003ac670: effect 0x3b3 / 0x3b4 and sound 0x59, not shown); at 173, 215 more, then the
+ * frames his sword's flash (FUN_003ac670: V0x3b3 / V0x3b4; sound 0x59 is unported); at 173, 215 more, then the
  * call (80 / 81) and 95 more; at its frame 112 he holds both swords (+0x2f40 = 2, the survivor's parameter block
  * 0x61a760) and leaves the pair's brain (+0x2ee7 = 0); then (82 / 83), at its frame 300 set at the pedestal's front
  * edge (y 939) with both swords charged; when it ends, the leap at Dante (56). */
@@ -4746,9 +4832,10 @@ static void ar_pedestal(float f, ArBrain *b) {
         return;
     case 10:
         e->ar_c30 -= f;
-        if ((e->ar_c34 -= f) <= 0.0f) e->step = 11;
+        if ((e->ar_c34 -= f) <= 0.0f) { ar_flash(1, p); e->step = 11; }
         return;
     case 11:
+        ar_flash(0, p);
         if ((e->ar_c30 -= f) <= 0.0f) { e->ar_c30 = 215.0f; e->step = 0x14; }
         return;
     case 0x14:
@@ -6424,7 +6511,8 @@ static void bishop_spawn_glue(void) {
     int i;for(i=0;i<BISHOP_ORBS;++i){nfx_kill(bishop_orb_fx[e-enemies][i]);bishop_orb_fx[e-enemies][i]=0;}
     nfx_kill(bishop_body_fx[e-enemies]);bishop_body_fx[e-enemies]=0;
     e->motion=-1;memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;b->floor_y=e->floor_y;
-    bishop_spawn(b,e->health);p->est=37;p->alternate_percent=chess_alternate_chance(37,0);
+    bishop_spawn(b,e->health);p->est=37;p->rank=chess_rank(chess_difficulty_value());
+    p->alternate_percent=chess_alternate_chance(37,p->rank);
     bishop_play(b->want,1);b->restart=0;e->fade=0;e->plan=P_WATCH;e->action=0;
 }
 static void bishop_shatter(void) {
@@ -6449,7 +6537,9 @@ static void bishop_update_glue(float f,float px,float py,float pz) {
        ((enemies[i].kind==ENEMY_KNIGHT && (enemies[i].action==3 || enemies[i].action==8)) ||
         (enemies[i].kind==ENEMY_BISHOP && enemies[i].action>=3)))b->blocked=1;
     bishop_think(b,p,f,px,py,pz,ai_unit,attacks_on && e->plan!=P_DEATH);
+    int landed = was == 2 && b->action != 2 && b->pos[1] <= b->floor_y;
     memcpy(e->pos,b->pos,sizeof e->pos);e->yaw=b->yaw;e->action=b->action;e->health=(short)b->health;
+    if (landed) chess_landing(5.0f);
     if(b->health<=0 && e->plan!=P_DEATH)bishop_shatter();
     if(b->restart || bishop_motion_id[b->want]!=e->motion){bishop_play(b->want,b->restart);b->restart=0;}
     if(b->cast==1) {nfx_kill(bishop_body_fx[e-enemies]);bishop_body_fx[e-enemies]=0;}
@@ -6477,7 +6567,8 @@ static void bishop_update_glue(float f,float px,float py,float pz) {
 static void bishop_hit_glue(HitKind kind,float from_x,float from_z) {
     BishopBrain *b=&bishop_brain[e-enemies];float at[3]={e->pos[0],e->pos[1]+60,e->pos[2]};
     if(e->plan==P_DEATH)return;fx_hit_spark(at);
-    if(bishop_hit(b,!(kind==HIT_LIGHT || kind==HIT_AIR || kind==HIT_PISTOL),from_x,from_z,mortal))bishop_shatter();
+    (void)from_x; (void)from_z;
+    if(bishop_hit(b,chess_received_hit(kind)))bishop_shatter();
     e->health=(short)b->health;bishop_play(b->want,b->restart);b->restart=0;
 }
 
@@ -7297,6 +7388,7 @@ static void lady_update_glue(float f, float px, float py, float pz) {
     LadyBrain *b = &lady_brain;
     const Motion *m;
     float g;
+    b->run_distance = 0.0f;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
         float before = e->frame;
@@ -7305,6 +7397,17 @@ static void lady_update_glue(float f, float px, float py, float pz) {
         if (e->frame >= m->end_frame) {
             e->done = 1;
             e->frame = lady_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
+        }
+        if (e->motion == lady_motion_id[LADY_M_RUN]) {
+            float start[3], end[3];
+            motion_root(m, before, start);
+            if (e->frame < before) {
+                motion_root(m, m->end_frame, end);
+                b->run_distance = end[2] - start[2];
+                motion_root(m, m->loop_start, start);
+            }
+            motion_root(m, e->frame, end);
+            b->run_distance += end[2] - start[2];
         }
         if (b->air == 2 && e->frame > before) {
             /* The hop from a ledge: her motion's root travel moves her (the grapple's moves are the brain's). */

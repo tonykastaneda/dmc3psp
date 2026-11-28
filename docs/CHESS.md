@@ -37,11 +37,12 @@ flag, then another every30 updates. Counters here advance per update, as native.
 random spread for each of four ranks. 408320 counts the wait down by
 `3000/max(distance,1000)` per native frame, doubled by +3bc bit800. The port exports
 all six tables through tools/prepare_chess.py into ignored chess_runtime.h.
-Pawns now wait for this scheduler instead of a fitted90-frame turn. The port's
-existing ordinary AI uses rank0, so enemy.c currently supplies dynamic difficulty0
-(one concurrent action); higher-capacity boundaries are implemented/tested but
-not connected to a dynamic difficulty service. Pawn promotion/summoning and
-alternate-readiness flags still require their piece code.
+The chessmen sample the mission difficulty at spawn for rank. The master reads it live.
+The spawn thresholds are 400, 600 and 800 (0040add0). The base, ceiling and rise
+rate come from the disc's mission table at 0x5999cc, and the value rises with mission
+play time (00425490). Bloody Palace uses 300 + 700 × floor / 9000. The port uses
+the base rise rate because it has no style-rank service, and it omits retry reductions.
+Some pieces still use rank-zero movement constants and Pawn promotion remains unported.
 
 Host validation: `python tools/tests/run_chess_logic.py` checks capacity boundaries,
 busy slots, waiting priority, Queen response, paired castle destinations and the
@@ -75,9 +76,11 @@ Health is1000 (damage-profile5c07f0+2c), converted to the port's ordinary hit un
 The common death406d50 starts shatter V1fb and ground effect20c and removes the
 actor after60 frames. Shared `NFX_CHESS=25` exports all30 V timelines from pack127
 chunk1 for this and the other pieces. Knight plunge usesV396, strikeV241.
-Hit reception still uses the ordinary port's light/heavy/pistol units and does
-not implement the native full damage/reaction component; dust/landing shake and
-shatter attachment matrices remain approximate.
+Incoming damage uses the native hit percentages where an attack record is available.
+Landings spawn P44 and shake the rendered root for five motion frames (ten for
+royal knockdown landings). Live hits use the same centered scale, angle and
+translation jitter. The full stagger transition table and shatter attachment
+matrices are still approximate.
 
 PPSSPP final checks: Mission18 room401, `chess_knight_checked_jump` and
 `chess_knight_checked_strike`,400frames each. Inspected jump100/115 and
@@ -185,8 +188,13 @@ clocks/radius/one-hit history, summon capacity and turn expiry, castling and dea
 The shared controller now also supplies Pawns' native alternate readiness
 (300..600 cooldown) and lets reactive Knight close strikes avoid consuming a
 master slot while their120-frame reactive timer is live. Pawn King-death requests
-are consumed through its existing death path. Pawn health/strike/promotion and
-full received-hit profiles remain the documented approximations.
+are consumed through its existing death path. Pawn strike and promotion remain documented approximations.
+Its HP comes from 0x5c1030 + 0x2c (700). Incoming melee and E&I use the attack
+packet's element and projectile flag with the six receiver profiles (002f17a0).
+Normal bullets use 100% on the first four pieces, 50% on the Queen and 20% on
+the King before elemental scaling. Easy doubles the result. The port accumulates
+fractional damage in its shared HP units and uses the old per-hit fallback for
+attacks without imported packets.
 
 Rook visual follow-up: E778..780 set their fixed initial X angle to-90 at
 E+150/+154/+158. Native initializer1f08c0 stores that in actor+70c, consumed by

@@ -23,6 +23,15 @@ def generate(iso_path, output):
         lines+=['},']
     lines+=['};','static const float chess_alternate_odds[6][4] = {']
     for at,stride in zip(odds,strides):lines+=['{'+','.join('%0.6ff'%elf.real(at+rank*stride) for rank in range(4))+'},']
+    lines += ['};', 'static const float chess_mission_params[21][2][3] = {']
+    for mission in range(21):
+        base = 0x5999cc + mission * 0x298
+        profiles = [[elf.real(base + difficulty * 0x84 + field * 4) for field in range(3)]
+                    for difficulty in range(2)]
+        lines.append('{' + ','.join('{%.6ff,%.6ff,%.6ff}' % tuple(row) for row in profiles) + '},')
+    lines += ['};', 'static const float chess_incoming[6][10] = {']
+    for at in (0x5c1030, 0x5c07f0, 0x5c0bd0, 0x5c0410, 0x5c0030, 0x5bfc90):
+        lines.append('{' + ','.join('%.6ff' % elf.real(at + field * 4) for field in range(10)) + '},')
     lines+=['};', 'static const float chess_bishop_attack[3] = {%ff,%ff,%d};' % (elf.real(0x5c0b54),elf.real(0x5c0b6c),elf.word(0x5c0b68))]
     lines+=['static const float chess_rook_attack[3] = {%ff,%ff,%d};' % (elf.real(0x5c03d4),elf.real(0x5c03ec),elf.word(0x5c03e8))]
     output.parent.mkdir(parents=True,exist_ok=True);output.write_text('\n'.join(lines)+'\n')

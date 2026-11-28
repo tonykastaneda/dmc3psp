@@ -15,8 +15,8 @@ static void rook_spawn_glue(void) {
  for(i=0;i<4;++i){nfx_kill(rook_beam_fx[e-enemies][i]);rook_beam_fx[e-enemies][i]=0;}
  nfx_kill(rook_castle_fx[e-enemies]);rook_castle_fx[e-enemies]=0;
  memcpy(b->pos,e->pos,sizeof b->pos);b->yaw=e->yaw;b->floor_y=e->floor_y;
- rook_spawn(b,e->health,chess_room==401 || chess_room==441,ai_unit);
- p->est=38;p->alternate_percent=chess_alternate_chance(38,0);
+ p->est=38;p->rank=chess_rank(chess_difficulty_value());p->alternate_percent=chess_alternate_chance(38,p->rank);
+ rook_spawn(b,e->health,chess_room==401 || chess_room==441,p->rank,ai_unit);
  e->plan=P_WATCH;e->action=0;e->motion=-1;rook_play(1);b->restart=0;e->fade=0;
 }
 static void rook_spawn_param(Enemy *a,int index,int value) {
@@ -63,7 +63,9 @@ static void rook_update_glue(float f,float px,float py,float pz) {
  for(i=0;i<4;++i){float *v=world_pos[bones[i]];
   b->beam_pos[i][0]=e->pos[0]+c*v[0]+s*v[2];b->beam_pos[i][1]=e->pos[1]+v[1];b->beam_pos[i][2]=e->pos[2]-s*v[0]+c*v[2];}
  rook_think(b,p,f,px,py,pz,ai_unit,attacks_on && e->plan!=P_DEATH);
+ int landed = (was == 2 || was == 11) && b->action != was && b->pos[1] <= b->floor_y;
  memcpy(e->pos,b->pos,sizeof e->pos);e->yaw=b->yaw;e->action=b->action;e->health=(short)b->health;
+ if (landed) chess_landing(5.0f);
  if(b->health<=0 && e->plan!=P_DEATH)rook_shatter();
  if(b->restart || rook_motions[b->want]!=e->motion){rook_play(b->restart);b->restart=0;}
  for(i=0;i<4;++i){int *fx=&rook_beam_fx[e-enemies][i];float a=e->yaw+(-180+90*i)*PI/180;
@@ -86,6 +88,6 @@ static void rook_hit_glue(HitKind kind) {
  RookBrain *b=&rook_brain[e-enemies];float at[3]={e->pos[0],e->pos[1]+150,e->pos[2]};
  if(e->plan==P_DEATH || b->action==11)return;
  ++hits;fx_hit_spark(at);
- if(mortal)e->health-=kind==HIT_PISTOL?(ai_unit()<.2f):(kind==HIT_LIGHT || kind==HIT_AIR)?1:2;
+ e->health -= chess_received_hit(kind);
  b->health=e->health;if(e->health<=0)rook_shatter();
 }

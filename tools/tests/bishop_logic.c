@@ -25,7 +25,7 @@ int main(void) {
  x=b.orbs[0].pos[0]+40*sinf(b.orbs[0].yaw);z=b.orbs[0].pos[2]+40*cosf(b.orbs[0].yaw);
  bishop_think(&b,&p,1,x,0,z,half,1);assert(b.land && !b.orbs[0].stage);
  b.action=4;b.step=0;b.frame=61;bishop_think(&b,&p,1,0,0,0,half,0);assert(b.heal);
- b.health=1;assert(bishop_hit(&b,1,0,0,1));
+ b.health=1;assert(bishop_hit(&b,2));
  for(i=0;i<59;++i)bishop_think(&b,&p,1,0,0,0,half,0);assert(!b.remove);
  bishop_think(&b,&p,1,0,0,0,half,0);assert(b.remove);
  puts("Bishop: hover/diagonal speed, four orbit/launch clocks, contact, healing and death passed");

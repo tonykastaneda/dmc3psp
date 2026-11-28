@@ -825,8 +825,9 @@ flinch js05, stun js14, launched js04, death js16.
   a frame (js29, `0x5e30c0`), then 5 hops (`0x5e3060`: count 5, 45 frames, 500 high, at most 500 toward him), 60 to
   recover. In each, a sphere rides him (`00548fb0`, 150 up, 160 cm `0x5e3238`): kind 1 in the charge (record 6,
   1000, live, resting 30 frames after a hit), kind 2 falling in 0x7b / 0x80 (record 7, 1000), both knock-downs.
-  **In the port**: all of it (`enemy.c` J_RISE / J_FALL / J_CHARGE / J_HOPS); stand-ins: the charge's edge is the
-  port's arena clamp, his attacks clear +0x4818 as they end [inferred from `005373c0`], the effects 0x3cb / 0x3cc / 0x3f3 play (enemy.c
+  **In the port**: `0053bdd0` clamps his position to a 1000 cm radius about (3500, 3500) and sets the edge flag for
+  the next update. During the charge, it redirects him at that flag and blends his facing toward the new velocity.
+  The idle turn uses the normalized target's right-axis projection. His attacks clear +0x4818 as they end [inferred from `005373c0`], the effects 0x3cb / 0x3cc / 0x3f3 play (enemy.c
   jester_fx; the wind-up's and charge's trail interval 10 frames [estimate]) but the room flag 0x79 sets isn't shown, the 0x7b / 0x80 hop motions are js01 / js29 as `0053bd90` names them.
 - **In the port**: the attack choice, its 500-frame wait, the teleport and the three throw motions are the game's;
   each throw starts the emitter its no-repeat pick names (`jester_projectiles_begin`, AI rank 0), the attack holds
@@ -909,7 +910,7 @@ his swings' own guard turn blows from in front as `FUN_003a1a50` does (below). *
 leap (11, `ar_leap`), the stun (36, `ar_stun`) and the leaps 56 / 65 move by the game's speeds and accelerations
 (`FUN_003b0090` / `FUN_003b02b0`), off the floor by their own fall. Not yet: the survivor's moves below each health
 mark (57 / 58, `FUN_003aeca0`: they fire shots through `FUN_004ea5f0`, not decoded), Dante's recoil from a guarded
-blow (the hit's +0x34), the game's own effects (the charged blades are the game's V588 / V589 from em026 [18], with their generators, looping while the charge lasts but riding his hand, not the sword's matrix [estimate]; the slam's fire and wind bursts 0x311 / 0x312 are a stand-in: their E part is a 6-frame flash and the rest P particles, so the port's burst, hurting within 300 cm as attack record 12 [estimate]; the pedestal's sword flash 0x3b3 / 0x3b4 and the landings' 0x2c / 0x2e5 are dust), and the script events. The slam (52-54, `003a8200`) plays its scripts by swords (61-64, or 65-68 with both; gp tables `0x6195a0`) and bursts at frame 165.
+blow (the hit's +0x34), the game's own effects (the charged blades are the game's V588 / V589 from em026 [18], with their generators, looping while the charge lasts but riding his hand, not the sword's matrix [estimate]; the slam's fire and wind bursts 0x311 / 0x312 are a stand-in: their E part is a 6-frame flash and the rest P particles, so the port's burst, hurting within 300 cm as attack record 12 [estimate]; the pedestal's V0x3b3 / V0x3b4 flash follows the sword's full hand frame (room 121's GDATA 410); hops and stagger recovery use P44, and the pedestal pounce's landing uses V0x2e5, both from em026 [18]), and the script events. The slam (52-54, `003a8200`) plays its scripts by swords (61-64, or 65-68 with both; gp tables `0x6195a0`) and bursts at frame 165.
 Dashes use their records' speeds; other states move by root motion. A looping script gives way after 150 frames.
 They start as statues (ar71/ar72) and wake within 900 cm, when struck, or after 600 frames (the game plays a
 cutscene). One boss bar for both.
@@ -1279,7 +1280,7 @@ dispatch `00444c90` (+0x47c0: modes 0-0x17 her walk `00445210`, 0x18 `004455d0`,
   `00445590` the next one on round the way she's going (`004494b0`, the cross product of her last spot and now about
   the middle), `00448920` jitters it ±150 (`0x61a4ec`, 300) or ±100 (`0x61a4f0`, 200). Within 300 of it, the next.
 - **Her walk out of sight** (`00445210`): reload when empty (0x2d), pause after 3 bursts (0x2c), else on round her ring
-  (actions 0x45 walk / 0x4c run), turning 182 a frame. **Mode 0x28** (`00447850`): running for her waypoints while he's
+  (actions 0x45 walk / 0x4c run), turning 182 a frame. **Mode 0x28** (`00447850`): action 2, PAC [2] slot 2, runs 323 cm forward in its 38-frame cycle. Her ally regroup (`004480f0`) uses the same action. She runs for her waypoints while he's
   in sight and she's had 3 bursts or he's within 800 (`0x5cc128`); within 200 of her spot (`004491b0`) the escape.
 - **Mode 0x1a** (`00445e30`): action 0x85 ([6] 50), turning to him at `0x61a4f8` (1820), then her walk.
 - **Specials** (`004492a0`, from the walk when the gate at +0x130 / +0x88 opens): by her health's thirds (`00449230`:

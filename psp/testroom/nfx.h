@@ -12,7 +12,8 @@ enum { NFX_STATIC = 0, NFX_CERBERUS = 1, NFX_LEVIATHAN = 2, NFX_DEMO = 3, NFX_AG
        NFX_ARM_CERBERUS = 21, NFX_ARM_AGNI = 22, NFX_ARM_NEVAN = 23, NFX_ARM_BEOWULF = 24 /* the Devil Arms' packs, GDATA 98-101 */, NFX_CHESS = 25,
        NFX_ROYAL = 26 /* em021's, the Queen's and King's */, NFX_VERGIL = 27 /* em035's */,
        NFX_ROOM144 = 28 /* room 144's own pack (GDATA 502): its rain, G113 */,
-       NFX_BP_WARP = 29 /* the Palace boss exits' warp, V487 (room 433's pack, GDATA 870) */ };
+       NFX_BP_WARP = 29 /* the Palace boss exits' warp, V487 (room 433's pack, GDATA 870) */,
+       NFX_AR_PEDESTAL = 30 };
 /* A cutscene's own effects (demo.c): its bank's description at blob + at (0, 0: none). */
 void nfx_set_demo_bank(const unsigned char *blob, unsigned int at);
 
@@ -24,6 +25,8 @@ int nfx_spawn(int bank, int v_id, const float pos[3], float yaw, int loop);
 int nfx_spawn_e(int bank, int e_id, const float pos[3], float yaw, int loop);
 /* Follow a moving owner (the game's effect +0x90 matrix pointer). */
 void nfx_move(int handle, const float pos[3], float yaw);
+/* Follow an owner's full transform (one column per local axis). */
+void nfx_set_frame(int handle, const float pos[3], const float axes[3][3]);
 void nfx_scale(int handle, float scale);
 /* The orbs' colour override (+0x9b mode 2, +0x9c..0x9e): PS2 RGB, 0x80 = 1.0. */
 void nfx_tint(int handle, unsigned int r, unsigned int g, unsigned int b);

@@ -43,7 +43,7 @@ static int batch_blend(unsigned int flags) {
  * the camera just enough to win against their base surface. */
 #define DECAL_DEPTH_OFFSET 64
 
-typedef struct { unsigned int offset, walls, floors, wall_grid, floor_grid, materials; } HitsHeader;   /* materials: 0 none */
+typedef struct { unsigned int offset, walls, floors, wall_grid, floor_grid, materials, flags; } HitsHeader;   /* materials: 0 none */
 
 static unsigned char *blob;
 static const Header *header;
@@ -680,10 +680,13 @@ static int collide_boxes(float *x, float *z, float y, float radius) {
     return moved;
 }
 
-int stage_collide(float *x, float *z, float y, float radius) {
+int stage_has_hit_flags(void) { return header && hits->flags; }
+
+int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int *contact) {
     static const float heights[3] = {45.0f, 105.0f, 160.0f};
     int moved = 0, iteration, h;
     unsigned int k;
+    const unsigned int *flags = contact && stage_has_hit_flags() ? (const unsigned int *)(blob + hits->flags) : NULL;
     if (!header) return 0;
     for (iteration = 0; iteration < 8; ++iteration) {
         const unsigned int *indices = grid_indices(hits->wall_grid);
@@ -696,7 +699,8 @@ int stage_collide(float *x, float *z, float y, float radius) {
         const Cell *cell = grid_cell(hits->wall_grid,bx+gx*header->grid_cell,bz+gz*header->grid_cell);
         if (!cell) continue;
         for (k = 0; k < cell->count; ++k) {
-            const float *t = hit_tri(indices[cell->first + k]);
+            unsigned int index = indices[cell->first + k];
+            const float *t = hit_tri(index);
             /* Out of reach by its bounds: the closest point lies inside them, so a triangle more than the radius
              * away across x or z, or above the top height or below the bottom one by more than it, fails the tests
              * below at every height. Skipping it here changes nothing (the street's rubble cells cost up to 8 ms). */
@@ -737,6 +741,7 @@ int stage_collide(float *x, float *z, float y, float radius) {
                     }
                     *x += dx / l * push; *z += dz / l * push;
                 }
+                if (flags) *contact |= flags[index];
                 pushed = moved = 1;
                 break;
             }
@@ -746,6 +751,10 @@ int stage_collide(float *x, float *z, float y, float radius) {
         if (!pushed) break;
     }
     return moved;
+}
+
+int stage_collide(float *x, float *z, float y, float radius) {
+    return stage_collide_flags(x, z, y, radius, NULL);
 }
 
 static int ray_triangle(const float *o, const float *d, const float *t, float *hit) {

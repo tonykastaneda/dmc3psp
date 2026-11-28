@@ -8,7 +8,7 @@ typedef struct {
  int beam_hit[4],beam_event,action,step,want,restart,done,remove,land;
  int flags,board,count,blocked,summon_turns,summon,castle,cast;
 } RookBrain;
-void rook_spawn(RookBrain *b,int health,int board,float (*unit)(void));
+void rook_spawn(RookBrain *b,int health,int board,int rank,float (*unit)(void));
 void rook_force(RookBrain *b,ChessPiece *p,int action,float (*unit)(void));
 void rook_think(RookBrain *b,ChessPiece *p,float f,float x,float y,float z,float (*unit)(void),int attacks);
 int rook_beam_hits(const float from[3],float yaw,float x,float y,float z);

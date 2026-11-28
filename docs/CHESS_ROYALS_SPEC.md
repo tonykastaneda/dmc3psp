@@ -211,3 +211,7 @@ blast.
   - it reports `busy` while castling, and they never queue as waiting;
   - the King-death `kill` ends them;
   - the test line `royalcmd frame command` hands its command in as the master would.
+
+The board's exported HITS flags flow through the shared body solver. Queen charge uses the mask 0x30000
+on actual wall contacts. Her V0x242 lane starts at 30 times its local Z length and follows the remaining
+charge time at half scale. Stage blobs made before the flag export retain the floor-based wall fallback.

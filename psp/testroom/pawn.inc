@@ -10,7 +10,6 @@
  *   - between moves (FUN_00408320) a wait counted down by 3 x 1000 / max(distance, 1000) a frame.
  * The shared chess master now grants turns through chess.c (43f160); the idle wait comes from409690's
  * per-piece tables. This actor still approximates the strike collision/damage and its health. */
-#define PAWN_HEALTH (ENEMY_HEALTH * 300 / 250)
 #define PAWN_REACH 170.0f        /* FUN_004387f0: 170 cm, a quarter turn either side */
 enum { PW_THINK, PW_RISE, PW_FALL, PW_WAIT, PW_STRIKE, PW_DEATH };
 static int pawn_motion = -1;
@@ -27,7 +26,7 @@ static void pawn_state(int s) {
     enemy_chess_actor()->busy=s!=PW_THINK && s!=PW_DEATH;
     if(s==PW_THINK) {
         enemy_chess_actor()->waiting=0;enemy_chess_actor()->waited=0;
-        e->wake=chess_wait(35,0,0,ai_unit());
+        e->wake=chess_wait(35,0,enemy_chess_actor()->rank,ai_unit());
     }
 }
 static void pawn_spawn(void) {
@@ -37,7 +36,8 @@ static void pawn_spawn(void) {
     e->fade = 0.0f;
     e->vel[0] = e->vel[1] = e->vel[2] = 0.0f;
     enemy_chess_actor()->est=35;
-    enemy_chess_actor()->alternate_percent=chess_alternate_chance(35,0);
+    enemy_chess_actor()->rank = chess_rank(chess_difficulty_value());
+    enemy_chess_actor()->alternate_percent=chess_alternate_chance(35,enemy_chess_actor()->rank);
     e->shoot_timer[1]=0;
     pawn_state(PW_THINK);
 }
@@ -93,9 +93,8 @@ static void pawn_update(float f, float px, float py, float pz) {
         e->vel[1] -= 3.2f * f;
         e->pos[1] += e->vel[1] * f;
         if (e->pos[1] <= e->floor_y) {
-            float at[3] = {e->pos[0], e->floor_y + 10.0f, e->pos[2]};
             e->pos[1] = e->floor_y;
-            fx_hit_spark(at);   /* stands in for its dust, effect 0x14 */
+            chess_landing(5.0f);
             /* Landing on Dante [inferred: the drop's own hit]. */
             if (attacks_on && d < 90.0f && fabsf(py - e->pos[1]) < 150.0f) land_attack(0);
             if (e->step == 2) { pawn_hop(0); e->vel[2] = 10.0f; e->vel[0] = 0.2f; e->step = 3; break; }
@@ -105,7 +104,7 @@ static void pawn_update(float f, float px, float py, float pz) {
         break;
     case PW_WAIT:
         e->pos[1] = e->floor_y;
-        if (e->timer > 40.0f) { pawn_state(PW_STRIKE); e->frame = 0.0f; }
+        if (e->timer > 40.0f - enemy_chess_actor()->rank * 6.0f) { pawn_state(PW_STRIKE); e->frame = 0.0f; }
         break;
     case PW_STRIKE: {
         const Motion *m = motion_get(pawn_motion);
@@ -128,8 +127,7 @@ static void pawn_hit(HitKind kind) {
     ++hits;
     fx_hit_spark(at);
     if (mortal) {
-        int dmg = kind == HIT_PISTOL ? (ai_unit() < 0.2f) : (kind == HIT_LIGHT || kind == HIT_AIR) ? 1 : 2;
-        e->health = (short)(e->health - dmg);
+        e->health -= chess_received_hit(kind);
         if (e->health <= 0) {
             int k;
             e->plan = P_DEATH;
