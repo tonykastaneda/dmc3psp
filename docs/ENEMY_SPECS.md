@@ -1279,7 +1279,7 @@ dispatch `00444c90` (+0x47c0: modes 0-0x17 her walk `00445210`, 0x18 `004455d0`,
   `00445590` the next one on round the way she's going (`004494b0`, the cross product of her last spot and now about
   the middle), `00448920` jitters it ±150 (`0x61a4ec`, 300) or ±100 (`0x61a4f0`, 200). Within 300 of it, the next.
 - **Her walk out of sight** (`00445210`): reload when empty (0x2d), pause after 3 bursts (0x2c), else on round her ring
-  (actions 0x45 walk / 0x4c run), turning 182 a frame. **Mode 0x28** (`00447850`): running for her waypoints while he's
+  (actions 0x45 walk / 0x4c run), turning 182 a frame. **Mode 0x28** (`00447850`): action 2, PAC [2] slot 2, runs 323 cm forward in its 38-frame cycle. Her ally regroup (`004480f0`) uses the same action. She runs for her waypoints while he's
   in sight and she's had 3 bursts or he's within 800 (`0x5cc128`); within 200 of her spot (`004491b0`) the escape.
 - **Mode 0x1a** (`00445e30`): action 0x85 ([6] 50), turning to him at `0x61a4f8` (1820), then her walk.
 - **Specials** (`004492a0`, from the walk when the gate at +0x130 / +0x88 opens): by her health's thirds (`00449230`:

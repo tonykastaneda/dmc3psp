@@ -7297,6 +7297,7 @@ static void lady_update_glue(float f, float px, float py, float pz) {
     LadyBrain *b = &lady_brain;
     const Motion *m;
     float g;
+    b->run_distance = 0.0f;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     if (e->motion >= 0) {
         float before = e->frame;
@@ -7305,6 +7306,17 @@ static void lady_update_glue(float f, float px, float py, float pz) {
         if (e->frame >= m->end_frame) {
             e->done = 1;
             e->frame = lady_loops(b->want) ? motion_wrap(m, e->frame) : m->end_frame;
+        }
+        if (e->motion == lady_motion_id[LADY_M_RUN]) {
+            float start[3], end[3];
+            motion_root(m, before, start);
+            if (e->frame < before) {
+                motion_root(m, m->end_frame, end);
+                b->run_distance = end[2] - start[2];
+                motion_root(m, m->loop_start, start);
+            }
+            motion_root(m, e->frame, end);
+            b->run_distance += end[2] - start[2];
         }
         if (b->air == 2 && e->frame > before) {
             /* The hop from a ledge: her motion's root travel moves her (the grapple's moves are the brain's). */

@@ -17,7 +17,7 @@ typedef struct { int on, kind; float pos[3], vel[3], life; int fx; } LadyShot;  
 typedef struct {
     float pos[3], yaw, floor_y;  /* in and out */
     float home[3];
-    float frame;                 /* in */
+    float frame, run_distance;   /* in: animation frame and this tick's forward travel from action 2 */
     int done;                    /* in */
     float timer, gauge;
     int action, step, health;

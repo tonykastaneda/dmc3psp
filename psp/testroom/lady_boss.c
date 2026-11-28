@@ -30,7 +30,7 @@ const char *const lady_motion_names[LADY_M_COUNT] = {
     "ld200", "ld210", "ld211",
     "ld502", "ld503", "ld506", "ld507", "ld508",   /* actions 0x30, 0x31, 0x34-0x36 */
     "ld516", "ld517", "ld520", "ld521", "ld522",   /* 0x3e, 0x3f, 0x42-0x44 */
-    "ld523", "ld530",                              /* 0x45 her walk, 0x4c her run */
+    "ld523", "ld202",                              /* 0x45 armed walk; mode 0x28 runs with action 2 */
     "ld400", "ld401",                              /* 0x2a the pause, 0x2b the reload */
     "ld610", "ld630", "ld304", "ld641", "ld644",
     /* 0x85; 0x5c (its slot, [6] 9, is empty: the gun's draw stands in), 0x56-0x59; 0x72, 0x73 */
@@ -434,7 +434,7 @@ static void ally_think(LadyBrain *b, float f, float px, float py, float pz) {
             float spot[3] = {px - sinf(b->dante_yaw) * 100.0f, py, pz - cosf(b->dante_yaw) * 100.0f};
             float sx = spot[0] - b->pos[0], sz = spot[2] - b->pos[2];
             face_point(b, spot, ALLY_RUN_TURN, f);
-            move(b, 530.0f / 30.0f * 0.5f, 0.0f, f);   /* her run, as her boss's [estimate] */
+            move(b, b->run_distance, 0.0f, 1.0f);
             if (sx * sx + sz * sz < ALLY_SPOT_NEAR * ALLY_SPOT_NEAR) { play(b, LADY_M_GUN); b->step = 2; }
         } else {
             float away[3] = {2.0f * b->pos[0] - px, py, 2.0f * b->pos[2] - pz};
@@ -551,7 +551,7 @@ void lady_think(LadyBrain *b, float f, float px, float py, float pz, float (*uni
         if (b->step == 0) { waypoint_pick(b, unit); b->step = 1; }
         if (!sight || !(b->bursts >= BURSTS || d < 800.0f)) { act(b, L_IDLE); break; }
         face_point(b, b->to, TURN, f);
-        move(b, 530.0f / 30.0f * 0.5f, 0.0f, f);   /* her run's root [estimate: ld530 isn't read for distance] */
+        move(b, b->run_distance, 0.0f, 1.0f);
         {
             float tx = b->to[0] - b->pos[0], tz = b->to[2] - b->pos[2];
             if (tx * tx + tz * tz <= 300.0f * 300.0f) waypoint_next(b, unit);
