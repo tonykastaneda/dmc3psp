@@ -82,7 +82,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 
 ## Enemies
 
-- **Seven Hells**: the Wrath's blast uses the port's explosion effect and tests Dante at its feet; friendly fire and its attachment matrix remain unported. ENEMY_AI.md, GAME_FLOW.md.
+- **Seven Hells**: the Wrath's native V0x54 blast uses the actor origin. The hit volume tests Dante at its feet; friendly fire and the attachment matrix remain pending. ENEMY_AI.md, GAME_FLOW.md.
 - **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), with a live base difficulty clock. Knight 36, Bishop 37
   and Rook 38 use native moves / attacks (docs/CHESS.md); effect attachment matrices, the Bishop's
   global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn), and some fixed

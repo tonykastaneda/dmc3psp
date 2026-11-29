@@ -338,7 +338,8 @@ From the class set-ups and the factory table, decoded in `docs/ENEMY_SPECS.md`:
   `0x5b1460`. With a slot inside 350 cm it ignites (plan 39, script 54). Script completion
   (`00373d80`) and lethal hits (`00372950`) both send event 9. Its shell (`0037c830`) delays seven
   frames, then enables a 450 cm sphere for three frames with record 7 (`0x5b1070`, 1500 damage).
-  The port uses its own explosion visual and places the sphere at the actor origin.
+  Event 9 also plays V0x54 from em000 [41] and bank 0 cue 0x1b. The port places the hit sphere
+  at the actor origin while the original uses a saved attachment matrix.
 - **Hell Lust:** EST 8–11 start plan 25 (`003692e0`). Action 39 circles or turns before it picks from
   `0x5acc10` at 350 and 550 cm. Plan 36 plays scripts 75 and 7. Plan 50 (`00378120`) runs scripts 77–79,
   jumps back at 20 cm/frame with initial lift 18 and gravity −1.5, then lunges with script 50. Its initial

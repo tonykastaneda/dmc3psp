@@ -228,6 +228,7 @@ static int chess_room=-1;
 static ChessPiece chess_actors[ENEMY_MAX];
 static short chess_last_hp[ENEMY_MAX];
 ChessPiece *enemy_chess_actor(void) { return &chess_actors[e-enemies]; }
+extern int testroom_frame;
 static int hits, attacks_on;
 static int landed;
 static float landed_x, landed_z;
@@ -1445,10 +1446,14 @@ static void action_enter(int a) {
         if (e->kind == ENEMY_WRATH) {
             /* Event 9 creates the blast at death or the end of script 54.
              * Its shell waits seven frames before enabling record 7 for three. */
+            int blast;
             e->hidden = 1;
             e->timer = 7.0f;
             e->hit_left[0] = e->hit_left[1] = 0;
-            fx_explosion(e->pos);
+            blast = nfx_spawn(NFX_HELLS, 0x54, e->pos, e->yaw, 0);
+            if (!blast) fx_explosion(e->pos);
+            giga_note("wrath_blast", blast != 0, (float)testroom_frame);
+            enemy_sound(0x1b);
         } else script_play(31);
         break;
     case A_SWING: script_play(47); break;
@@ -7471,7 +7476,6 @@ static void soul_hit_glue(HitKind kind) {
 
 /* ---- The Fallen (fallen.c decides; here his body, his spear and the shared attack turn). */
 #include "fallen.h"
-extern int testroom_frame;
 static FallenBrain fallen_brain[ENEMY_MAX];
 static int fallen_motion_id[FALLEN_M_COUNT] = {-2};
 static void fallen_play(int m, int restart) {
