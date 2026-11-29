@@ -13,6 +13,11 @@ static int wall,missing_floor;
 static unsigned int random_state=1;
 unsigned int enemy_ai_random(void) {random_state=random_state*1664525u+1013904223u;return random_state;}
 void fx_vanguard_event(int id,const float at[3]) {(void)id;(void)at;}
+int nfx_spawn_p(int bank,int id,const float at[3],float yaw,int loop) {
+    (void)bank;(void)id;(void)at;(void)yaw;(void)loop;return 0;
+}
+void nfx_scale(int handle,float scale) {(void)handle;(void)scale;}
+void sfx_enemy_motion(int track,int motion,float from,float to) {(void)track;(void)motion;(void)from;(void)to;}
 int testroom_frame;
 unsigned int fx_random_u32(void) {static unsigned int x=1;x=x*1103515245u+12345u;return x>>8;}
 void fx_mote(const float a[3],const float v[3],float s0,float s1,float l,unsigned int c) {(void)a;(void)v;(void)s0;(void)s1;(void)l;(void)c;}
@@ -35,7 +40,7 @@ static void reset(void) {
     vanguard_set_difficulty(1);
     for(i=0;i<80;++i) {
         char name[12];snprintf(name,sizeof(name),"%s-%02d",i<71?"vg":"vx",i<71?i:i-71);
-        vg.ids[i]=motion_find(name);assert(vg.ids[i]>=0);
+        motion_ids[i]=motion_find(name);assert(motion_ids[i]>=0);
     }
     vanguard_spawn(0,0,0);
 }

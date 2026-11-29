@@ -186,6 +186,7 @@ typedef struct {
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
     unsigned char encounter;        /* the Jester: which of his three fights (+0x481e, the spawn record's op 8) */
+    unsigned char greed_summon_mode; /* the Greed: EST op 8, index 2 */
     unsigned char j_second, j_pending, j_up;   /* the Jester's second set (+0x481d), its threshold crossed (+0x4d30),
                                                   up off the floor (+0x4818) */
     unsigned char j_hops, j_edge; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
@@ -378,6 +379,7 @@ static int pawn_init(void);
 static int greed_cast(float f, float px, float pz);
 static void coffins_update(float f);
 static void coffins_reset(void);
+enum { ENEMY_SUMMON_LIMIT_DEFAULT = 100 };  /* FUN_0020afc0 and FUN_0023fda0 */
 static void knight_spawn(void);
 static void knight_update(float f,float px,float py,float pz);
 static void knight_hit(HitKind kind);
@@ -556,6 +558,7 @@ static void spawn_one_body(int kind, float x, float z) {
     last_spawned = e;
     e->escape_sample = 0;
     e->mirror_bound = 0;
+    e->greed_summon_mode = 0;
     if (hold_owner == e) hold_let_go(1);   /* a slot taken again lets go of him */
     if (kind == ENEMY_GIGAPEDE) { giga_spawn(); return; }
     if (kind == ENEMY_LEVIATHAN) {
@@ -761,6 +764,10 @@ void enemy_set_mortal(int on) { mortal = on; }
  * 5000 / 6500 / 10000, 0x5e2f60). */
 void enemy_set_spawn_param(int index, int value) {
     Enemy *a = last_spawned;
+    if (a && a->active && a->kind == ENEMY_GREED && index == 2) {
+        a->greed_summon_mode = value >= 0 && value <= 7 ? (unsigned char)value : 0;
+        return;
+    }
     if(a && a->active && a->kind==ENEMY_ROOK){rook_spawn_param(a,index,value);return;}
     if (a && a->active && index == 1 && a->kind == ENEMY_ABYSS) { a->mirror_bound = (unsigned char)(value != 0); return; }
     /* Lady's op 8 [0, 1]: variant 1, Mission 20's ending ally (+0x4a8 -> +0x485e, FUN_00442610). */
@@ -922,7 +929,7 @@ void enemy_clear_minions(void) {
 void enemy_set_count(int count, float x, float z) {
     int i;
     if (count == 0) for (i = 0; i < ARROW_MAX_PUBLIC; ++i) arrows_clear(i);
-    if (count == 0) { coffins_reset(); giga_clear(); }
+    if (count == 0) { coffins_reset(); enemy_set_summon_limit(ENEMY_SUMMON_LIMIT_DEFAULT); giga_clear(); }
     if (count == 0) {   /* a room change: bosses that aren't up give their model's buffers back (made again at their spawn) */
         vergil_boss_data_release(); cerberus_boss_data_release(); geryon_boss_data_release();
         arkham_boss_data_release(); doppelganger_boss_data_release(); vanguard_data_release();
@@ -3386,7 +3393,11 @@ void enemy_draw_shadows(void) {
 #define ARROW_TOP_SPEED 65.0f
 #define ARROW_RADIUS 30.0f
 /* type 0 an Enigma's arrow; 1 the Gigapede's homing sphere; 2 its orb that drops, then rolls. */
-typedef struct { int active, homing, type; float pos[3], vel[3], life, lift, goal[2], damage; } Arrow;   /* damage 0: the fallback */
+typedef struct {
+    int active, homing, type;
+    float pos[3], vel[3], life, lift, goal[2], damage;   /* damage 0: the fallback */
+    unsigned char near_played;
+} Arrow;
 static Arrow arrows[ARROW_MAX];
 static int enigma_motion_idle, enigma_motion_flinch, enigma_motion_heavy, enigma_motion_death;
 static int enigma_motion_aim, enigma_motion_release, enigma_motion_fan;
@@ -3449,6 +3460,7 @@ static void fire_arrow(float px, float py, float pz, float offset) {
     arrows[i].active = 1;
     arrows[i].damage = 0.0f;
     arrows[i].type = 0;
+    arrows[i].near_played = 0;
     arrows[i].life = ARROW_LIFE;
     memcpy(arrows[i].pos, hand, sizeof(hand));
     if (d < ENIGMA_NEAR) {
@@ -3531,12 +3543,21 @@ static void arrows_update(float f, float px, float py, float pz) {
         a->pos[0] += a->vel[0] * f; a->pos[1] += a->vel[1] * f; a->pos[2] += a->vel[2] * f;
         /* Dante: his capsule. */
         dx = a->pos[0] - px; dz = a->pos[2] - pz;
+        if (a->type == 0 && !a->near_played) {
+            float y = a->pos[1] - py;
+            /* FUN_00315f00: a passing arrow sounds once within 500 cm of Dante's root. */
+            if (dx*dx + y*y + dz*dz < 500.0f*500.0f) {
+                sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x2c);
+                a->near_played = 1;
+            }
+        }
         dy = a->pos[1] < py + DANTE_LOW ? a->pos[1] - (py + DANTE_LOW) : a->pos[1] > py + DANTE_HIGH ? a->pos[1] - (py + DANTE_HIGH) : 0.0f;
         {
             float r = a->type ? 50.0f : ARROW_RADIUS;
             if (dx * dx + dy * dy + dz * dz >= (r + DANTE_RADIUS) * (r + DANTE_RADIUS)) goto missed;
         }
         {
+            if (a->type == 0) sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x23);
             trace_row(1);
             landed = 1;
             landed_x = a->pos[0] - a->vel[0];
@@ -3548,7 +3569,11 @@ static void arrows_update(float f, float px, float py, float pz) {
         }
 missed:
         /* The floor (the Gigapede's orbs keep going: they're on it, or come down to it). */
-        if ((a->type == 0 || a->type == 4) && player_floor_fn && player_floor_fn(a->pos[0], a->pos[1] + 50.0f, a->pos[2], 0.0f, &g) && a->pos[1] < g) a->active = 0;
+        if ((a->type == 0 || a->type == 4) && player_floor_fn &&
+            player_floor_fn(a->pos[0], a->pos[1] + 50.0f, a->pos[2], 0.0f, &g) && a->pos[1] < g) {
+            if (a->type == 0) sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x22);
+            a->active = 0;
+        }
         if (a->type == 4 && stage_loaded()) {
             float cx = a->pos[0], cz = a->pos[2];
             if (stage_collide(&cx, &cz, a->pos[1] - 90.0f, 20.0f)) { fx_hit_spark(a->pos); a->active = 0; }   /* bursts on a wall */

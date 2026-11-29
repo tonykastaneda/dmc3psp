@@ -34,8 +34,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   the system bank's effects (menus, orbs; that it's the game's type 0 is inferred). Dante's own bank and his ten weapons' play from his moves'
   events, his footsteps and the crest switches' and seals' sounds the room's own bank (type 8); the event scripts'
   se / se_3d play in the blocks messages.c runs when they're the room's (kind 0), the system's (1) or Dante's (4)
-  bank (not placed); the enemies' banks (types 2-6), the scripts' type 7 sounds and the blocks messages.c doesn't
-  keep, the other gimmicks' sounds and the sounds' distance falloff (FUN_0033d8d0) aren't in yet. MUSIC.md. GAME_FLOW.md.
+  bank. Enemy type-7 banks play their motion and code events; some calls and track definitions remain pending.
+  Pending sound work includes event-script types 2 and 7, blocks messages.c doesn't keep, other gimmicks,
+  sound positioning and distance falloff (FUN_0033d8d0). MUSIC.md. GAME_FLOW.md.
 - **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's save utility, not the game's own save screen. Mission Select's Save / Load and the title's Load Game; no saving from the pause menu yet (its Save Data stays locked). Progress is written only when the player saves.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2. The lettering is the port's menu font, not the game's art for these words, and the orb is the item shop's Yellow Orb icon. Rebirth's burst of light rays is the port's explosion. End skips GameOver.sfd (not converted). Gold Orb mode isn't modelled: Yellow Orbs only.
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
@@ -90,7 +91,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; extended stun shakes and some motion and attack sounds are pending; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
   death uses the default burst pitch and drops orbs at entry. Incoming melee and E&I use their records and receiver profiles; hits without an exported packet use the port's fallback damage.
-- **Hell Greeds**: the coffin's flight, landing, summon cap and visuals are estimates. Summons use Prides and the coffins cannot be broken. `greed.inc`.
+- **Hell Greeds**: the coffin's flight, landing and visuals are estimates. Coffins cannot be broken. `greed.inc`.
 - **Blood-goyle**: sword damage scaling, projectile hit volume and the simplified bullet emitter. ENEMY_SPECS.md D.
 - **Arachne**: its class is ported (ENEMY_SPECS H); stand-ins: the second rig's attack bone is mirrored from the first rig, the wall's normal (the ray back, flattened) and its pose there (turned 90 degrees), 0x6d's
   web-line swing (a leap), 0x6f's speed (8), the web's struggle count (35 [inferred]), its fall when struck on a wall,

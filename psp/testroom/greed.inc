@@ -5,18 +5,42 @@
  * frame), then drops; at the floor it spawns the Greed's summon (FUN_00358a20 by its spawn word: 0 a Pride, 1 a
  * Lust, 2 a Sloth, 3-7 mixes) 110 cm up, while the enemy manager's summon count (+0x898) is under its limit
  * (+0x89c). A hit in flight breaks it.
- * The flight path, landing point, spawn cap and visuals remain approximations. */
+ * The flight path, landing point and visuals remain approximations. */
 #define COFFIN_MAX 12
-#define GREED_SUMMON_LIMIT 6
-static struct { int active; float t, from[3], to[3], spin; } coffins[COFFIN_MAX];
-static int greed_summoned;
+static struct { int active, summon, first; float t, from[3], to[3], spin, sound_time; } coffins[COFFIN_MAX];
+static int greed_summon_limit = ENEMY_SUMMON_LIMIT_DEFAULT;
 
-static void coffin_throw(const float from[3], float px, float pz) {
+void enemy_set_summon_limit(int limit) {
+    greed_summon_limit = limit;
+}
+
+/* FUN_00358a20: select the summon when the coffin is released. */
+static int greed_summon_kind(unsigned int mode) {
+    static const int fixed[] = {ENEMY_PRIDE, ENEMY_LUST, ENEMY_SLOTH};
+    float roll;
+    if (mode < 3) return fixed[mode];
+    roll = ai_unit() * 100.0f;
+    if (mode < 6) {
+        static const int pair[] = {ENEMY_GLUTTONY, ENEMY_LUST, ENEMY_SLOTH};
+        return roll < 50.0f ? ENEMY_PRIDE : pair[mode - 3];
+    }
+    if (roll < (mode == 6 ? 25.0f : 15.0f)) return ENEMY_PRIDE;
+    if (roll < (mode == 6 ? 50.0f : 30.0f)) return ENEMY_GLUTTONY;
+    return roll < (mode == 6 ? 75.0f : 65.0f) ? ENEMY_LUST : ENEMY_SLOTH;
+}
+
+static void coffin_throw(const float from[3], float px, float pz, int first) {
     int i;
     for (i = 0; i < COFFIN_MAX; ++i) if (!coffins[i].active) {
-        float a = ai_unit() * 6.2831853f, r = 150.0f + ai_unit() * 250.0f;
+        float a, r;
+        coffins[i].summon = greed_summon_kind(e->greed_summon_mode);
+        a = ai_unit() * 6.2831853f;
+        r = 150.0f + ai_unit() * 250.0f;
         coffins[i].active = 1;
         coffins[i].t = 0.0f;
+        coffins[i].first = first;
+        coffins[i].sound_time = 0.0f;
+        if (first) enemy_sound(0x4e);  /* FUN_00484910, first coffin only */
         memcpy(coffins[i].from, from, sizeof(coffins[i].from));
         coffins[i].to[0] = px + sinf(a) * r;
         coffins[i].to[1] = from[1];
@@ -32,6 +56,7 @@ static int greed_cast(float f, float px, float pz) {
         script_play(103);
         e->step = 1;
     } else if (e->step == 1 && e->done) {
+        enemy_sound(0x4d);  /* FUN_003de480, before the first release */
         e->timer = 0;
         e->step = 2;
     } else if (e->step >= 2 && e->step <= 4) {
@@ -39,7 +64,7 @@ static int greed_cast(float f, float px, float pz) {
         e->timer += f;
         if (e->timer > 60 * (e->step - 1)) {
             /* Only rank buckets 3, 4 and 5 release the middle coffin. */
-            if (e->step != 3) coffin_throw(from, px, pz);
+            if (e->step != 3) coffin_throw(from, px, pz, e->step == 2);
             ++e->step;
         }
     } else if (e->step == 5) {
@@ -56,6 +81,13 @@ static void coffins_update(float f) {
         float u, p[3], v[3] = {0.0f, 0.0f, 0.0f};
         if (!coffins[i].active) continue;
         coffins[i].t += f;
+        if (coffins[i].first) {
+            coffins[i].sound_time += f;
+            if (coffins[i].sound_time >= 70.0f) {
+                coffins[i].sound_time = 0.0f;
+                sfx_enemy(enemy_sound_bank(ENEMY_GREED), 0x4f);  /* FUN_00484ec0 */
+            }
+        }
         /* 160 frames of spiral (four turns of 40), rising then falling onto its spot. */
         u = fminf(1.0f, coffins[i].t / 160.0f);
         coffins[i].spin += 0.05f * f;
@@ -66,12 +98,16 @@ static void coffins_update(float f) {
         if (u >= 1.0f) {
             coffins[i].active = 0;
             fx_explosion(p);
-            if (greed_summoned < GREED_SUMMON_LIMIT && enemy_add_kind(ENEMY_PRIDE, coffins[i].to[0], coffins[i].to[2]))
-                ++greed_summoned;
+            {
+                int alive = enemy_alive_count();
+                if (alive < greed_summon_limit && enemy_add_kind(coffins[i].summon, p[0], p[2]))
+                    giga_note("greed_summon", coffins[i].summon, (float)(alive + 1));
+                else if (alive >= greed_summon_limit)
+                    giga_note("greed_limit", alive, (float)greed_summon_limit);
+            }
         }
     }
 }
 static void coffins_reset(void) {
     memset(coffins, 0, sizeof(coffins));
-    greed_summoned = 0;
 }

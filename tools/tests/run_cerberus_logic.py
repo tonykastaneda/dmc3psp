@@ -9,17 +9,19 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     folder = ROOT / 'build/tests/cerberus_native'
     folder.mkdir(parents=True, exist_ok=True)
-    source = (ROOT / 'psp/testroom/cerberus_boss.c').read_text()
+    source = '\n'.join((ROOT / 'psp/testroom' / name).read_text()
+                       for name in ('cerberus_boss.c', 'model_blend.h'))
     constants = sorted(set(re.findall(r'\bGU_[A-Z_0-9]+\b', source)))
     functions = sorted(set(re.findall(r'\b(sce\w+)\(', source)))
+    return_types = {'sceGuGetMemory': 'void *', 'sceGuGetStatus': 'int'}
     (folder / 'pspgu.h').write_text('#pragma once\n' +
         ''.join(f'#define {name} {i}\n' for i, name in enumerate(constants)) +
-        ''.join(f'{"void *" if name == "sceGuGetMemory" else "void "}{name}();\n' for name in functions))
+        ''.join(f'{return_types.get(name, "void")} {name}();\n' for name in functions))
     (folder / 'pspgum.h').write_text('#pragma once\ntypedef struct {float x,y,z;} ScePspFVector3;\n')
     (folder / 'pspkernel.h').write_text('#pragma once\n')
     (folder / 'psputils.h').write_text('#pragma once\nvoid sceKernelDcacheWritebackRange();\n')
     (folder / 'render_stubs.c').write_text(''.join(
-        f'void *{name}() {{return 0;}}\n' if name == 'sceGuGetMemory' else f'void {name}() {{}}\n'
+        f'{return_types[name]} {name}() {{return 0;}}\n' if name in return_types else f'void {name}() {{}}\n'
         for name in functions))
     compiler = shutil.which('clang') or shutil.which('gcc')
     if not compiler:

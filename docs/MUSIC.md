@@ -102,13 +102,15 @@ none missing). Enemies' steps aren't hooked (their motions' events aren't read),
 **Enemy banks** use type 7 and a program offset for the enemy family. `FUN_00359da0` maps an EST to its bank for
 calls from enemy code. `FUN_0033ee10` looks up IDs below 20 directly and translates the rest using the bank's
 base in the executable (0x5af430). Motion events 0x32 and 0x36 supply the same bank and ID. The Hells use bank 0
-from GDATA 141, the Abyss and Envy 6 and 7 from 142 and 143, and chessmen 17–22 from 151 and 152.
+from GDATA 141 with the Greed's program 5 from GDATA 165. Both packs share the same waves for
+their overlapping IDs; GDATA 141 supplies the Wrath's program. The Abyss and Envy use 6 and 7
+from 142 and 143, and the chessmen use 17–22 from 151 and 152.
 
 At build time, `gen_sfx.py` resolves `SFX_EN<bank>.BIN` from the enemy PACs and exports motion events. A mission
 opens just the bank indices needed as its rooms queue spawns. On-demand spawns can open a bank at their first
 sound. A mission restart releases the indices. Enemy samples share the mixer's existing 192 KiB cache with
-Dante, his weapons and room sounds. The Hells, Abyss, Envy, Arachne, Soul Eater, Knight, Agni and Rudra play
-audio from the motion definition their script selects, including across a loop. This preserves differences between
+Dante, his weapons and room sounds. The Hells, Abyss, Envy, Hell Vanguard, Arachne, Soul Eater, Knight,
+Agni, Rudra and Beowulf play audio from the motion definition their script selects, including across a loop. This preserves differences between
 definitions that play the same clip. The other chessmen select their definitions directly. The Fallen, Dullahan,
 Enigma, Blood-goyle, Nevan, Lady and Jester play the events of their running clips. Hand-driven animators that use
 a clip for several definitions share its event list. Chess landings, royal castles, the Queen's wind-up and the
@@ -121,9 +123,9 @@ See CUTSCENES.md (Sound): each real-time demo streams its own SDATA track (`<pac
 
 ## Not yet
 
-- **Sound effects**: the enemies' banks (types 2-6, folded into type 2 by FUN_0033e820) and type 7 (the event
-  scripts' se kind 2, FUN_0033ee90), and the calls that play them. The scripts' se kinds map to types as FUN_0020be20
-  does: 0 -> 8 (the room's bank, played with the op's bank), 1 -> 0, 2 -> 7, 3 -> 2, 4 -> 1.
+- **Sound effects**: remaining enemy code and motion calls, and event scripts' `se` kind 2 (`FUN_0033ee90`).
+  The scripts' `se` kinds map to types as `FUN_0020be20` does: 0 -> 8 (the room's bank, played with the op's bank),
+  1 -> 0, 2 -> 7, 3 -> 2, 4 -> 1.
 - The deferred states' exact handling (commands 12-16).
 - The title's and Game Over's music (Continue.adx, SDATA 27, by its name; the port's Game Over is a 2.5 s pause before
   the restart).

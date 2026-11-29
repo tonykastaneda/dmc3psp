@@ -3626,6 +3626,9 @@ static int script_run(float dt, float floor_y) {
         case ROOM_OP_PARAM:
             enemy_set_spawn_param(op->a, op->b);
             break;
+        case ROOM_OP_SUMMON_LIMIT:
+            enemy_set_summon_limit(op->a);
+            break;
         default:
             script_wait = (float)op->b + 0.01f;
             script_waiting_alive = op->a;

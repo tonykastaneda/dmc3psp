@@ -3,6 +3,7 @@
 #include "enemy.h"
 #include "fx.h"
 #include "nfx.h"
+#include "sfx.h"
 #include "motion.h"
 #include "stage.h"
 #include "swizzle.h"
@@ -42,6 +43,7 @@ typedef struct { float m[3][3], p[3]; } Transform;
 typedef struct { float u, v, nx, ny, nz, x, y, z; } Vertex;
 typedef struct {
     int script, pc, motion, previous_motion, loop, stop, finish, done;
+    int sound_def, sound_start;
     float frame, previous_frame, fade, fade_rate;
     float cap_left[CAP_COUNT];
     unsigned char cap_record[CAP_COUNT], cap_hit[CAP_COUNT];
@@ -56,6 +58,7 @@ enum {
     CB_CHAIN_BREAK, CB_REICE, CB_DOWN, CB_DEAD
 };
 enum { CB_OP_PLAY, CB_OP_WAIT, CB_OP_HIT, CB_OP_GOTO, CB_OP_EVENT };
+enum { CERBERUS_SOUND = 25 };   /* FUN_00359da0: EST 43's type-7 program offset */
 enum { PART_BODY, PART_HEAD0, PART_HEAD1, PART_HEAD2, PART_BODY_ICE,
        PART_HEAD_ICE0, PART_HEAD_ICE1, PART_HEAD_ICE2, PART_COLLAR, PART_CHAIN,
        PART_SMALL0, PART_SMALL1, PART_SMALL2 };
@@ -213,7 +216,8 @@ static void script_run_ops(ScriptPlayer *p, int bank) {
     const CerberusScriptBank *scripts = &cerberus_script_banks[bank];
     for (guard = 0; guard < 128; ++guard) {
         const CerberusOp *op = &scripts->ops[p->pc++];
-        if (op->op == CB_OP_PLAY) {
+        int code = op->op & 7;
+        if (code == CB_OP_PLAY) {
             int blend = op->c & 0xFF;
             p->previous_motion = p->motion;
             p->previous_frame = p->frame;
@@ -223,19 +227,21 @@ static void script_run_ops(ScriptPlayer *p, int bank) {
             p->loop = (op->c >> 8) & 1;
             if (p->motion < 0) { p->done = 1; return; }
             p->frame = op->b < 0 ? motion_get(p->motion)->loop_start : (float)op->b;
-        } else if (op->op == CB_OP_WAIT) {
+            p->sound_def = (op->op >> 3) - 1;
+            p->sound_start = 1;
+        } else if (code == CB_OP_WAIT) {
             p->stop = op->b;
             p->finish = op->a;
             return;
-        } else if (op->op == CB_OP_HIT) {
+        } else if (code == CB_OP_HIT) {
             if (op->a >= 0 && op->a < CAP_COUNT) {
                 p->cap_left[op->a] = op->b < 0 ? 1000000.0f : (float)op->b;
                 p->cap_record[op->a] = (unsigned char)op->c;
                 p->cap_hit[op->a] = 0;
             }
-        } else if (op->op == CB_OP_GOTO) {
+        } else if (code == CB_OP_GOTO) {
             p->pc = op->b;
-        } else if (op->op == CB_OP_EVENT) {
+        } else if (code == CB_OP_EVENT) {
             if (p->event_count < 8) {
                 p->events[p->event_count][0] = op->a;
                 p->events[p->event_count][1] = op->b;
@@ -263,7 +269,7 @@ static void script_play(ScriptPlayer *p, int bank, int script) {
 }
 static void script_tick(ScriptPlayer *p, int bank, float frames) {
     const Motion *motion;
-    float stop;
+    float stop, from;
     int i;
     p->event_count = 0;
     p->fade = fmaxf(0.0f, p->fade - p->fade_rate * frames);
@@ -272,12 +278,20 @@ static void script_tick(ScriptPlayer *p, int bank, float frames) {
     motion = motion_get(p->motion);
     if (!motion) { p->done = 1; return; }
     stop = p->stop < 0 ? motion->end_frame : (float)p->stop;
+    from = p->frame - (p->sound_start ? 0.5f : 0.0f);
+    p->sound_start = 0;
     if (p->loop && p->stop < 0) {
         p->frame += frames;
-        if (p->frame > stop) p->frame = motion_wrap(motion, p->frame);
+        if (p->frame > stop) {
+            sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, stop);
+            from = motion->loop_start - 0.5f;
+            p->frame = motion_wrap(motion, p->frame);
+        }
+        sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, p->frame);
         return;
     }
     p->frame = fminf(stop, p->frame + frames);
+    sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, p->frame);
     if (p->frame >= stop) {
         if (p->finish) p->done = 1;
         else script_run_ops(p, bank);
@@ -381,6 +395,7 @@ static const Transform *part_transforms(int part, int head) {
  * made once per part, columns x y z and its translation less the rotated rest (p' = M (v - rest) + t = M v + t'),
  * so a vertex is one vtfm4 (position) and one vtfm3 (normal); a one-weight vertex (79% of them) uses its bone's
  * matrix as loaded, kept while the bone repeats; the others blend theirs first. */
+#ifdef __mips__
 #define SKIN_BONES 32
 static ScePspFMatrix4 skin_mats[SKIN_BONES] __attribute__((aligned(16)));
 static float skin_w[4] __attribute__((aligned(16)));
@@ -444,11 +459,14 @@ static void skin_part_vfpu(const CerberusMesh *m, const Transform *bones, Vertex
     }
     sceKernelDcacheWritebackRange(out, sizeof(Vertex) * m->vertices);
 }
+#endif
 static void skin_part(int part) {
     const CerberusMesh *m = &cerberus_parts[part];
     const Transform *bones = part_transforms(part, 0);
     int i, j, k;
+#ifdef __mips__
     if (m->bone_count <= SKIN_BONES) { skin_part_vfpu(m, bones, vertices[part]); return; }
+#endif
     for (i = 0; i < m->vertices; ++i) {
         Vertex *v = &vertices[part][i];
         float p[3] = {0.0f, 0.0f, 0.0f}, n[3] = {0.0f, 0.0f, 0.0f};
@@ -706,6 +724,7 @@ static void damage_head(int head, float damage) {
         cb.head_alive[head] = 0;
         memset(cb.ice_visible[ARMOUR_HEAD0 + head], 0, sizeof(cb.ice_visible[ARMOUR_HEAD0 + head]));
         for (i = 0; i < 3; ++i) alive += cb.head_alive[i];
+        sfx_enemy(CERBERUS_SOUND, 10);
         trace("head_death");
         if (!alive) begin_death();
     }
@@ -751,6 +770,7 @@ int cerberus_boss_hit(int kind, float from_x, float from_z, int mortal) {
         cb.armour[part] = index + 1;
         /* 2a84b0: a piece breaks off, V126 (0x7e). */
         cfx(126, at);
+        sfx_enemy(CERBERUS_SOUND, 9);
         trace("armour_break");
         return 0;
     }
@@ -1027,6 +1047,7 @@ static void update_shells(float f, float px, float py, float pz) {
                 } else if (s->pos[1] <= 0.0f) {
                     s->pos[1] = 0.0f;
                     s->state = 2;
+                    sfx_enemy(CERBERUS_SOUND, 0x1d);
                     if (s->stay <= 0.0f) shatter_icicle(s);
                 }
             } else if (s->state == 2) {
@@ -1075,8 +1096,10 @@ static void update_shells(float f, float px, float py, float pz) {
                 speed2 = s->speed * s->speed;
                 for (k = 0; k < 3; ++k) s->pos[k] += s->dir[k] * speed2 * f;
                 if (sphere_hit(s->pos, 150.0f, px, py, pz)) { land_attack(&cerberus_sphere_attack, s->pos); retire(s, 237); }
-                else if (s->pos[2] < 1300.0f) retire(s, 237);
-                else if (stage_loaded() && stage_raycast(old, s->pos, &speed2)) retire(s, 237);
+                else if (s->pos[2] < 1300.0f || (stage_loaded() && stage_raycast(old, s->pos, &speed2))) {
+                    sfx_enemy(CERBERUS_SOUND, 0x37);
+                    retire(s, 237);
+                }
                 else if (s->life <= 0.0f) {
                     if (cb.phase == 0) retire(s, 237);
                     else burst_sphere(s);
@@ -1319,13 +1342,17 @@ static void update_action(float f, float px, float py, float pz) {
     } else if (cb.action == CB_DASH_RETURN) {
         float t;
         int k;
+        int previous_step = (int)(cb.dash_time / 84.0f);
         cb.dash_time += f;
         t = fminf(1.0f, cb.dash_time / cb.dash_duration);
         for (k = 0; k < 3; ++k) {
             float home[3] = {HOME_X, cb.pos[1], HOME_Z};
             cb.pos[k] = cb.dash_from[k] + (home[k] - cb.dash_from[k]) * t;
         }
-        if ((int)cb.dash_time % 84 == 0) fx_dust(cb.pos);
+        if ((int)(cb.dash_time / 84.0f) != previous_step) {
+            fx_dust(cb.pos);
+            sfx_enemy(CERBERUS_SOUND, 0x29);
+        }
         if (t >= 1.0f) finish_move();
     } else if (cb.action == CB_CHAIN_BREAK) {
         if (cb.body.done) {

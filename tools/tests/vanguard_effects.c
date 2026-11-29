@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "../../psp/testroom/fx.c"
+int nfx_bind_texture(int bank, int id) {(void)bank;(void)id;return 0;}
 int main(void) {
     int i,n=0;float at[3]={100,0,200},u0,v0,u1,v1;
     fx_reset();fx_vanguard_event(702,at);
