@@ -376,7 +376,7 @@ static void nevan_hit_glue(HitKind kind, float from_x, float from_z);
 static void arachne_update_glue(float f, float px, float py, float pz);
 static void arachne_hit_glue(HitKind kind, float from_x, float from_z);
 static int pawn_init(void);
-static int greed_cast(float f, float px, float pz);
+static int greed_cast(float f);
 static void coffins_update(float f);
 static void coffins_reset(void);
 enum { ENEMY_SUMMON_LIMIT_DEFAULT = 100 };  /* FUN_0020afc0 and FUN_0023fda0 */
@@ -1591,7 +1591,7 @@ static int action_update(float px, float pz, float f) {
             if (e->done) action_enter(A_NONE);
             return 1;
         }
-    case A_GREED_CAST: return greed_cast(f, px, pz);
+    case A_GREED_CAST: return greed_cast(f);
     case A_WALK:
         if (e->kind == ENEMY_GREED) {
             float distance = hypotf(px-e->pos[0], pz-e->pos[2]);

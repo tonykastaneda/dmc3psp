@@ -233,7 +233,8 @@ Normal 4 Lusts and 3 Greeds) -> back up -> 138 Moonlight Mile -> 142 (demo 17) -
   Other rooms' STE effects aren't read.
 - Approximation: 127's door into 114 lands on the ground floor (start 0), not the 9000 balcony Dante drops from.
 - Damned Pawns (`pawn.inc`): their hops and strike as decoded; turns now use the shared chess master (`chess.c`, docs/CHESS.md), at the port's fixed rank0.
-  Hell Greeds (`greed.inc`): the coffin's flight and summon as decoded; when they summon is an estimate.
+  Hell Greeds (`greed.inc`): coffins follow the decoded flight phases and summon on the floor trigger
+  within the room's EST population limit. The launch point and summon placement are approximated.
 
 ### Mission 8: "Leviathan"
 
