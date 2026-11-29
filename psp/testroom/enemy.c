@@ -5609,6 +5609,7 @@ static void giga_spawn(void) {
         memcpy(o->pos, p, sizeof(p));
     }
     memcpy(head->pos, p, sizeof(p));
+    sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x20);  /* FUN_0038b850: entrance path 14 */
 }
 
 static void giga_record(const float p[3]) {
@@ -5871,6 +5872,7 @@ static void giga_hit(HitKind kind) {
         giga.health = 0.0f;
         giga.dying = 1; giga.dead_time = 0.0f; giga.frame = 0.0f;
         giga_note("death", k, 0.0f);
+        sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);  /* FUN_00389a10 */
         giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
         giga_throw();
         died();
@@ -5883,6 +5885,7 @@ static void giga_kill(void) {
     giga.dying = 1; giga.dead_time = 0.0f; giga.frame = 0.0f;
     giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
     giga_note("death", -1, 0.0f);
+    sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);
     giga_throw();
     died();
 }

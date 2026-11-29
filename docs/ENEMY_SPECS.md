@@ -523,7 +523,8 @@ Higher ranks mix 46, 47 and 48. **It never uses 27, 32, 51 or 52.**
   `0x5b98a0`: enter 100, except 200 for path 1 and 300 for paths 3, 15, 16 and 17; margin 100, except 0, 250
   and 300 for paths 14, 15 and 17).
 - **Start:** route 11 (path 14 entrance with a roar, sound 0x20 and script 4, then path 0), or route 12 when
-  spawn short +0x22 is 2.
+  spawn short +0x22 is 2. The port plays the type-7 bank 23 call for path 14 (`0038b850`)
+  and the defeat cue 0x2b (`00389a10`).
 - **Next route**, random from `0x5b99e0` by phase: phase 0 picks from 1, 2, 3; phase 1 from 4, 5, 6; phase 2
   from 7, 8, 9. Rank 0 only gets 1, 4 and 7.
 - **Rate** (path frames per frame):
