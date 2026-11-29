@@ -15,6 +15,7 @@ void fx_wall_spark(const float p[3]) {(void)p;}
 void fx_explosion(const float p[3]) {(void)p;}
 void fx_dust(const float p[3]) {(void)p;}
 void sfx_enemy(int bank, int id) {(void)bank;(void)id;}
+void sfx_enemy_motion(int track, int def, float from, float to) {(void)track;(void)def;(void)from;(void)to;}
 void fx_screen_tint(unsigned int color) {(void)color;}
 int testroom_frame;
 int model_blend_off;

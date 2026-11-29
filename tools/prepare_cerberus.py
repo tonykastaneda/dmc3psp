@@ -213,10 +213,10 @@ def write_motions(pack, output):
 
 def write_scripts(pack, caps, executable, output):
     lines = ["/* em025 grouped motion scripts and original attack/projectile data. */", "#pragma once",
-             "typedef struct { short op, a, b, c; } CerberusOp;",
+             "typedef struct { unsigned short op; short a, b, c; } CerberusOp;",
              "typedef struct { const CerberusOp *ops; const short *starts; } CerberusScriptBank;"]
     for bank, chunk in enumerate(pack[25:29]):
-        ops, starts = compile_bank(chunk, caps)
+        ops, starts = compile_bank(chunk, caps, sound_defs=(bank == 0))
         lines += [f"static const CerberusOp cb_ops_{bank}[] = {{" +
                   ",".join("{%d,%d,%d,%d}" % op for op in ops) + "};",
                   f"static const short cb_starts_{bank}[{SCRIPT_COUNT}] = {{" + ",".join(map(str, starts)) + "};"]

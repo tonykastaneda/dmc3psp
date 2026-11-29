@@ -499,6 +499,7 @@ Each `CEm025Shl01` icicle runs:
 When a head's HP goes below 0:
 
 - Its ice and small model are hidden. Sound 10 from type-7 bank 25, shared by the armour, shell and return-step cues.
+  The body motion player also triggers bank-25 sound events from each selected definition in chunk 25.
 - The live-head counter `+0xa994` (from 3) drops by 1.
 - If heads are still left, that head is switched off (`+0x8920+i` = 0): no colliders, no specials, and its
   lock-on target is gone.

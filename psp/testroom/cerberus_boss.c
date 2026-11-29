@@ -43,6 +43,7 @@ typedef struct { float m[3][3], p[3]; } Transform;
 typedef struct { float u, v, nx, ny, nz, x, y, z; } Vertex;
 typedef struct {
     int script, pc, motion, previous_motion, loop, stop, finish, done;
+    int sound_def, sound_start;
     float frame, previous_frame, fade, fade_rate;
     float cap_left[CAP_COUNT];
     unsigned char cap_record[CAP_COUNT], cap_hit[CAP_COUNT];
@@ -215,7 +216,8 @@ static void script_run_ops(ScriptPlayer *p, int bank) {
     const CerberusScriptBank *scripts = &cerberus_script_banks[bank];
     for (guard = 0; guard < 128; ++guard) {
         const CerberusOp *op = &scripts->ops[p->pc++];
-        if (op->op == CB_OP_PLAY) {
+        int code = op->op & 7;
+        if (code == CB_OP_PLAY) {
             int blend = op->c & 0xFF;
             p->previous_motion = p->motion;
             p->previous_frame = p->frame;
@@ -225,19 +227,21 @@ static void script_run_ops(ScriptPlayer *p, int bank) {
             p->loop = (op->c >> 8) & 1;
             if (p->motion < 0) { p->done = 1; return; }
             p->frame = op->b < 0 ? motion_get(p->motion)->loop_start : (float)op->b;
-        } else if (op->op == CB_OP_WAIT) {
+            p->sound_def = (op->op >> 3) - 1;
+            p->sound_start = 1;
+        } else if (code == CB_OP_WAIT) {
             p->stop = op->b;
             p->finish = op->a;
             return;
-        } else if (op->op == CB_OP_HIT) {
+        } else if (code == CB_OP_HIT) {
             if (op->a >= 0 && op->a < CAP_COUNT) {
                 p->cap_left[op->a] = op->b < 0 ? 1000000.0f : (float)op->b;
                 p->cap_record[op->a] = (unsigned char)op->c;
                 p->cap_hit[op->a] = 0;
             }
-        } else if (op->op == CB_OP_GOTO) {
+        } else if (code == CB_OP_GOTO) {
             p->pc = op->b;
-        } else if (op->op == CB_OP_EVENT) {
+        } else if (code == CB_OP_EVENT) {
             if (p->event_count < 8) {
                 p->events[p->event_count][0] = op->a;
                 p->events[p->event_count][1] = op->b;
@@ -265,7 +269,7 @@ static void script_play(ScriptPlayer *p, int bank, int script) {
 }
 static void script_tick(ScriptPlayer *p, int bank, float frames) {
     const Motion *motion;
-    float stop;
+    float stop, from;
     int i;
     p->event_count = 0;
     p->fade = fmaxf(0.0f, p->fade - p->fade_rate * frames);
@@ -274,12 +278,20 @@ static void script_tick(ScriptPlayer *p, int bank, float frames) {
     motion = motion_get(p->motion);
     if (!motion) { p->done = 1; return; }
     stop = p->stop < 0 ? motion->end_frame : (float)p->stop;
+    from = p->frame - (p->sound_start ? 0.5f : 0.0f);
+    p->sound_start = 0;
     if (p->loop && p->stop < 0) {
         p->frame += frames;
-        if (p->frame > stop) p->frame = motion_wrap(motion, p->frame);
+        if (p->frame > stop) {
+            sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, stop);
+            from = motion->loop_start - 0.5f;
+            p->frame = motion_wrap(motion, p->frame);
+        }
+        sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, p->frame);
         return;
     }
     p->frame = fminf(stop, p->frame + frames);
+    sfx_enemy_motion(CERBERUS_SOUND, p->sound_def, from, p->frame);
     if (p->frame >= stop) {
         if (p->finish) p->done = 1;
         else script_run_ops(p, bank);
