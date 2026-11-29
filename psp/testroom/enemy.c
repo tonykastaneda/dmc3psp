@@ -3386,7 +3386,11 @@ void enemy_draw_shadows(void) {
 #define ARROW_TOP_SPEED 65.0f
 #define ARROW_RADIUS 30.0f
 /* type 0 an Enigma's arrow; 1 the Gigapede's homing sphere; 2 its orb that drops, then rolls. */
-typedef struct { int active, homing, type; float pos[3], vel[3], life, lift, goal[2], damage; } Arrow;   /* damage 0: the fallback */
+typedef struct {
+    int active, homing, type;
+    float pos[3], vel[3], life, lift, goal[2], damage;   /* damage 0: the fallback */
+    unsigned char near_played;
+} Arrow;
 static Arrow arrows[ARROW_MAX];
 static int enigma_motion_idle, enigma_motion_flinch, enigma_motion_heavy, enigma_motion_death;
 static int enigma_motion_aim, enigma_motion_release, enigma_motion_fan;
@@ -3449,6 +3453,7 @@ static void fire_arrow(float px, float py, float pz, float offset) {
     arrows[i].active = 1;
     arrows[i].damage = 0.0f;
     arrows[i].type = 0;
+    arrows[i].near_played = 0;
     arrows[i].life = ARROW_LIFE;
     memcpy(arrows[i].pos, hand, sizeof(hand));
     if (d < ENIGMA_NEAR) {
@@ -3531,12 +3536,21 @@ static void arrows_update(float f, float px, float py, float pz) {
         a->pos[0] += a->vel[0] * f; a->pos[1] += a->vel[1] * f; a->pos[2] += a->vel[2] * f;
         /* Dante: his capsule. */
         dx = a->pos[0] - px; dz = a->pos[2] - pz;
+        if (a->type == 0 && !a->near_played) {
+            float y = a->pos[1] - py;
+            /* FUN_00315f00: a passing arrow sounds once within 500 cm of Dante's root. */
+            if (dx*dx + y*y + dz*dz < 500.0f*500.0f) {
+                sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x2c);
+                a->near_played = 1;
+            }
+        }
         dy = a->pos[1] < py + DANTE_LOW ? a->pos[1] - (py + DANTE_LOW) : a->pos[1] > py + DANTE_HIGH ? a->pos[1] - (py + DANTE_HIGH) : 0.0f;
         {
             float r = a->type ? 50.0f : ARROW_RADIUS;
             if (dx * dx + dy * dy + dz * dz >= (r + DANTE_RADIUS) * (r + DANTE_RADIUS)) goto missed;
         }
         {
+            if (a->type == 0) sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x23);
             trace_row(1);
             landed = 1;
             landed_x = a->pos[0] - a->vel[0];
@@ -3548,7 +3562,11 @@ static void arrows_update(float f, float px, float py, float pz) {
         }
 missed:
         /* The floor (the Gigapede's orbs keep going: they're on it, or come down to it). */
-        if ((a->type == 0 || a->type == 4) && player_floor_fn && player_floor_fn(a->pos[0], a->pos[1] + 50.0f, a->pos[2], 0.0f, &g) && a->pos[1] < g) a->active = 0;
+        if ((a->type == 0 || a->type == 4) && player_floor_fn &&
+            player_floor_fn(a->pos[0], a->pos[1] + 50.0f, a->pos[2], 0.0f, &g) && a->pos[1] < g) {
+            if (a->type == 0) sfx_enemy(enemy_sound_bank(ENEMY_ENIGMA), 0x22);
+            a->active = 0;
+        }
         if (a->type == 4 && stage_loaded()) {
             float cx = a->pos[0], cz = a->pos[2];
             if (stage_collide(&cx, &cz, a->pos[1] - 90.0f, 20.0f)) { fx_hit_spark(a->pos); a->active = 0; }   /* bursts on a wall */

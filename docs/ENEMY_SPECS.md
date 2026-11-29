@@ -291,8 +291,9 @@ Lobbed shots launch at 45 (`0x5b5d00`).
     **`0x5b5640`**, or **`0x5b5600`** when flag bit 2 is set (inferred: guarded or Royalguard). Then it's gone.
   - **Hit by Dante's attack** (flags 0x30000): effect 0x37, sound 0x22. It fades over 25 frames (it is knocked
     away, not reflected).
-  - **Hits the world** (flag 0x40): effect 5, then gone.
+  - **Hits the world** (flag 0x40): effect 5 and sound 0x22, then gone.
   - A sound 0x2c plays once when it comes within 500 of Dante.
+  - The port plays the passing, Dante-hit, and floor-hit sounds on the current arrow path.
 - **Hit records**, raw: both start `0x402`.
   - `0x5b5640` (normal): +0x1c = **300**, +0x20 = 8, +0x24 = 500, +0x28 = 60, +0x2c = 7.
   - `0x5b5600`: +0x1c = **100**, +0x24 = 300.
