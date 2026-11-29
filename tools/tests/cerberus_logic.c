@@ -14,8 +14,10 @@ void fx_hit_spark(const float p[3]) {(void)p;}
 void fx_wall_spark(const float p[3]) {(void)p;}
 void fx_explosion(const float p[3]) {(void)p;}
 void fx_dust(const float p[3]) {(void)p;}
+void sfx_enemy(int bank, int id) {(void)bank;(void)id;}
 void fx_screen_tint(unsigned int color) {(void)color;}
 int testroom_frame;
+int model_blend_off;
 static int nfx_handles;
 int nfx_spawn(int b, int v, const float p[3], float y, int l) {(void)b;(void)v;(void)p;(void)y;(void)l;return ++nfx_handles;}
 int nfx_spawn_e(int b, int e, const float p[3], float y, int l) {(void)b;(void)e;(void)p;(void)y;(void)l;return ++nfx_handles;}

@@ -407,7 +407,7 @@ Each `CEm025Shl01` icicle runs:
    - **Caps 10, 16 and 17 are live at frame 7 or 8 for 30 frames, record 9 (1440).**
    - Two events give camera shakes.
 3. **Return:** walks back to (2500, 0, 3250).
-   - It takes 455/2 frames in phase 0 and 129/2 frames after (`0x5b3d30` divides them: 2, 2, 1). Footstep sound
+   - It takes 455/2 frames in phase 0 and 129/2 frames after (`0x5b3d30` divides them: 2, 2, 1). Footstep sound 0x29
      every 84 frames.
    - The chains go taut while it moves.
 
@@ -498,7 +498,7 @@ Each `CEm025Shl01` icicle runs:
 
 When a head's HP goes below 0:
 
-- Its ice and small model are hidden. Effect sound 10.
+- Its ice and small model are hidden. Sound 10 from type-7 bank 25, shared by the armour, shell and return-step cues.
 - The live-head counter `+0xa994` (from 3) drops by 1.
 - If heads are still left, that head is switched off (`+0x8920+i` = 0): no colliders, no specials, and its
   lock-on target is gone.
