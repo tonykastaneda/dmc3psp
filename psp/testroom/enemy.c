@@ -186,6 +186,7 @@ typedef struct {
     /* The survivor's second sword, in his other hand (bone 11 for Agni, 7 for Rudra). */
     float hand2_rot[3][3], hand2_pos[3];
     unsigned char encounter;        /* the Jester: which of his three fights (+0x481e, the spawn record's op 8) */
+    unsigned char greed_summon_mode; /* the Greed: EST op 8, index 2 */
     unsigned char j_second, j_pending, j_up;   /* the Jester's second set (+0x481d), its threshold crossed (+0x4d30),
                                                   up off the floor (+0x4818) */
     unsigned char j_hops, j_edge; float j_g;   /* the Jester's hops left (+0x4d18) and their gravity (+0x4810) */
@@ -556,6 +557,7 @@ static void spawn_one_body(int kind, float x, float z) {
     last_spawned = e;
     e->escape_sample = 0;
     e->mirror_bound = 0;
+    e->greed_summon_mode = 0;
     if (hold_owner == e) hold_let_go(1);   /* a slot taken again lets go of him */
     if (kind == ENEMY_GIGAPEDE) { giga_spawn(); return; }
     if (kind == ENEMY_LEVIATHAN) {
@@ -761,6 +763,10 @@ void enemy_set_mortal(int on) { mortal = on; }
  * 5000 / 6500 / 10000, 0x5e2f60). */
 void enemy_set_spawn_param(int index, int value) {
     Enemy *a = last_spawned;
+    if (a && a->active && a->kind == ENEMY_GREED && index == 2) {
+        a->greed_summon_mode = value >= 0 && value <= 7 ? (unsigned char)value : 0;
+        return;
+    }
     if(a && a->active && a->kind==ENEMY_ROOK){rook_spawn_param(a,index,value);return;}
     if (a && a->active && index == 1 && a->kind == ENEMY_ABYSS) { a->mirror_bound = (unsigned char)(value != 0); return; }
     /* Lady's op 8 [0, 1]: variant 1, Mission 20's ending ally (+0x4a8 -> +0x485e, FUN_00442610). */

@@ -8,13 +8,31 @@
  * The flight path, landing point, spawn cap and visuals remain approximations. */
 #define COFFIN_MAX 12
 #define GREED_SUMMON_LIMIT 6
-static struct { int active; float t, from[3], to[3], spin; } coffins[COFFIN_MAX];
+static struct { int active, summon; float t, from[3], to[3], spin; } coffins[COFFIN_MAX];
 static int greed_summoned;
+
+/* FUN_00358a20: select the summon when the coffin is released. */
+static int greed_summon_kind(unsigned int mode) {
+    static const int fixed[] = {ENEMY_PRIDE, ENEMY_LUST, ENEMY_SLOTH};
+    float roll;
+    if (mode < 3) return fixed[mode];
+    roll = ai_unit() * 100.0f;
+    if (mode < 6) {
+        static const int pair[] = {ENEMY_GLUTTONY, ENEMY_LUST, ENEMY_SLOTH};
+        return roll < 50.0f ? ENEMY_PRIDE : pair[mode - 3];
+    }
+    if (roll < (mode == 6 ? 25.0f : 15.0f)) return ENEMY_PRIDE;
+    if (roll < (mode == 6 ? 50.0f : 30.0f)) return ENEMY_GLUTTONY;
+    return roll < (mode == 6 ? 75.0f : 65.0f) ? ENEMY_LUST : ENEMY_SLOTH;
+}
 
 static void coffin_throw(const float from[3], float px, float pz) {
     int i;
     for (i = 0; i < COFFIN_MAX; ++i) if (!coffins[i].active) {
-        float a = ai_unit() * 6.2831853f, r = 150.0f + ai_unit() * 250.0f;
+        float a, r;
+        coffins[i].summon = greed_summon_kind(e->greed_summon_mode);
+        a = ai_unit() * 6.2831853f;
+        r = 150.0f + ai_unit() * 250.0f;
         coffins[i].active = 1;
         coffins[i].t = 0.0f;
         memcpy(coffins[i].from, from, sizeof(coffins[i].from));
@@ -66,8 +84,10 @@ static void coffins_update(float f) {
         if (u >= 1.0f) {
             coffins[i].active = 0;
             fx_explosion(p);
-            if (greed_summoned < GREED_SUMMON_LIMIT && enemy_add_kind(ENEMY_PRIDE, coffins[i].to[0], coffins[i].to[2]))
+            if (greed_summoned < GREED_SUMMON_LIMIT && enemy_add_kind(coffins[i].summon, p[0], p[2])) {
                 ++greed_summoned;
+                giga_note("greed_summon", coffins[i].summon, (float)greed_summoned);
+            }
         }
     }
 }
