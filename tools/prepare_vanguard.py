@@ -14,6 +14,7 @@ from mod_skeleton import parse_skeleton
 from prepare_skinned_model import (pnst_entries, pac_list, build_mesh, decode_textures,
                                    indexed_texture, array_lines, vec)
 from mot_ps2 import parse_mot
+from motion_scripts import enemy_play_opcode
 from gen_enemy_ai import Elf, read_rows, floats
 from vanguard_fx import write_effects
 
@@ -63,7 +64,8 @@ def write_ai(pack, executable, output):
                 motion = slot if slot < 100 else 71 + slot - 200 if 200 <= slot < 209 else -1
                 if motion < 0:
                     raise ValueError(f'Unknown Vanguard motion {slot} in script {script}')
-                ops.append((0, motion, i16(p + 6), c[p + 3] | (c[entry + 3] == 1) << 8))
+                play = enemy_play_opcode(c[p + 4], mi)
+                ops.append((play, motion, i16(p + 6), c[p + 3] | (c[entry + 3] == 1) << 8))
                 p += 8
             elif op == 2:
                 target = p + 2 - i16(p + 2)
@@ -107,7 +109,7 @@ def write_ai(pack, executable, output):
         raise ValueError('Unexpected ordinary pistol damage/reaction record')
     f = lambda x: f'{x:.6f}f'
     lines = ['#pragma once', '/* SLUS_213.61 em008 grouped scripts, shapes and decision parameters. */',
-             'typedef struct { short op, a, b, c; } VanguardOp;',
+             'typedef struct { unsigned short op; short a, b, c; } VanguardOp;',
              'typedef struct { int kind, bone; float x,y,z,radius; } VanguardCap;',
              'static const VanguardOp vg_ops[] = {' + ','.join('{' + ','.join(map(str, o)) + '}' for o in ops) + '};',
              'static const short vg_scripts[] = {' + ','.join(map(str, starts)) + '};',

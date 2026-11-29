@@ -1,6 +1,7 @@
 #include "vanguard.h"
 #include "enemy.h"
 #include "motion.h"
+#include "sfx.h"
 #include "player.h"
 #include "stage.h"
 #include "swizzle.h"
@@ -31,6 +32,7 @@ typedef struct {
     float cap_left[24], token, strain;
     int active, hidden, visible, dying, plan, action, phase, chain, motion, previous_motion, script, pc, stop, finish, done, hit_done, loop;
     int ticks, trace, dead_reported;
+    int sound_def, sound_start;
     /* Presentation only: model opacity and the P312 body particles (see teleport_fx below). */
     float dissolve, dissolve_rate, emit_delay, emit_left; int emit_mode;
 } VanguardState;
@@ -118,14 +120,17 @@ static void run_ops(void) {
     int n;
     for(n=0;n<128;++n) {
         const VanguardOp *o=&vg_ops[vg.pc++];
-        if(o->op==0) {
+        int code = o->op & 7;
+        if(code==0) {
             int blend=o->c&255;
             vg.previous_motion=vg.motion; vg.previous_frame=vg.frame;
             vg.fade=blend>0?1:0; vg.fade_step=blend>0?1.0f/blend:1;
             vg.motion=motion_ids[o->a]; vg.frame=o->b==32767?motion_get(vg.motion)->loop_start:(float)o->b;
             vg.loop=(o->c>>8)&1;
-        } else if(o->op==1) { vg.stop=o->b; vg.finish=o->a; return; }
-        else if(o->op==2) { vg.cap_left[o->a]=o->b<0?100000:(float)o->b; vg.hit_done=0; }
+            vg.sound_def = (o->op >> 3) - 1;
+            vg.sound_start = 1;
+        } else if(code==1) { vg.stop=o->b; vg.finish=o->a; return; }
+        else if(code==2) { vg.cap_left[o->a]=o->b<0?100000:(float)o->b; vg.hit_done=0; }
         else vg.pc=o->b;
     }
     vg.done=1; trace("script_error");
@@ -147,25 +152,31 @@ static void play_from(int script,float frame) {
 }
 static void tick_script(float f,float root[3]) {
     const Motion *m=motion_get(vg.motion);
-    float a[3],b[3],stop; int k;
+    float a[3],b[3],stop,before; int k;
     memset(root,0,3*sizeof(float));
     vg.fade=fmaxf(0,vg.fade-vg.fade_step*f);
     for(k=0;k<24;++k)vg.cap_left[k]=fmaxf(0,vg.cap_left[k]-f);
     if(vg.done || !m)return;
     stop=vg.stop==32767?m->end_frame:(float)vg.stop;
+    before = vg.frame - (vg.sound_start ? 0.5f : 0.0f);
+    vg.sound_start = 0;
     motion_root(m,vg.frame,a);
     if(vg.loop && vg.stop==32767) {
         float next=vg.frame+f;
         if(next>stop) {
+            sfx_enemy_motion(8, vg.sound_def, before, stop);
+            before = m->loop_start - 0.5f;
             next=motion_wrap(m,next);motion_root(m,stop,b);
             for(k=0;k<3;++k)root[k]=b[k]-a[k];
             motion_root(m,m->loop_start,a);
         }
         motion_root(m,next,b);
         for(k=0;k<3;++k)root[k]+=b[k]-a[k];
+        sfx_enemy_motion(8, vg.sound_def, before, next);
         vg.frame=next;return;
     }
     vg.frame=fminf(stop,vg.frame+f);
+    sfx_enemy_motion(8, vg.sound_def, before, vg.frame);
     motion_root(m,vg.frame,b);
     for(k=0;k<3;++k)root[k]=b[k]-a[k];
     if(vg.frame>=stop) {
