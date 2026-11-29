@@ -228,6 +228,7 @@ static int chess_room=-1;
 static ChessPiece chess_actors[ENEMY_MAX];
 static short chess_last_hp[ENEMY_MAX];
 ChessPiece *enemy_chess_actor(void) { return &chess_actors[e-enemies]; }
+extern int testroom_frame;
 static int hits, attacks_on;
 static int landed;
 static float landed_x, landed_z;
@@ -376,7 +377,7 @@ static void nevan_hit_glue(HitKind kind, float from_x, float from_z);
 static void arachne_update_glue(float f, float px, float py, float pz);
 static void arachne_hit_glue(HitKind kind, float from_x, float from_z);
 static int pawn_init(void);
-static int greed_cast(float f, float px, float pz);
+static int greed_cast(float f);
 static void coffins_update(float f);
 static void coffins_reset(void);
 enum { ENEMY_SUMMON_LIMIT_DEFAULT = 100 };  /* FUN_0020afc0 and FUN_0023fda0 */
@@ -1445,10 +1446,14 @@ static void action_enter(int a) {
         if (e->kind == ENEMY_WRATH) {
             /* Event 9 creates the blast at death or the end of script 54.
              * Its shell waits seven frames before enabling record 7 for three. */
+            int blast;
             e->hidden = 1;
             e->timer = 7.0f;
             e->hit_left[0] = e->hit_left[1] = 0;
-            fx_explosion(e->pos);
+            blast = nfx_spawn(NFX_HELLS, 0x54, e->pos, e->yaw, 0);
+            if (!blast) fx_explosion(e->pos);
+            giga_note("wrath_blast", blast != 0, (float)testroom_frame);
+            enemy_sound(0x1b);
         } else script_play(31);
         break;
     case A_SWING: script_play(47); break;
@@ -1591,7 +1596,7 @@ static int action_update(float px, float pz, float f) {
             if (e->done) action_enter(A_NONE);
             return 1;
         }
-    case A_GREED_CAST: return greed_cast(f, px, pz);
+    case A_GREED_CAST: return greed_cast(f);
     case A_WALK:
         if (e->kind == ENEMY_GREED) {
             float distance = hypotf(px-e->pos[0], pz-e->pos[2]);
@@ -5604,6 +5609,7 @@ static void giga_spawn(void) {
         memcpy(o->pos, p, sizeof(p));
     }
     memcpy(head->pos, p, sizeof(p));
+    sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x20);  /* FUN_0038b850: entrance path 14 */
 }
 
 static void giga_record(const float p[3]) {
@@ -5866,6 +5872,7 @@ static void giga_hit(HitKind kind) {
         giga.health = 0.0f;
         giga.dying = 1; giga.dead_time = 0.0f; giga.frame = 0.0f;
         giga_note("death", k, 0.0f);
+        sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);  /* FUN_00389a10 */
         giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
         giga_throw();
         died();
@@ -5878,6 +5885,7 @@ static void giga_kill(void) {
     giga.dying = 1; giga.dead_time = 0.0f; giga.frame = 0.0f;
     giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
     giga_note("death", -1, 0.0f);
+    sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);
     giga_throw();
     died();
 }
@@ -7471,7 +7479,6 @@ static void soul_hit_glue(HitKind kind) {
 
 /* ---- The Fallen (fallen.c decides; here his body, his spear and the shared attack turn). */
 #include "fallen.h"
-extern int testroom_frame;
 static FallenBrain fallen_brain[ENEMY_MAX];
 static int fallen_motion_id[FALLEN_M_COUNT] = {-2};
 static void fallen_play(int m, int restart) {

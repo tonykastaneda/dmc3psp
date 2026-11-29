@@ -82,7 +82,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 
 ## Enemies
 
-- **Seven Hells**: the Wrath's blast uses the port's explosion effect and tests Dante at its feet; friendly fire and its attachment matrix remain unported. ENEMY_AI.md, GAME_FLOW.md.
+- **Seven Hells**: the Wrath's native V0x54 blast uses the actor origin. The hit volume tests Dante at its feet; friendly fire and the attachment matrix remain pending. ENEMY_AI.md, GAME_FLOW.md.
 - **Damned Chessmen**: the shared chess master is ported (docs/CHESS.md), with a live base difficulty clock. Knight 36, Bishop 37
   and Rook 38 use native moves / attacks (docs/CHESS.md); effect attachment matrices, the Bishop's
   global attack gate / wall bounds, the Rook's summon materialization (V1ee and a normal spawn), and some fixed
@@ -91,7 +91,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; extended stun shakes and some motion and attack sounds are pending; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
   death uses the default burst pitch and drops orbs at entry. Incoming melee and E&I use their records and receiver profiles; hits without an exported packet use the port's fallback damage.
-- **Hell Greeds**: the coffin's flight, landing and visuals are estimates. Coffins cannot be broken. `greed.inc`.
+- **Hell Greeds**: coffins follow their original flight and floor trigger from an estimated release height. The visual and break-on-hit are pending. `greed.inc`.
 - **Blood-goyle**: sword damage scaling, projectile hit volume and the simplified bullet emitter. ENEMY_SPECS.md D.
 - **Arachne**: its class is ported (ENEMY_SPECS H); stand-ins: the second rig's attack bone is mirrored from the first rig, the wall's normal (the ray back, flattened) and its pose there (turned 90 degrees), 0x6d's
   web-line swing (a leap), 0x6f's speed (8), the web's struggle count (35 [inferred]), its fall when struck on a wall,

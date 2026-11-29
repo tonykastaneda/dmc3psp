@@ -330,6 +330,8 @@ def main():
     summary.append(write_bank(lines, 29, records(read(870)), (487,), ()))
     # 30 the brothers' sword flashes (FUN_003ac670), from room 121's effects. Both rematches carry these too.
     summary.append(write_bank(lines, 30, records(read(410)), (0x3b3, 0x3b4), ()))
+    # 31 em000 [41]: Wrath's detonation.
+    summary.append(write_bank(lines, 31, records(pac_list(read(117))[41]), (0x54,), ()))
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "native_fx_runtime.h").write_text("\n".join(lines) + "\n", encoding="ascii")
     # The blade trails' models (docs/NATIVE_FX.md "Blade trails"): M34 (Dante's pack), M30 / M31 (A&R's), 33 bones in a
@@ -355,7 +357,7 @@ def main():
                "static const unsigned short trail_m%d_indices[] = {%s};" % (m, ", ".join(map(str, idx))),
                "#define TRAIL_M%d_VERTICES %d" % (m, len(verts)), "#define TRAIL_M%d_INDICES %d" % (m, len(idx))]
     (args.output / "trail_runtime.h").write_text("\n".join(tl) + "\n", encoding="ascii")
-    for bank, (v, e, t, m, skipped) in zip((0, 1, 2, 4, 5, 25, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27), summary):
+    for bank, (v, e, t, m, skipped) in zip((0, 1, 2, 4, 5, 25, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31), summary):
         print(f"bank {bank}: {v} V, {e} E, {skipped['P']} P, {t} textures, {m} models; missing: {skipped['G']} G children")
 
 

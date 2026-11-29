@@ -1,13 +1,18 @@
 /* ---- The Hell Greed's coffins (CEm005, EST 20), included by enemy.c. Its fight is the Seven Hells' shared one;
  * what's its own is the summon. Its action handler (vfunc 0x1a4, FUN_00358580) throws a coffin, CEm005Shl01
  * (FUN_004845c0), for each of actions 1000, 1001 and 1002; 1003 calls them back. A coffin (update FUN_00484ec0)
- * flies four 40-frame turns of a spiral (its pitch and yaw turning 364-910 units of 65536 a frame, 5-10 cm a
- * frame), then drops; at the floor it spawns the Greed's summon (FUN_00358a20 by its spawn word: 0 a Pride, 1 a
- * Lust, 2 a Sloth, 3-7 mixes) 110 cm up, while the enemy manager's summon count (+0x898) is under its limit
- * (+0x89c). A hit in flight breaks it.
- * The flight path, landing point and visuals remain approximations. */
+ * flies through four timed turns and a final descent. After it reaches 100 cm below the floor, it
+ * makes its selected summon 110 cm above itself while the encounter population is under its limit.
+ * A hit in flight breaks it in the original.
+ * The release starts above the owner's root [approximation: its companion model's matrix].
+ * The ordinary spawn path sets the summon on the sampled floor. The effect and hit response are still stand-ins. */
 #define COFFIN_MAX 12
-static struct { int active, summon, first; float t, from[3], to[3], spin, sound_time; } coffins[COFFIN_MAX];
+typedef struct {
+    int active, summon, phase, first;
+    float pos[3], age, pitch, yaw, sound_time;
+} GreedCoffin;
+
+static GreedCoffin coffins[COFFIN_MAX];
 static int greed_summon_limit = ENEMY_SUMMON_LIMIT_DEFAULT;
 
 void enemy_set_summon_limit(int limit) {
@@ -29,29 +34,25 @@ static int greed_summon_kind(unsigned int mode) {
     return roll < (mode == 6 ? 75.0f : 65.0f) ? ENEMY_LUST : ENEMY_SLOTH;
 }
 
-static void coffin_throw(const float from[3], float px, float pz, int first) {
+static void coffin_throw(int first) {
     int i;
     for (i = 0; i < COFFIN_MAX; ++i) if (!coffins[i].active) {
-        float a, r;
-        coffins[i].summon = greed_summon_kind(e->greed_summon_mode);
-        a = ai_unit() * 6.2831853f;
-        r = 150.0f + ai_unit() * 250.0f;
-        coffins[i].active = 1;
-        coffins[i].t = 0.0f;
-        coffins[i].first = first;
-        coffins[i].sound_time = 0.0f;
+        GreedCoffin *c = &coffins[i];
+        *c = (GreedCoffin){
+            .active = 1,
+            .first = first,
+            .summon = greed_summon_kind(e->greed_summon_mode),
+            .pos = {e->pos[0], e->pos[1] + 150.0f, e->pos[2]},
+            .pitch = -14563.0f,
+        };
+        c->yaw = floorf(ai_unit() * 65536.0f + 0.5f);
         if (first) enemy_sound(0x4e);  /* FUN_00484910, first coffin only */
-        memcpy(coffins[i].from, from, sizeof(coffins[i].from));
-        coffins[i].to[0] = px + sinf(a) * r;
-        coffins[i].to[1] = from[1];
-        coffins[i].to[2] = pz + cosf(a) * r;
-        coffins[i].spin = a;
         return;
     }
 }
 /* CComEm005 plan 27 (003dd540) runs action 6, then action 5. After
  * script 1:3 finishes, the coffin releases are timed separately (003de480). */
-static int greed_cast(float f, float px, float pz) {
+static int greed_cast(float f) {
     if (e->step == 0 && e->done) {
         script_play(103);
         e->step = 1;
@@ -60,11 +61,10 @@ static int greed_cast(float f, float px, float pz) {
         e->timer = 0;
         e->step = 2;
     } else if (e->step >= 2 && e->step <= 4) {
-        float from[3] = {e->pos[0], e->pos[1] + 150, e->pos[2]};
         e->timer += f;
         if (e->timer > 60 * (e->step - 1)) {
             /* Only rank buckets 3, 4 and 5 release the middle coffin. */
-            if (e->step != 3) coffin_throw(from, px, pz, e->step == 2);
+            if (e->step != 3) coffin_throw(e->step == 2);
             ++e->step;
         }
     } else if (e->step == 5) {
@@ -75,36 +75,52 @@ static int greed_cast(float f, float px, float pz) {
     }
     return e->step == 0 || (e->step == 1 && e->frame < 140) || e->step == 6;
 }
+/* CEm005Shl01's turn rates are in angles of 65536 units per turn. */
 static void coffins_update(float f) {
+    static const int pitch_rate[] = {0, 364, 364, 182, 0};
+    static const int yaw_rate[] = {364, 546, 728, 364, 364};
+    static const float speed[] = {5.0f, 5.0f, 10.0f, 5.0f, 5.0f};
+    const float turn = (2.0f * PI) / 65536.0f;
     int i;
     for (i = 0; i < COFFIN_MAX; ++i) {
-        float u, p[3], v[3] = {0.0f, 0.0f, 0.0f};
-        if (!coffins[i].active) continue;
-        coffins[i].t += f;
-        if (coffins[i].first) {
-            coffins[i].sound_time += f;
-            if (coffins[i].sound_time >= 70.0f) {
-                coffins[i].sound_time = 0.0f;
+        GreedCoffin *c = &coffins[i];
+        float ground;
+        if (!c->active) continue;
+        if (c->first) {
+            c->sound_time += f;
+            if (c->sound_time >= 70.0f) {
+                c->sound_time = 0.0f;
                 sfx_enemy(enemy_sound_bank(ENEMY_GREED), 0x4f);  /* FUN_00484ec0 */
             }
         }
-        /* 160 frames of spiral (four turns of 40), rising then falling onto its spot. */
-        u = fminf(1.0f, coffins[i].t / 160.0f);
-        coffins[i].spin += 0.05f * f;
-        p[0] = coffins[i].from[0] + (coffins[i].to[0] - coffins[i].from[0]) * u + sinf(coffins[i].spin) * 100.0f * (1.0f - u);
-        p[2] = coffins[i].from[2] + (coffins[i].to[2] - coffins[i].from[2]) * u + cosf(coffins[i].spin) * 100.0f * (1.0f - u);
-        p[1] = coffins[i].from[1] + sinf(u * 3.1415927f) * 400.0f - 150.0f * u;
-        fx_mote(p, v, 70.0f, 30.0f, 0.3f, 0x502020ffu);
-        if (u >= 1.0f) {
-            coffins[i].active = 0;
-            fx_explosion(p);
-            {
-                int alive = enemy_alive_count();
-                if (alive < greed_summon_limit && enemy_add_kind(coffins[i].summon, p[0], p[2]))
-                    giga_note("greed_summon", coffins[i].summon, (float)(alive + 1));
-                else if (alive >= greed_summon_limit)
-                    giga_note("greed_limit", alive, (float)greed_summon_limit);
+        c->pitch += pitch_rate[c->phase] * f;
+        c->yaw += yaw_rate[c->phase] * f;
+        c->pos[1] -= sinf(c->pitch * turn) * 5.0f * f;
+        c->pos[0] += sinf(c->yaw * turn) * speed[c->phase] * f;
+        c->pos[2] += cosf(c->yaw * turn) * speed[c->phase] * f;
+        c->age += f;
+        fx_mote(c->pos, (float[]){0.0f, 0.0f, 0.0f}, 70.0f, 30.0f, 0.3f, 0x502020ffu);
+        if (c->phase < 4) {
+            if (c->age > 40.0f) {
+                if (c->phase == 1 || c->phase == 2) c->pitch = 0.0f;
+                ++c->phase;
+                c->age = 0.0f;
             }
+        } else if (floor_under(c->pos[0], c->pos[1], c->pos[2], &ground) && c->pos[1] < ground - 100.0f) {
+            float spawn_y = spawn_search_y;
+            int alive = enemy_alive_count();
+            c->active = 0;
+            giga_note("greed_floor", (int)ground, c->pos[1] - ground);
+            fx_explosion((float[]){c->pos[0], ground, c->pos[2]});
+            enemy_spawn_height(c->pos[1] + 110.0f);
+            if (alive < greed_summon_limit && enemy_add_kind(c->summon, c->pos[0], c->pos[2]))
+                giga_note("greed_summon", c->summon, (float)(alive + 1));
+            else if (alive >= greed_summon_limit)
+                giga_note("greed_limit", alive, (float)greed_summon_limit);
+            spawn_search_y = spawn_y;
+        } else if (c->age > 600.0f) {
+            /* A flight entirely outside the port's floor polygons can never land. */
+            c->active = 0;
         }
     }
 }
