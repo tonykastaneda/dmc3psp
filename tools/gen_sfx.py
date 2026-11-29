@@ -58,6 +58,7 @@ ENEMY_MOTIONS = {
     0: (117, 38), 6: (118, 38), 7: (119, 38), 10: (121, 16), 16: (126, 6),
     17: (127, 4), 18: (127, 9), 19: (127, 14), 20: (127, 19),
     21: (128, 4), 22: (128, 9), 26: (131, 12), 27: (131, 13),  # Rudra shares Agni's audio bank
+    30: (135, 8),
 }
 # For the hand-driven animators, map file groups to the runtime clip names in prepare_skinned_model.py.
 ENEMY_CLIPS = {
@@ -120,7 +121,10 @@ def enemy_motion_events(script, by_clip=False):
         if offset == 0xFFFF:
             continue
         group = base + offset
-        for n in range(motion_scripts.u16(script, group) // 2):
+        first = motion_scripts.u16(script, group)
+        if first == 0xFFFF:   # an empty group can point at a single terminator (Beowulf group 2)
+            continue
+        for n in range(first // 2):
             if motion_scripts.u16(script, group + 2 * n) == 0xFFFF:
                 continue
             md = motion_scripts.motion_def(script, base, g, n)

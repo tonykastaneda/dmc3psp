@@ -45,7 +45,7 @@ def generate(iso_path, output):
     prepare_cerberus.SCRIPT_COUNT = 64   # motion ids run to 42; each group has fewer than 16 scripts
     ops, starts = [], [-1] * (PER_GROUP * 4)
     for group in GROUPS:
-        group_ops, group_starts = prepare_cerberus.compile_bank(pack[8], caps, group)
+        group_ops, group_starts = prepare_cerberus.compile_bank(pack[8], caps, group, sound_defs=True)
         base = len(ops)
         ops += [(op, a, b + base if op == OP_GOTO else b, c) for op, a, b, c in group_ops]
         for n, start in enumerate(group_starts[:PER_GROUP]):
