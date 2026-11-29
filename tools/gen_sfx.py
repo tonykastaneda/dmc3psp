@@ -278,6 +278,25 @@ def write_bank(path, ids, vagi, body):
     print(f"{path.name}: {len(ids)} ids ({used} playable), {len(vagi)} samples, {len(body)} bytes")
 
 
+def extend_hell_bank(ids, vagi, body, table, extra_head, extra_body):
+    """Fill the Greed program from GDATA 165, keeping the shared and Wrath samples in GDATA 141."""
+    programs, smpl, extra_vagi = parse_head(extra_head)
+    extra = resolve(table, programs, smpl, extra_vagi)
+    data = bytearray(body)
+    samples = list(vagi)
+    remap = {}
+    for i, (sample, *params) in enumerate(extra):
+        if sample is None or ids[i][0] is not None:
+            continue
+        if sample not in remap:
+            offset, size, flags, rate = extra_vagi[sample]
+            remap[sample] = len(samples)
+            samples.append((len(data), size, flags, rate))
+            data.extend(extra_body[offset:offset + size])
+        ids[i] = (remap[sample], *params)
+    return samples, bytes(data)
+
+
 def enemy_banks(exe, read, output):
     """Resolve type-7 program offsets using a PAC's local dbsT, or common GDATA 172 entry 1."""
     common = pac_list(read(STEP_TABLE))[1]
@@ -287,7 +306,11 @@ def enemy_banks(exe, read, output):
         programs, smpl, vagi = parse_head(head)
         for bank in banks:
             ids = resolve(table, programs, smpl, vagi, program_offset=bank)
-            write_bank(output / f"SFX_EN{bank:02d}.BIN", ids, vagi, body)
+            samples, data = vagi, body
+            if bank == 0:
+                _, greed_head, greed_body = pac_list(read(165))[:3]
+                samples, data = extend_hell_bank(ids, vagi, body, table, greed_head, greed_body)
+            write_bank(output / f"SFX_EN{bank:02d}.BIN", ids, samples, data)
     return struct.unpack_from(f"<{ENEMY_BANK_COUNT}I", exe, ENEMY_BASE_TABLE - EXE_BASE)
 
 

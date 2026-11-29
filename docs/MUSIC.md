@@ -102,7 +102,9 @@ none missing). Enemies' steps aren't hooked (their motions' events aren't read),
 **Enemy banks** use type 7 and a program offset for the enemy family. `FUN_00359da0` maps an EST to its bank for
 calls from enemy code. `FUN_0033ee10` looks up IDs below 20 directly and translates the rest using the bank's
 base in the executable (0x5af430). Motion events 0x32 and 0x36 supply the same bank and ID. The Hells use bank 0
-from GDATA 141, the Abyss and Envy 6 and 7 from 142 and 143, and chessmen 17–22 from 151 and 152.
+from GDATA 141 with the Greed's program 5 from GDATA 165. Both packs share the same waves for
+their overlapping IDs; GDATA 141 supplies the Wrath's program. The Abyss and Envy use 6 and 7
+from 142 and 143, and the chessmen use 17–22 from 151 and 152.
 
 At build time, `gen_sfx.py` resolves `SFX_EN<bank>.BIN` from the enemy PACs and exports motion events. A mission
 opens just the bank indices needed as its rooms queue spawns. On-demand spawns can open a bank at their first

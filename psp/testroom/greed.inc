@@ -7,7 +7,7 @@
  * (+0x89c). A hit in flight breaks it.
  * The flight path, landing point and visuals remain approximations. */
 #define COFFIN_MAX 12
-static struct { int active, summon; float t, from[3], to[3], spin; } coffins[COFFIN_MAX];
+static struct { int active, summon, first; float t, from[3], to[3], spin, sound_time; } coffins[COFFIN_MAX];
 static int greed_summon_limit = ENEMY_SUMMON_LIMIT_DEFAULT;
 
 void enemy_set_summon_limit(int limit) {
@@ -29,7 +29,7 @@ static int greed_summon_kind(unsigned int mode) {
     return roll < (mode == 6 ? 75.0f : 65.0f) ? ENEMY_LUST : ENEMY_SLOTH;
 }
 
-static void coffin_throw(const float from[3], float px, float pz) {
+static void coffin_throw(const float from[3], float px, float pz, int first) {
     int i;
     for (i = 0; i < COFFIN_MAX; ++i) if (!coffins[i].active) {
         float a, r;
@@ -38,6 +38,9 @@ static void coffin_throw(const float from[3], float px, float pz) {
         r = 150.0f + ai_unit() * 250.0f;
         coffins[i].active = 1;
         coffins[i].t = 0.0f;
+        coffins[i].first = first;
+        coffins[i].sound_time = 0.0f;
+        if (first) enemy_sound(0x4e);  /* FUN_00484910, first coffin only */
         memcpy(coffins[i].from, from, sizeof(coffins[i].from));
         coffins[i].to[0] = px + sinf(a) * r;
         coffins[i].to[1] = from[1];
@@ -53,6 +56,7 @@ static int greed_cast(float f, float px, float pz) {
         script_play(103);
         e->step = 1;
     } else if (e->step == 1 && e->done) {
+        enemy_sound(0x4d);  /* FUN_003de480, before the first release */
         e->timer = 0;
         e->step = 2;
     } else if (e->step >= 2 && e->step <= 4) {
@@ -60,7 +64,7 @@ static int greed_cast(float f, float px, float pz) {
         e->timer += f;
         if (e->timer > 60 * (e->step - 1)) {
             /* Only rank buckets 3, 4 and 5 release the middle coffin. */
-            if (e->step != 3) coffin_throw(from, px, pz);
+            if (e->step != 3) coffin_throw(from, px, pz, e->step == 2);
             ++e->step;
         }
     } else if (e->step == 5) {
@@ -77,6 +81,13 @@ static void coffins_update(float f) {
         float u, p[3], v[3] = {0.0f, 0.0f, 0.0f};
         if (!coffins[i].active) continue;
         coffins[i].t += f;
+        if (coffins[i].first) {
+            coffins[i].sound_time += f;
+            if (coffins[i].sound_time >= 70.0f) {
+                coffins[i].sound_time = 0.0f;
+                sfx_enemy(enemy_sound_bank(ENEMY_GREED), 0x4f);  /* FUN_00484ec0 */
+            }
+        }
         /* 160 frames of spiral (four turns of 40), rising then falling onto its spot. */
         u = fminf(1.0f, coffins[i].t / 160.0f);
         coffins[i].spin += 0.05f * f;

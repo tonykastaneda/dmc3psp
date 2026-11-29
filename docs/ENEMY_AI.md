@@ -329,6 +329,8 @@ From the class set-ups and the factory table, decoded in `docs/ENEMY_SPECS.md`:
   use weights 25/25/25/25 and 15/15/35/35 for Pride, Gluttony, Lust and Sloth.
   EST command 13 sets the room's population limit (default 100). The coffin can summon only if
   adding one enemy stays within that limit; ordinary room enemies and earlier summons both count.
+  Bank 0 plays 0x4d before release, 0x4e when the first coffin is made and 0x4f every 70 frames
+  for that coffin. The latter cue's record has zero volume on the disc.
 - **Hell Wrath:** plan 26 runs script 53 and turns toward Dante. A full gauge picks list 0 or 1 at
   `0x5b1460`. With a slot inside 350 cm it ignites (plan 39, script 54). Script completion
   (`00373d80`) and lethal hits (`00372950`) both send event 9. Its shell (`0037c830`) delays seven
