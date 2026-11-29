@@ -35,6 +35,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   events, his footsteps and the crest switches' and seals' sounds the room's own bank (type 8); the event scripts'
   se / se_3d play in the blocks messages.c runs when they're the room's (kind 0), the system's (1) or Dante's (4)
   bank. Enemy type-7 banks play their motion and code events; some calls and track definitions remain pending.
+  Enemy sounds play centred at full volume: the game's distance falloff (the record's range) and pan by the
+  emitter's angle to the camera aren't ported, nor its +30 id shift for ids 20-49 under one game-state flag.
   Pending sound work includes event-script types 2 and 7, blocks messages.c doesn't keep, other gimmicks,
   sound positioning and distance falloff (FUN_0033d8d0). MUSIC.md. GAME_FLOW.md.
 - **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's save utility, not the game's own save screen. Mission Select's Save / Load and the title's Load Game; no saving from the pause menu yet (its Save Data stays locked). Progress is written only when the player saves.
