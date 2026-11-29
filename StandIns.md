@@ -90,7 +90,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   their logic is the decode's, on chess.c's master (commands 20 / 30, the King-death cascade), but: rooms built before the collision flags were exported use the old floor probe for the charge's wall stop; extended stun shakes and some motion and attack sounds are pending; the King's +0x3c4 is taken as the HP before the hit [inferred];
   the port's launch is native kind 3 (light knock) and its heavy / slam kinds 4 / 7 (heavy knock) [inferred]; their
   death uses the default burst pitch and drops orbs at entry. Incoming melee and E&I use their records and receiver profiles; hits without an exported packet use the port's fallback damage.
-- **Hell Greeds**: the coffin's flight, landing, summon cap and visuals are estimates. Coffins cannot be broken. `greed.inc`.
+- **Hell Greeds**: the coffin's flight, landing and visuals are estimates. Coffins cannot be broken. `greed.inc`.
 - **Blood-goyle**: sword damage scaling, projectile hit volume and the simplified bullet emitter. ENEMY_SPECS.md D.
 - **Arachne**: its class is ported (ENEMY_SPECS H); stand-ins: the second rig's attack bone is mirrored from the first rig, the wall's normal (the ray back, flattened) and its pose there (turned 90 degrees), 0x6d's
   web-line swing (a leap), 0x6f's speed (8), the web's struggle count (35 [inferred]), its fall when struck on a wall,

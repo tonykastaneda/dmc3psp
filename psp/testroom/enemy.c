@@ -379,6 +379,7 @@ static int pawn_init(void);
 static int greed_cast(float f, float px, float pz);
 static void coffins_update(float f);
 static void coffins_reset(void);
+enum { ENEMY_SUMMON_LIMIT_DEFAULT = 100 };  /* FUN_0020afc0 and FUN_0023fda0 */
 static void knight_spawn(void);
 static void knight_update(float f,float px,float py,float pz);
 static void knight_hit(HitKind kind);
@@ -928,7 +929,7 @@ void enemy_clear_minions(void) {
 void enemy_set_count(int count, float x, float z) {
     int i;
     if (count == 0) for (i = 0; i < ARROW_MAX_PUBLIC; ++i) arrows_clear(i);
-    if (count == 0) { coffins_reset(); giga_clear(); }
+    if (count == 0) { coffins_reset(); enemy_set_summon_limit(ENEMY_SUMMON_LIMIT_DEFAULT); giga_clear(); }
     if (count == 0) {   /* a room change: bosses that aren't up give their model's buffers back (made again at their spawn) */
         vergil_boss_data_release(); cerberus_boss_data_release(); geryon_boss_data_release();
         arkham_boss_data_release(); doppelganger_boss_data_release(); vanguard_data_release();

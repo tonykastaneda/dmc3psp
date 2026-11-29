@@ -158,7 +158,7 @@ for _first, _end, _sets in MISSIONS.values():
 FIRST_START = {5: 2, 7: 2, 10: 2, 11: 1, 14: 1}
 # A mission cleared by a room's fight being over (its boss), not a door or an item.
 CLEAR_ROOMS = {5: "121", 7: "144", 8: "302", 9: "210", 10: "211", 11: "217", 13: "234"}   # 9: Nevan (the game then plays demo 24 by 210's door 1)
-OP_SPAWN, OP_WAIT, OP_WAIT_ALIVE, OP_PARAM = 0, 1, 2, 3
+OP_SPAWN, OP_WAIT, OP_WAIT_ALIVE, OP_PARAM, OP_SUMMON_LIMIT = range(5)
 # Divinity Statues: where the event scripts open the shop (op 7a after examining in an EVE area). Mission 3's
 # is in 13th Avenue, area 0 of room 005's EVE chunk (its four corners average to this). Rooms whose EVE chunk has
 # a statue area (type 5, as 120's Azure Garden) are added from it (parse_shop_area).
@@ -632,6 +632,8 @@ def compile_script(groups, wanted, difficulty, group_delays=None):
                 out.append((OP_WAIT, args[1], 0, 0, 0))
             elif op == 9 and args and args[0] == 0 and len(args) >= 3:
                 out.append((OP_WAIT_ALIVE, args[1], args[2], 0, 0))
+            elif op == 13 and args:   # the encounter manager's living population limit for Greed summons
+                out.append((OP_SUMMON_LIMIT, args[0], 0, 0, 0))
     return out
 
 
@@ -750,7 +752,7 @@ def main():
              "typedef struct { short room; float x, z, yaw, half_x, half_z, low, high, switch_pos[3]; short mission, need_item; } RoomLift;",
              "typedef struct { short room; float x, y, z, half; } RoomCatapult;",
              "#define ROOM_NONE (-1)",
-             "enum { ROOM_OP_SPAWN, ROOM_OP_WAIT, ROOM_OP_WAIT_ALIVE, ROOM_OP_PARAM };",
+             "enum { ROOM_OP_SPAWN, ROOM_OP_WAIT, ROOM_OP_WAIT_ALIVE, ROOM_OP_PARAM, ROOM_OP_SUMMON_LIMIT };",
              f"#define MISSION_COUNT {max(MISSIONS)}",
              f"#define MISSION_PRESENT_MASK 0x{sum(1 << (m - 1) for m in MISSIONS):x}u"]
     for name in names:

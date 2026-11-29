@@ -5,11 +5,14 @@
  * frame), then drops; at the floor it spawns the Greed's summon (FUN_00358a20 by its spawn word: 0 a Pride, 1 a
  * Lust, 2 a Sloth, 3-7 mixes) 110 cm up, while the enemy manager's summon count (+0x898) is under its limit
  * (+0x89c). A hit in flight breaks it.
- * The flight path, landing point, spawn cap and visuals remain approximations. */
+ * The flight path, landing point and visuals remain approximations. */
 #define COFFIN_MAX 12
-#define GREED_SUMMON_LIMIT 6
 static struct { int active, summon; float t, from[3], to[3], spin; } coffins[COFFIN_MAX];
-static int greed_summoned;
+static int greed_summon_limit = ENEMY_SUMMON_LIMIT_DEFAULT;
+
+void enemy_set_summon_limit(int limit) {
+    greed_summon_limit = limit;
+}
 
 /* FUN_00358a20: select the summon when the coffin is released. */
 static int greed_summon_kind(unsigned int mode) {
@@ -84,14 +87,16 @@ static void coffins_update(float f) {
         if (u >= 1.0f) {
             coffins[i].active = 0;
             fx_explosion(p);
-            if (greed_summoned < GREED_SUMMON_LIMIT && enemy_add_kind(coffins[i].summon, p[0], p[2])) {
-                ++greed_summoned;
-                giga_note("greed_summon", coffins[i].summon, (float)greed_summoned);
+            {
+                int alive = enemy_alive_count();
+                if (alive < greed_summon_limit && enemy_add_kind(coffins[i].summon, p[0], p[2]))
+                    giga_note("greed_summon", coffins[i].summon, (float)(alive + 1));
+                else if (alive >= greed_summon_limit)
+                    giga_note("greed_limit", alive, (float)greed_summon_limit);
             }
         }
     }
 }
 static void coffins_reset(void) {
     memset(coffins, 0, sizeof(coffins));
-    greed_summoned = 0;
 }
