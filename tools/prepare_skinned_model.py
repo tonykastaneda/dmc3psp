@@ -835,6 +835,22 @@ def write_enemy(output: Path, packs: dict, executable: bytes) -> None:
         max_extra = max(max_extra, bone_count - body_count)
         print(f"Enemy {name}: {len(mesh['positions'])} vertices, {len(mesh['indices']) // 3} triangles, "
               f"{skel['count']} bones, weapon {len(wmesh['positions'])} vertices, height {height:.0f}")
+    # CEm005Shl01: em000 [23] is the additive EFM and [32] supplies its textures.
+    hells = packs[117]
+    mod = b"MOD " + hells[23][4:]
+    coffin = slim_mesh(build_mesh(mod, parse_skeleton(mod)["count"]))
+    texture, = {o["texture"] for o in coffin["objects"]}
+    tex = psp_texture(decode_textures(hells[32])[texture])
+    vertices = [uv + normal + pos for uv, normal, pos in zip(coffin["uvs"], coffin["normals"], coffin["positions"])]
+    lines += [
+        "static const float greed_coffin_vertices[][8] __attribute__((aligned(16))) = {",
+        array_lines(vertices, vec, 2), "};",
+        "static const unsigned short greed_coffin_indices[] __attribute__((aligned(16))) = {",
+        array_lines(coffin["indices"], str, 12), "};",
+        "static const unsigned char greed_coffin_rgba[] __attribute__((aligned(16))) = {",
+        array_lines(tex["rgba"], lambda v: f"0x{v:02x}", 16), "};",
+        f"static const Dmc3Texture greed_coffin_texture = {{{tex['width']},{tex['height']},greed_coffin_rgba}};",
+    ]
     lines += [f"#define ENEMY_KIND_COUNT {len(ENEMY_KINDS)}",
               f"#define ENEMY_MAX_VERTICES {max_vertices}",
               f"#define ENEMY_MAX_BONES {max_bones}",

@@ -380,6 +380,7 @@ static int pawn_init(void);
 static int greed_cast(float f);
 static void coffins_update(float f);
 static void coffins_reset(void);
+static void coffins_draw(void);
 enum { ENEMY_SUMMON_LIMIT_DEFAULT = 100 };  /* FUN_0020afc0 and FUN_0023fda0 */
 static void knight_spawn(void);
 static void knight_update(float f,float px,float py,float pz);
@@ -3324,6 +3325,7 @@ void enemy_draw(void) {
         draw_one();
         if (e->kind == ENEMY_LADY) lady_draw_wire(&lady_brain);
     }
+    coffins_draw();
     arrows_draw();
     jester_projectiles_draw(&jester_world);
     sceGuEnable(GU_TEXTURE_2D);
