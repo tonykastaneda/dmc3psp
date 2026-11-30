@@ -332,6 +332,8 @@ From the class set-ups and the factory table, decoded in `docs/ENEMY_SPECS.md`:
   The coffin starts at pitch −14563 in units of 65536 per turn, advances through four 40-frame
   stages and then flies down until 100 cm below the floor (`00484ec0`). Its starting point and
   airborne spawn use the port's approximation of the companion matrix and floor placement.
+  The additive coffin mesh and texture are em000 [23] and [32]. Bone motion and UV scrolling
+  are pending, along with the separate V0x1b7 element that follows it.
   Bank 0 plays 0x4d before release, 0x4e when the first coffin is made and 0x4f every 70 frames
   for that coffin. The latter cue's record has zero volume on the disc.
 - **Hell Wrath:** plan 26 runs script 53 and turns toward Dante. A full gauge picks list 0 or 1 at

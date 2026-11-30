@@ -5,7 +5,7 @@
  * makes its selected summon 110 cm above itself while the encounter population is under its limit.
  * A hit in flight breaks it in the original.
  * The release starts above the owner's root [approximation: its companion model's matrix].
- * The ordinary spawn path sets the summon on the sampled floor. The effect and hit response are still stand-ins. */
+ * The ordinary spawn path sets the summon on the sampled floor. The EFM is drawn in its rest pose. */
 #define COFFIN_MAX 12
 typedef struct {
     int active, summon, phase, first;
@@ -99,7 +99,6 @@ static void coffins_update(float f) {
         c->pos[0] += sinf(c->yaw * turn) * speed[c->phase] * f;
         c->pos[2] += cosf(c->yaw * turn) * speed[c->phase] * f;
         c->age += f;
-        fx_mote(c->pos, (float[]){0.0f, 0.0f, 0.0f}, 70.0f, 30.0f, 0.3f, 0x502020ffu);
         if (c->phase < 4) {
             if (c->age > 40.0f) {
                 if (c->phase == 1 || c->phase == 2) c->pitch = 0.0f;
@@ -125,5 +124,40 @@ static void coffins_update(float f) {
     }
 }
 static void coffins_reset(void) {
-    memset(coffins, 0, sizeof(coffins));
+    memset(coffins, 0, sizeof coffins);
+}
+
+static void coffins_draw(void) {
+    int i, drawing = 0, blend_before = 0;
+    for (i = 0; i < COFFIN_MAX; ++i) {
+        const GreedCoffin *c = &coffins[i];
+        if (!c->active) continue;
+        if (!drawing) {
+            const Dmc3Texture *tex = &greed_coffin_texture;
+            blend_before = sceGuGetStatus(GU_BLEND);
+            sceGumMatrixMode(GU_MODEL);
+            model_object_blend(2, blend_before);
+            sceGuDisable(GU_LIGHTING);
+            sceGuColor(0xffffffffu);
+            /* psp_texture packs a 256-entry CLUT followed by linear 8-bit pixels. */
+            sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+            sceGuClutLoad(256 / 8, tex->rgba);
+            sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+            sceGuTexImage(0, tex->width, tex->height, tex->width, tex->rgba + 1024);
+            sceGuTexFlush();
+            drawing = 1;
+        }
+        sceGumPushMatrix();
+        sceGumLoadIdentity();
+        sceGumTranslate(&(ScePspFVector3){c->pos[0], c->pos[1], c->pos[2]});
+        sceGumRotateY(ANGLE(c->yaw));
+        sceGumRotateX(ANGLE(c->pitch));
+        sceGumDrawArray(GU_TRIANGLES, VTYPE, sizeof greed_coffin_indices / sizeof greed_coffin_indices[0],
+                        greed_coffin_indices, greed_coffin_vertices);
+        sceGumPopMatrix();
+    }
+    if (drawing) {
+        model_object_blend(0, blend_before);
+        sceGuEnable(GU_LIGHTING);
+    }
 }
