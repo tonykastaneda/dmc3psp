@@ -63,9 +63,14 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   camera-facing emitter's axes from the eye and world up (not the camera's own up); fake
   sprite layers face the camera; the sheet's top taken as a sprite's top; Line02 isn't ported.
 - **The Devil Arms' effects** (`update_arm_fx`, NATIVE_FX.md "Dante's effects"): on their bones' positions, turned by
-  Dante's yaw only (not the bone's frame); A&R's on the weapon placement's origin, not the weapon object's frames;
+  the ones the PS2 hangs on a bone (+0x90) ride that bone's whole frame (`arm_frame`, `nfx_move_frame`); those it only
+  places keep Dante's yaw; A&R's on the weapon placement's bone, not the weapon object's own frames;
   Nevan's V0x2c1 / V0x38e start on any 6:14 / 6:40 / 6:9 / 6:10 / 6:33 as the window bit turns on, not only in
   action 81 / 82's phases. Nevan's V0x38e dome reads whiter and more solid than the PS2's (analysis/ref/pfx/nevan_ab.png).
+  The dome is E1135, a model element with +0x56 set, which the port adds as a glow. In the game, +0x56 calls the model's
+  +100 / +0x68 with E+0x1dc / +0x1e0 (3.0, 3.0), apparently a texture scroll, not a blend (`FUN_001f1760`; E2, the white
+  18 m sphere, has it too). The model elements' blend is still the port's inference. The reference image isn't in
+  this checkout.
 - **Royalguard's judgement** (`combat_player_hit_kind`, NATIVE_FX.md): the blow's guard class (+0x3e) is taken
   from its hit kind (knockdown kinds class 1, others 0) [estimate]; the style level is 2; grade 5 (+0x3c82) is unreachable in the
   game's own code (set only after a type-5 block, which needs it); the guarded attacker's reaction (`enemy_guarded`) is ported for the Hells and Beowulf only: Nevan's (+0x13c
@@ -74,8 +79,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Blade trails** (`fx.c` mtrails): the game's trail models bent through the last 11 weapon frames, type 0 added and types 1 / 2
   alpha-blended (the glow's +0x68 parameters 5 / 5 aren't read); the frames between samples are FUN_00133ab0's (y and z
   blended, the frame rebuilt round z by FUN_00133890). NATIVE_FX.md "Blade trails".
-- **Devil Trigger** (`update_devil_fx`): the game's V0xdc / E0x140 / V0x3c, and V0xe9 as it ends, on his hips by position
-  and yaw only (not the hips' full frame).
+- **Devil Trigger** (`update_devil_fx`): the game's V0xdc / E0x140 / V0x3c, and V0xe9 as it ends, on his hips' frame
+  (V0xdc's start by his yaw).
 - **Gimmick models**: crest switches and seal boards are their own models (`gimmick_models.c`), but a switch's flames
   (effect 0x181) and lit effects are glows, the seals' hands (EFM bmodels) and random shimmer (FUN_0031c390) aren't
   drawn, and a seal is drawn on every door while a fight is on. `main.c`, `gimmicks.py`, `mission6.c`.

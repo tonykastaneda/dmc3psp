@@ -24,6 +24,8 @@ int nfx_spawn(int bank, int v_id, const float pos[3], float yaw, int loop);
 int nfx_spawn_e(int bank, int e_id, const float pos[3], float yaw, int loop);
 /* Follow a moving owner (the game's effect +0x90 matrix pointer). */
 void nfx_move(int handle, const float pos[3], float yaw);
+/* ... or by the owner's whole frame (m: the axes as columns, world space), for effects on a bone. */
+void nfx_move_frame(int handle, const float m[3][3], const float pos[3]);
 void nfx_scale(int handle, float scale);
 /* The orbs' colour override (+0x9b mode 2, +0x9c..0x9e): PS2 RGB, 0x80 = 1.0. */
 void nfx_tint(int handle, unsigned int r, unsigned int g, unsigned int b);
