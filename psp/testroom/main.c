@@ -2119,12 +2119,24 @@ static int update_devil_fx(const Player *p) {   /* after the pose, before update
     float at[3];
     unsigned char t[3];
     int k;
+    static int end_fx;
     arm_point(0, p, BONE_HIPS, at);
+    if (end_fx) { if (nfx_alive(end_fx)) nfx_move(end_fx, at, p->yaw); else end_fx = 0; }
+    weapon_fx_tint(p->melee_weapon, t);
     if (!p->devil || p->melee_weapon != devil_fx_weapon) {
         for (k = 0; k < 2; ++k) { if (devil_fx_aura[k]) nfx_kill(devil_fx_aura[k]); devil_fx_aura[k] = 0; }
-        if (!p->devil) { devil_fx_weapon = -1; return 1; }
+        if (!p->devil) {
+            /* Its end (FUN_002298f0(2) sets the CEfcPub's end bit, 0x1e58e30): the CEfcPub (FUN_00335500, ids 0x20-0x24)
+             * ends its effects and starts V0xe9, the lattice burst, in the weapon's colour, riding his hips until done. */
+            if (devil_fx_weapon >= 0) {
+                if (end_fx) nfx_kill(end_fx);
+                end_fx = nfx_spawn(NFX_STATIC, 0xe9, at, p->yaw, 0);
+                if (end_fx) nfx_tint(end_fx, t[0], t[1], t[2]);
+            }
+            devil_fx_weapon = -1;
+            return 1;
+        }
     }
-    weapon_fx_tint(p->melee_weapon, t);
     if (devil_fx_weapon < 0) {
         int h = nfx_spawn(NFX_STATIC, 0xdc, at, p->yaw, 0);
         if (h) nfx_tint(h, t[0], t[1], t[2]);
