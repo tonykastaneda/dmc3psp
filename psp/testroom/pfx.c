@@ -474,23 +474,29 @@ int pfx_live_prims(void) {
 typedef struct { float u, v; unsigned int color; float x, y, z; } TexVertex;
 typedef struct { unsigned int color; float x, y, z; } ColVertex;
 
+static int alpha_as_colour;   /* 0x41's first pass: each vertex's colour is its alpha */
 static unsigned int psp_colour(const unsigned char *c) {
     unsigned int out = 0;
     int k;
-    for (k = 0; k < 4; ++k) { int v = c[k] * 2; out |= (unsigned int)(v > 255 ? 255 : v) << (k * 8); }
+    for (k = 0; k < 4; ++k) { int v = (alpha_as_colour ? c[3] : c[k]) * 2; out |= (unsigned int)(v > 255 ? 255 : v) << (k * 8); }
     return out;
 }
-/* +0x64: bit 0 blends (the GS's ABE); its second byte is the GS ALPHA register: 0x44 (Cs - Cd) As + Cd, 0x48
- * Cs As + Cd. 0x41, (Cd - Cs) As + Cd, has no PSP equation: it takes Cd - Cs As [stand-in]. */
-static void blend(const unsigned char *p) {
+/* +0x64: bit 0 blends (the GS's ABE); its second byte is the GS ALPHA register (A, B, C, D two bits each:
+ * (A - B) C + D): 0x44 (Cs - Cd) As + Cd, 0x48 Cs As + Cd, 0x41 (Cd - Cs) As + Cd. The last has no single PSP
+ * equation; pfx_draw draws it twice, Cd As + Cd and then - Cs As (blend returns 1 for it). 13 of the disc's 694
+ * blended P records use it. */
+static int blend(const unsigned char *p) {
     unsigned int flags = (unsigned int)rd32(p + 0x64), alpha = flags >> 8 & 0xff;
-    if (!(flags & 1)) { sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xffffffff, 0); return; }
+    if (!(flags & 1)) { sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xffffffff, 0); return 0; }
     if (alpha == 0x48) sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffff);
-    else if ((alpha & 0x3) == 1) sceGuBlendFunc(GU_REVERSE_SUBTRACT, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffff);
+    else if ((alpha & 0x3) == 1) { sceGuBlendFunc(GU_REVERSE_SUBTRACT, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffff); return 1; }
     else sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    return 0;
 }
 /* The instance's frame: the owner's, then its place, then the emitter (FUN_001b2dc0). Billboard emitters (sprites'
  * +0x50) face the camera at the owner's point instead of taking its turn. */
+static float camera_up[3] = {0.0f, 1.0f, 0.0f};
+void pfx_set_camera_up(const float up[3]) { camera_up[0] = up[0]; camera_up[1] = up[1]; camera_up[2] = up[2]; }
 static void world_frame(const Inst *s, const float eye[3], PfxFrame *out) {
     PfxFrame owner, em;
     frame_mul(&owner, &s->last, &s->place);
@@ -498,10 +504,13 @@ static void world_frame(const Inst *s, const float eye[3], PfxFrame *out) {
         float f[3] = {eye[0] - owner.p[0], eye[1] - owner.p[1], eye[2] - owner.p[2]}, r[3], u[3], l;
         int k;
         normal_of(f, f);
-        r[0] = f[2]; r[1] = 0.0f; r[2] = -f[0];   /* up (0, 1, 0) x f */
-        l = sqrtf(r[0] * r[0] + r[2] * r[2]);
-        if (l < 1e-4f) { r[0] = 1.0f; r[2] = 0.0f; l = 1.0f; }
-        r[0] /= l; r[2] /= l;
+        /* the camera's own up x f (FUN_001b2dc0: FUN_00131920 from the camera's eye, target and up) */
+        r[0] = camera_up[1] * f[2] - camera_up[2] * f[1];
+        r[1] = camera_up[2] * f[0] - camera_up[0] * f[2];
+        r[2] = camera_up[0] * f[1] - camera_up[1] * f[0];
+        l = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+        if (l < 1e-4f) { r[0] = 1.0f; r[1] = 0.0f; r[2] = 0.0f; l = 1.0f; }
+        r[0] /= l; r[1] /= l; r[2] /= l;
         u[0] = f[1] * r[2] - f[2] * r[1]; u[1] = f[2] * r[0] - f[0] * r[2]; u[2] = f[0] * r[1] - f[1] * r[0];
         for (k = 0; k < 3; ++k) {
             float sc = column(&owner, k);
@@ -630,7 +639,15 @@ void pfx_draw(const float eye[3]) {
         if (!s->active) continue;
         m = s->parent >= 0 ? &inst[s->parent] : s;
         world_frame(s, eye, &f);
-        blend(m->p);
+        if (blend(m->p)) {
+            /* 0x41's first half: + Cd As (the colour is the alpha, times what's there). */
+            sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0xffffffff);
+            alpha_as_colour = 1;
+            if (m->type == 3) draw_sprites(s, m, &f, eye);
+            else draw_untextured(s, m, &f);
+            alpha_as_colour = 0;
+            sceGuBlendFunc(GU_REVERSE_SUBTRACT, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffff);
+        }
         if (m->type == 3) draw_sprites(s, m, &f, eye);
         else draw_untextured(s, m, &f);
     }

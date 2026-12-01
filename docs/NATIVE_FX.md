@@ -282,10 +282,15 @@ y, width, height, then an s8 centre. UVs are x / width .. (x + width - 1) / widt
 - Drawn after nfx's elements: sprites as textured triangles, the rest untextured, depth tested, not written.
 - Host checks: `python tools/tests/run_pfx_logic.py` (life, motion, colour keys, the hollow box, loops and the owner's
   reference, on a synthetic sprite record).
-- Stand-ins: the GS's 0x41 blend has no PSP equation and takes Cd - Cs As; a camera-facing emitter (+0x50) takes its
-  axes from the eye and world up, not the camera's own up (`FUN_001b2dc0` builds them with FUN_00131920 from the camera's
-  eye, target and up, then turns them half round x, `FUN_00105668` = sceVu0RotMatrixX: right, screen-up, toward the camera,
-  as the port's); a fake sprite
+- The GS's 0x41 blend, (Cd - Cs) As + Cd, is drawn in two passes: first + Cd As (GU_DST_COLOR with each vertex's colour
+  set to its alpha), then - Cs As (reverse subtract). A census of the disc's P records finds 13 of 694 blended ones with
+  it, among them GDATA 120's P312 / P366, 278's P469 / P471 and 738's P447 / P476. Not seen in a run yet.
+- A camera-facing emitter (+0x50) takes its axes from the eye and the camera's own up, its roll included
+  (`pfx_set_camera_up`, main.c: sin(roll) right + cos(roll) up, as the view is Rz(roll) x LookAt), as `FUN_001b2dc0`
+  builds them with FUN_00131920 from the camera's eye, target and up, then turns them half round x
+  (`FUN_00105668` = sceVu0RotMatrixX: right, screen-up, toward the camera).
+- Line02 (type 5) is used by three P records on the disc: P425 in GDATA 108 and 111, and the shared pack's P0. Not ported.
+- Stand-ins: a fake sprite
   layer faces the camera though the game's are turned by the parent's emitter; the sheet's top is taken as the
   sprite's top.
 - Cost (PPSSPP, Mission 2's street, 31 looping instances of 12 Cerberus P records, about 350 primitives): the

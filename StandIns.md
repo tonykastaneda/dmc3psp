@@ -59,9 +59,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (the Jester's
   trap ring, Geryon's missiles, Cerberus's unported
   particle programs). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
-- **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): the GS blend 0x41 taken as Cd - Cs As; a
-  camera-facing emitter's axes from the eye and world up (not the camera's own up); fake
-  sprite layers face the camera; the sheet's top taken as a sprite's top; Line02 isn't ported.
+- **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): fake sprite layers face the camera; the
+  sheet's top taken as a sprite's top; Line02 (three records on the disc) isn't ported. The 0x41 blend (two passes)
+  and the camera's own up are now the game's.
 - **The Devil Arms' effects** (`update_arm_fx`, NATIVE_FX.md "Dante's effects"): on their bones' positions, turned by
   the ones the PS2 hangs on a bone (+0x90) ride that bone's whole frame (`arm_frame`, `nfx_move_frame`); those it only
   places keep Dante's yaw; A&R's on the weapon placement's bone, not the weapon object's own frames;

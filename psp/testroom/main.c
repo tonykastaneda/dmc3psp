@@ -1353,6 +1353,25 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         /* The game's camera roll (rail points, pan cameras: FUN_00131990 turns the view about its axis). */
         if (camera->roll != 0.0f) sceGumRotateZ(camera->roll);
         sceGumLookAt(&eye, &target, &up);
+        {
+            /* The camera's own up in the world (the view is Rz(roll) x LookAt: sin(roll) right + cos(roll) up), for
+             * the P effects that face it (pfx.c, FUN_001b2dc0 builds them from the camera's eye, target and up). */
+            float f[3] = {target.x - eye.x, target.y - eye.y, target.z - eye.z}, r[3], u[3], l;
+            l = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+            if (l > 1e-3f) {
+                int k;
+                for (k = 0; k < 3; ++k) f[k] /= l;
+                r[0] = -f[2]; r[1] = 0.0f; r[2] = f[0];   /* f x (0, 1, 0) */
+                l = sqrtf(r[0] * r[0] + r[2] * r[2]);
+                if (l > 1e-4f) {
+                    float cs = cosf(camera->roll), sn = sinf(camera->roll), cu[3];
+                    r[0] /= l; r[2] /= l;
+                    u[0] = r[1] * f[2] - r[2] * f[1]; u[1] = r[2] * f[0] - r[0] * f[2]; u[2] = r[0] * f[1] - r[1] * f[0];
+                    for (k = 0; k < 3; ++k) cu[k] = sn * r[k] + cs * u[k];
+                    pfx_set_camera_up(cu);
+                }
+            }
+        }
     }
     sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
