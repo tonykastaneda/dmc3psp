@@ -27,6 +27,8 @@ int nfx_spawn_e(int bank, int e_id, const float pos[3], float yaw, int loop);
 void nfx_move(int handle, const float pos[3], float yaw);
 /* Follow an owner's full transform (one column per local axis). */
 void nfx_set_frame(int handle, const float pos[3], const float axes[3][3]);
+/* ... or by the owner's whole frame (m: the axes as columns, world space), for effects on a bone; applies the scale. */
+void nfx_move_frame(int handle, const float m[3][3], const float pos[3]);
 void nfx_scale(int handle, float scale);
 /* The orbs' colour override (+0x9b mode 2, +0x9c..0x9e): PS2 RGB, 0x80 = 1.0. */
 void nfx_tint(int handle, unsigned int r, unsigned int g, unsigned int b);

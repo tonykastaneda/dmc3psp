@@ -26,7 +26,7 @@ Inferred, not decoded:
   model **+0x212** (its geometry stays +0x28's): 54 of the shared pack's model elements do, the Devil Trigger's rune
   lattice among them. `native_fx.py` / `prepare_demo.py` export that model, `nfx.c` draw_model binds its texture.
 
-- E kind 5 records with `+0x1d` or `+0x56` set are drawn additively (glows); the others alpha-blended.
+- E kind 5 records with `+0x1d` or `+0x56` set are drawn additively (glows); the others alpha-blended. In `FUN_001f1760` (the model element's set-up), `+0x1c` / `+0x1d` pass `+0x1ec` / `+0x1ed` to the model's +0x58 call, and `+0x56` calls its +100 (`+0x57` << 1 | the element's +0x7a3) and +0x68 (`+0x1dc`, `+0x1e0`: 3.0 / 3.0 for Nevan's dome E1135, 0.2 for E2), which looks like a texture scroll, not a blend [inferred]. Otherwise it calls +0x70. `+0x1f0` picks one of the +0x84 / +0x88 / +0x8c calls. The model class behind these calls isn't traced.
 - An effect model whose texture chunk is the 16-byte reference takes the textures of a twin model with the same
   vertices (M43 is M15). Failing that, it takes the icicle model M54's ice texture.
 - E2, the 18 m white shockwave sphere in V72/V180, is not exported. Drawn with an ordinary blend it fills the
@@ -282,10 +282,15 @@ y, width, height, then an s8 centre. UVs are x / width .. (x + width - 1) / widt
 - Drawn after nfx's elements: sprites as textured triangles, the rest untextured, depth tested, not written.
 - Host checks: `python tools/tests/run_pfx_logic.py` (life, motion, colour keys, the hollow box, loops and the owner's
   reference, on a synthetic sprite record).
-- Stand-ins: the GS's 0x41 blend has no PSP equation and takes Cd - Cs As; a camera-facing emitter (+0x50) takes its
-  axes from the eye and world up, not the camera's own up (`FUN_001b2dc0` builds them with FUN_00131920 from the camera's
-  eye, target and up, then turns them half round x, `FUN_00105668` = sceVu0RotMatrixX: right, screen-up, toward the camera,
-  as the port's); a fake sprite
+- The GS's 0x41 blend, (Cd - Cs) As + Cd, is drawn in two passes: first + Cd As (GU_DST_COLOR with each vertex's colour
+  set to its alpha), then - Cs As (reverse subtract). A census of the disc's P records finds 13 of 694 blended ones with
+  it, among them GDATA 120's P312 / P366, 278's P469 / P471 and 738's P447 / P476. Not seen in a run yet.
+- A camera-facing emitter (+0x50) takes its axes from the eye and the camera's own up, its roll included
+  (`pfx_set_camera_up`, main.c: sin(roll) right + cos(roll) up, as the view is Rz(roll) x LookAt), as `FUN_001b2dc0`
+  builds them with FUN_00131920 from the camera's eye, target and up, then turns them half round x
+  (`FUN_00105668` = sceVu0RotMatrixX: right, screen-up, toward the camera).
+- Line02 (type 5) is used by three P records on the disc: P425 in GDATA 108 and 111, and the shared pack's P0. Not ported.
+- Stand-ins: a fake sprite
   layer faces the camera though the game's are turned by the parent's emitter; the sheet's top is taken as the
   sprite's top.
 - Cost (PPSSPP, Mission 2's street, 31 looping instances of 12 Cerberus P records, about 350 primitives): the
@@ -347,8 +352,8 @@ model with +0x56, which nfx.c adds), so it's drawn added; kind 2 (types 1 / 2) t
 | Agni & Rudra V0x37e / V0x37d; G0x1cc / V0x302 | as each blade's attack window opens (+0x24ed 0x80 Agni, 0x40 Rudra; the weapon, `FUN_00296ae0`): in action 56 (5:9); in actions 64 (5:30 / 5:26 / 5:11) and 71 (15:8-10) | yes |
 | Nevan V0x38e, V0x2c1 | as window 0 byte 0 bit 0 turns on (+0x24d1): action 81/82's finishers 6:33 / 6:9 / 6:10 (V0x38e) and its 6:14 / 6:40 swing (V0x2c1) (`FUN_00274c70`), action 88's 6:34 (`FUN_00276ac0`); action 92's 16:4 on its flag 1 (`FUN_00277350`) | nfx bank 23 (GDATA 100) |
 | Beowulf V0x382 | 17 frames into 7:11 (action 115), where his hips are then (not following them) | nfx bank 24 (GDATA 101) |
-| (where they hang) | the player's +0x1380[n] is his model's bone list (24 a form, the model's +0xb0 call in `FUN_0024fb90`; `FUN_002e2070` / `FUN_002e20c0` add the form's 0 / 24 / 48), +0x104 its matrix: +0x1380 the root, +0x1384 the hips, +0x1388 spine 0, +0x13b8 the pelvis. So V0x90, V0x288 / 0x285 and V0x382 hang on his hips, Cerberus's V0x252 on the root, Nevan's on spine 0. The A&R ones are the weapon object's own +0x108 / +0x104 frames | `update_arm_fx` in `main.c`: the bones; for A&R the weapon placement's origin; turned by Dante's yaw only |
-| Devil Trigger V0xdc, E0x140, V0x3c (bank 0) | as it starts (`FUN_00244b20` -> `FUN_002298f0(1)` -> CEfcPub 0x20 + weapon): V0xdc, the red rune lattice, on his hips tinted the weapon's colour (`FUN_002fd1c0`); while it lasts E0x140 (tinted) and V0x3c looping there. A weapon change in it (`FUN_0021f500`: 4 then 3) ends those and starts them again in the new colour (CEfcPub 0x42 + weapon) without V0xdc; its end (2) ends them | `update_devil_fx`; the port's glow only if they can't start. The PS2 also shows a lattice burst as it ends whose source isn't found |
+| (where they hang) | the player's +0x1380[n] is his model's bone list (24 a form, the model's +0xb0 call in `FUN_0024fb90`; `FUN_002e2070` / `FUN_002e20c0` add the form's 0 / 24 / 48), +0x104 its matrix: +0x1380 the root, +0x1384 the hips, +0x1388 spine 0, +0x13b8 the pelvis. So V0x90, V0x288 / 0x285 and V0x382 hang on his hips, Cerberus's V0x252 on the root, Nevan's on spine 0. The A&R ones are the weapon object's own +0x108 / +0x104 frames | `update_arm_fx` in `main.c`: the bones; for A&R the weapon placement's bone; a following one (the PS2's +0x90 frame) rides the bone's whole frame, its model-space rotation turned by his yaw (`arm_frame`, `nfx_move_frame`) |
+| Devil Trigger V0xdc, E0x140, V0x3c (bank 0) | as it starts (`FUN_00244b20` -> `FUN_002298f0(1)` -> CEfcPub 0x20 + weapon): V0xdc, the red rune lattice, on his hips tinted the weapon's colour (`FUN_002fd1c0`); while it lasts E0x140 (tinted) and V0x3c looping there. A weapon change in it (`FUN_0021f500`: 4 then 3) ends those and starts them again in the new colour (CEfcPub 0x42 + weapon) without V0xdc; its end (2) sets the CEfcPub's end bit (0x1e58e30 + id), and its update (`FUN_00335500`) ends them and starts **V0xe9**, the lattice burst seen as DT ends, tinted the same and riding the hips' frame until it's done (a weapon change's bits are 0x1e58e50's, without it) | `update_devil_fx`; the port's glow only if they can't start. Check: `analysis/testroom/dt_end_152.png` |
 | Million Stab V0x90 | its start (action 14, `FUN_00266220`), on his hips | yes |
 | (CEfcPub) | `FUN_002fbec0(id, frame, player)`: ids 0-9, 0x27, 0x28, 0x40, 0x41 are the gun flashes (`FUN_002fbf20`); the others make a CEfcPub object (`FUN_00331f90`, 0xb0 bytes, vtable 0x606cf0: id +0xa0, frame +0x80, owner +0x90) whose first update (`FUN_00332240`) is a 110-case switch on the id starting V / G / E effects (the Devil Trigger's, the Devil Arms' charges, ...); 71 callers in Dante's handlers | the Devil Trigger's and the ones below |
 | Trickster's dash (id 0x1c), Sky Star (0x2e) | V0xc0 on his hips as the dash's 23:x starts (state 0x16, `FUN_00225c90`); Sky Star (state 0x17, `FUN_002261b0`) V0xc0 and V0x295. The +0x28b1 costume picks V0x160 / V0x3b9 / V0x3ba for others | yes; the port's streak and seal are gone |

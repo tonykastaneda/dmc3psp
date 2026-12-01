@@ -18,6 +18,7 @@ int pfx_spawn(int bank, const unsigned char *rec, const PfxFrame *place, int own
 void pfx_kill_root(int root);
 void pfx_update(float frames);
 void pfx_draw(const float eye[3]);
+void pfx_set_camera_up(const float up[3]);   /* the camera's up in the world (main.c, each frame) */
 int pfx_live(void);           /* instances running */
 void pfx_enable(int on);      /* tests ("nopfx 1"): 0 starts no P effects */
 int pfx_live_prims(void);     /* their primitives (sprites, triangles, lines) */

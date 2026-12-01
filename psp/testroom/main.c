@@ -1354,6 +1354,25 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         /* The game's camera roll (rail points, pan cameras: FUN_00131990 turns the view about its axis). */
         if (camera->roll != 0.0f) sceGumRotateZ(camera->roll);
         sceGumLookAt(&eye, &target, &up);
+        {
+            /* The camera's own up in the world (the view is Rz(roll) x LookAt: sin(roll) right + cos(roll) up), for
+             * the P effects that face it (pfx.c, FUN_001b2dc0 builds them from the camera's eye, target and up). */
+            float f[3] = {target.x - eye.x, target.y - eye.y, target.z - eye.z}, r[3], u[3], l;
+            l = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+            if (l > 1e-3f) {
+                int k;
+                for (k = 0; k < 3; ++k) f[k] /= l;
+                r[0] = -f[2]; r[1] = 0.0f; r[2] = f[0];   /* f x (0, 1, 0) */
+                l = sqrtf(r[0] * r[0] + r[2] * r[2]);
+                if (l > 1e-4f) {
+                    float cs = cosf(camera->roll), sn = sinf(camera->roll), cu[3];
+                    r[0] /= l; r[2] /= l;
+                    u[0] = r[1] * f[2] - r[2] * f[1]; u[1] = r[2] * f[0] - r[0] * f[2]; u[2] = r[0] * f[1] - r[1] * f[0];
+                    for (k = 0; k < 3; ++k) cu[k] = sn * r[k] + cs * u[k];
+                    pfx_set_camera_up(cu);
+                }
+            }
+        }
     }
     sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
@@ -1983,6 +2002,23 @@ static void arm_point(const Combat *c, const Player *p, int at, float out[3]) {
     model_to_world(p, l, out);
 }
 
+/* arm_point's place with its frame: the bone's (or the weapon placement's bone's) model-space rotation turned by his
+ * yaw (coat.c's bone_point), for the effects the PS2 hangs on a bone's matrix (+0x90). */
+static void arm_frame(const Combat *c, const Player *p, int at, float m[3][3], float out[3]) {
+    const WeaponPlace *place = at >= ARM_AGNI ? combat_weapon_place(c, p, p->melee_weapon, at == ARM_RUDRA) : 0;
+    int bone = place && place->bone < DMC3_BONE_COUNT && !place->owner && place->mode != 255 ? place->bone
+             : at < DMC3_BONE_COUNT ? at : BONE_R_HAND;
+    const Mat3 *br = &pose.world_rot[bone];
+    float s = sinf(p->yaw), co = cosf(p->yaw);
+    int j;
+    arm_point(c, p, at, out);
+    for (j = 0; j < 3; ++j) {
+        m[0][j] = co * br->m[0][j] + s * br->m[2][j];
+        m[1][j] = br->m[1][j];
+        m[2][j] = -s * br->m[0][j] + co * br->m[2][j];
+    }
+}
+
 /* The Devil Arms' own effects, from their action handlers (docs/NATIVE_FX.md, "Dante's effects"). when: 0 as the
  * script starts, n > 0 n frames into it, -1 / -0x40 / -0x80 as window 0 byte 0 bit 0 / byte 1 bit 0x40 / 0x80
  * turns on, -2 / -3 on its flag 1 / 2 (+0x24d5). at: arm_point's. follow: the PS2 gives it the frame (+0x90 / +0x94)
@@ -2125,12 +2161,25 @@ static int update_devil_fx(const Player *p) {   /* after the pose, before update
     float at[3];
     unsigned char t[3];
     int k;
-    arm_point(0, p, BONE_HIPS, at);
+    static int end_fx;
+    float hips[3][3];
+    arm_frame(0, p, BONE_HIPS, hips, at);   /* the hips' whole frame: the CEfcPub's +0x40 matrix (FUN_002e20c0) */
+    if (end_fx) { if (nfx_alive(end_fx)) nfx_move_frame(end_fx, hips, at); else end_fx = 0; }
+    weapon_fx_tint(p->melee_weapon, t);
     if (!p->devil || p->melee_weapon != devil_fx_weapon) {
         for (k = 0; k < 2; ++k) { if (devil_fx_aura[k]) nfx_kill(devil_fx_aura[k]); devil_fx_aura[k] = 0; }
-        if (!p->devil) { devil_fx_weapon = -1; return 1; }
+        if (!p->devil) {
+            /* Its end (FUN_002298f0(2) sets the CEfcPub's end bit, 0x1e58e30): the CEfcPub (FUN_00335500, ids 0x20-0x24)
+             * ends its effects and starts V0xe9, the lattice burst, in the weapon's colour, riding his hips until done. */
+            if (devil_fx_weapon >= 0) {
+                if (end_fx) nfx_kill(end_fx);
+                end_fx = nfx_spawn(NFX_STATIC, 0xe9, at, p->yaw, 0);
+                if (end_fx) { nfx_tint(end_fx, t[0], t[1], t[2]); nfx_move_frame(end_fx, hips, at); }
+            }
+            devil_fx_weapon = -1;
+            return 1;
+        }
     }
-    weapon_fx_tint(p->melee_weapon, t);
     if (devil_fx_weapon < 0) {
         int h = nfx_spawn(NFX_STATIC, 0xdc, at, p->yaw, 0);
         if (h) nfx_tint(h, t[0], t[1], t[2]);
@@ -2141,7 +2190,7 @@ static int update_devil_fx(const Player *p) {   /* after the pose, before update
         if (devil_fx_aura[0]) nfx_tint(devil_fx_aura[0], t[0], t[1], t[2]);
         devil_fx_weapon = p->melee_weapon;
     }
-    for (k = 0; k < 2; ++k) if (devil_fx_aura[k]) nfx_move(devil_fx_aura[k], at, p->yaw);
+    for (k = 0; k < 2; ++k) if (devil_fx_aura[k]) nfx_move_frame(devil_fx_aura[k], hips, at);
     return devil_fx_aura[0] || devil_fx_aura[1];
 }
 
@@ -2174,6 +2223,7 @@ static void update_arm_fx(const Combat *c, const Player *p) {
             int h, k;
             arm_point(c, p, a->at, at);
             h = nfx_spawn(a->bank, a->id, at, p->yaw, 0);
+            if (h && a->follow) { float m[3][3]; arm_frame(c, p, a->at, m, at); nfx_move_frame(h, m, at); }
             if (strlen(arm_fx_log) < sizeof(arm_fx_log) - 24)
                 sprintf(arm_fx_log + strlen(arm_fx_log), "%s:%x%s@%d ", a->script, a->id & 0x7fff, h ? "" : "!", (int)since);
             for (k = 0; h && a->follow && k < ARM_FOLLOW; ++k)
@@ -2189,9 +2239,9 @@ static void update_arm_fx(const Combat *c, const Player *p) {
     }
     for (i = 0; i < ARM_FOLLOW; ++i)
         if (follow[i].handle && nfx_alive(follow[i].handle)) {
-            float at[3];
-            arm_point(c, p, follow[i].at, at);
-            nfx_move(follow[i].handle, at, p->yaw);
+            float at[3], m[3][3];
+            arm_frame(c, p, follow[i].at, m, at);   /* the bone's whole frame, as the PS2's +0x90 matrix */
+            nfx_move_frame(follow[i].handle, m, at);
         } else follow[i].handle = 0;
     last_script = c->script;
     last_move = c->move;

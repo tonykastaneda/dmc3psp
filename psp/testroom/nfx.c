@@ -243,9 +243,19 @@ int nfx_spawn(int bank, int v_id, const float pos[3], float yaw, int loop) {
 int nfx_spawn_e(int bank, int e_id, const float pos[3], float yaw, int loop) {
     return root_at(new_single(bank, e_id, -1), pos, yaw, loop);
 }
+/* A root's whole frame (its owner's bone: the game's +0x90 matrix), not only a yaw; nfx_move goes back to the yaw. */
+void nfx_move_frame(int h, const float m[3][3], const float pos[3]) {
+    Seq *s = from_handle(h);
+    int i, j;
+    if (!s || s->parent >= 0) return;
+    s->fixed = 1;
+    for (i = 0; i < 3; ++i) for (j = 0; j < 3; ++j) s->frame.m[i][j] = m[i][j] * s->scale;
+    memcpy(s->frame.p, pos, sizeof(s->frame.p));
+    memcpy(s->pos, pos, sizeof(s->pos));
+}
 void nfx_move(int h, const float pos[3], float yaw) {
     Seq *s = from_handle(h);
-    if (s) { memcpy(s->pos, pos, sizeof(s->pos)); s->yaw = yaw; }
+    if (s) { memcpy(s->pos, pos, sizeof(s->pos)); s->yaw = yaw; if (s->parent < 0) s->fixed = 0; }
 }
 void nfx_set_frame(int h, const float pos[3], const float axes[3][3]) {
     Seq *s = from_handle(h);
