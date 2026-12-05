@@ -2866,6 +2866,7 @@ static void start_camera(const Player *player, FollowCamera *camera) {
 /* The game's encounter scripts run here. Classes without their own port spawn as Prides; the ported
  * enemies and bosses (Cerberus, Gigapede, Vanguard, ...) are listed in docs/GAME_FLOW.md. */
 static int mission_room = ROOM_NONE, script_at;
+static const RoomScript *active_room_script;
 static int m8_boss_started;
 static float m20_ending_frames;
 static int m20_boss_defeated;
@@ -2939,6 +2940,7 @@ static float elevator_left[16];         /* where each elevator was left this mis
 /* A catapult's flight: from one super jump pad to the next (or the top level), horizontal speed per second. */
 static int pad_flight;
 static float pad_vx, pad_vz;
+static struct { float from[3], to[3], elapsed, duration, up; } highfly_hop;
 static float lift_y;
 /* Where a start point has no floor under it (110's, at the top of 103's lift shaft, stands on a gimmick
  * that isn't in the stage's collision): a pad there, at the start's height. */
@@ -3028,8 +3030,7 @@ static int item_area_inside(const RoomItemUse *u, float x, float y, float z) {
 /* The key items lying in this room that can be taken now. */
 static int key_item_shown(const RoomKeyItem *k) {
     if(k->mission==13 && k->item==51 && !mission13_open())return 0;
-    /* Mission 16's items aren't held back by the spheres yet (spheres_solved): the solve isn't proven reachable with the
-     * port's estimated gravity and damage, and a held item would stop the mission. */
+    if (k->mission == 16 && k->room == mission_room && !spheres_solved(room_number(mission_room))) return 0;
     return k->mission == mission_choice.mission && k->room == mission_room && item_is(k->item, 0)
         && (k->mission != 7 || m7_item_shown(k->item))
         && (k->mission != 6 || m6_artemis_shown())
@@ -3245,6 +3246,8 @@ static int m8_goo_door(const RoomDoor *d);
 static int door_gated(const RoomDoor *d) {
     int i;
     if(mission_choice.mission==20)return 1;
+    if (mission_choice.mission == 16 && room_number(mission_room) == 119) return 1;
+    if (mission_choice.mission == 19 && m19_door_shut(room_number(mission_room), d->number, d->press, !item_is(57, 0))) return 1;
     if(mission_choice.mission==13 && (mission13_busy() || (room_number(mission_room)==228 && d->number==218)))return 1;
     if(mission_choice.mission==8 && mission_room>=0) {
         int number=atoi(rooms[mission_room].file+5);
@@ -3599,6 +3602,18 @@ static void mission_gimmicks_draw(void) {
     if (mission_choice.mission == 11) m11_draw();
     if (mission_choice.mission == 14) m14_draw();
     if (mission_choice.mission == 18) m18_draw();
+    if (mission_choice.mission == 19 && (room_number(mission_room) != 406 || room_is_cleared(mission_room))) {
+        const Room *r = &rooms[mission_room];
+        int i, number = room_number(mission_room);
+        for (i = 0; i < r->door_count; ++i) {
+            const RoomDoor *d = &r->doors[i];
+            if (!d->press && d->low == 19 && !m19_door_shut(number, d->number, d->press, !item_is(57, 0))) {
+                const float at[3] = {d->box[0], d->box[1] + 160.0f, d->box[2]};
+                const float still[3] = {0.0f, 0.0f, 0.0f};
+                fx_mote(at, still, 210.0f, 170.0f, 0.05f, 0xc0ffd0a0u);
+            }
+        }
+    }
     sm_draw();
     if (bridge_up()) {
         /* 112's bridge (mission_floor's ramp, 3000 at z 2650 to 3500 at z 4350): drawn as 20 stone steps,
@@ -3627,8 +3642,8 @@ static void mission_gimmicks_draw(void) {
 #define DOOR_BELOW 100.0f
 
 /* One step of this room's script: spawns, waits. Returns 1 once it has finished. */
-static int script_run(float dt, float floor_y) {
-    const RoomScript *script = &missions[mission_choice.mission - 1].scripts[mission_choice.difficulty & 1][mission_room];
+static int script_run(float dt, const Player *player) {
+    const RoomScript *script = active_room_script;
     PalaceOp palace_op;
     while (bp_active() ? bp_op(script_at,&palace_op) : script_at < script->count) {
         RoomOp copied;
@@ -3657,7 +3672,7 @@ static int script_run(float dt, float floor_y) {
                  * Fortunas), each wave waits for the lift to come within 1200 of its height and drops onto it, its
                  * spread kept (from the groups' origin, 2100, 2350) but held on the platform. */
                 const RoomLift *l = room_lift();
-                float sx = (float)op->b, sz = (float)op->d, sy = (float)op->c > floor_y ? (float)op->c : floor_y;
+                float sx = (float)op->b, sz = (float)op->d, sy = fmaxf((float)op->c, player->y);
                 if (l && l->high - l->low > 3000.0f) {
                     if (!lift_on || lift_y < (float)op->c - 1200.0f) return 0;
                     sx = l->x + fmaxf(-250.0f, fminf(250.0f, sx - 2100.0f));
@@ -3678,6 +3693,12 @@ static int script_run(float dt, float floor_y) {
             break;
         case ROOM_OP_SUMMON_LIMIT:
             enemy_set_summon_limit(op->a);
+            break;
+        case ROOM_OP_WAIT_AREA:
+            if (!(focus_cmp && cmp_enemy_audit > 1) && !msg_in_area(op->a, player->x, player->y, player->z)) return 0;
+            break;
+        case ROOM_OP_MAZE_CLEAR:
+            m14_maze_clear(op->a);
             break;
         default:
             script_wait = (float)op->b + 0.01f;
@@ -3731,10 +3752,16 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     music_room(mission_choice.mission, atoi(rooms[room].file + 5));   /* its on-enter BGM (event op 0x70) */
     msg_room_fought = 0;
     mission_room = room;
+    if (mission_mode && mission_choice.mission == 15) m15_enter(room_number(room), m10_previous);
+    {
+        int difficulty = mission_choice.difficulty & 1;
+        active_room_script = (mission_choice.mission == 15 && m15_return_ambush()) ? &m15_return_202[difficulty]
+            : &missions[mission_choice.mission - 1].scripts[difficulty][room];
+    }
     bp_enter(room_number(room));
     enemy_set_attack_slot_limit(bp_attack_slot_limit());
     {   /* Bosses this room's script spawns get their model's buffers now, behind the loading screen (enemy.c). */
-        const RoomScript *rs = &missions[mission_choice.mission - 1].scripts[mission_choice.difficulty & 1][room];
+        const RoomScript *rs = active_room_script;
         PalaceOp po;
         int k;
         for (k = 0; bp_active() ? bp_op(k, &po) : k < rs->count; ++k) {
@@ -3770,9 +3797,11 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
             /* An elevator: it waits at the top unless Dante arrives standing on it, when it carries him on. */
             const RoomLift *l = &room_lifts[lift_index];
             lift_y = lift_index < 16 && elevator_left[lift_index] != 0.0f ? elevator_left[lift_index] : l->high;
+            if (l->mission == 15) lift_y = m10_previous == 106 ? l->high : l->low;
             lift_dir = -1;
-            lift_rearm = 0;
-            if (over_lift(l, s[0], s[2]) && s[1] > l->low - 300.0f && s[1] < l->high + 300.0f) {
+            lift_rearm = l->mission == 15;
+            if ((l->mission != 15 || m10_previous == 106)
+                && over_lift(l, s[0], s[2]) && s[1] > l->low - 300.0f && s[1] < l->high + 300.0f) {
                 lift_y = fmaxf(l->low, fminf(l->high, s[1]));
                 lift_dir = l->high - lift_y > lift_y - l->low ? 1 : -1;
                 lift_on = 1;
@@ -3788,7 +3817,8 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
         if (lift_index >= 0 && room_lifts[lift_index].mission && lift_on) pad_on = 0;   /* he arrived on the elevator */
     }
     /* Doors can face the wrong way for the camera, and nothing else stops him walking through a shut one. */
-    script_at = room_is_cleared(room) ? missions[mission_choice.mission - 1].scripts[mission_choice.difficulty & 1][room].count : 0;
+    script_at = room_is_cleared(room) ? active_room_script->count : 0;
+    if (mission_choice.mission == 15 && m15_return_ambush()) script_at = 0;
     if (bp_active()) script_at=0;
     if (mission_mode && mission_choice.mission == 6 && m6_enter(room_number(room))) script_at = 0;   /* mission6.c */
     /* The spike traps (needles.c): Mission 6's 125 until its Essence is taken, Mission 17's 131 once a mission (its
@@ -3804,9 +3834,8 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     needles_enter(mission_mode ? room_number(room) : -1,
                   mission_choice.mission == 6 ? m6_skill_rearm() : room_number(room) == 610);
     if (mission_mode && mission_choice.mission == 7) m7_enter(room_number(room), item_state[45] != 0, s[1]);   /* mission7.c */
-    if (mission_mode && mission_choice.mission == 15) m15_enter(room_number(room));   /* mission15.c */
     if (mission_mode && mission_choice.mission == 11) m11_enter(room_number(room));
-    if (mission_mode && mission_choice.mission == 14) m14_enter(room_number(room));
+    if (mission_mode && mission_choice.mission == 14) m14_enter(room_number(room), room_is_cleared(room));
     if (mission_mode && mission_choice.mission == 18) m18_enter(room_number(room));
     script_wait = 0.0f;
     script_waiting_alive = -1;
@@ -3885,7 +3914,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
     int m6 = mission_choice.mission == 6, held = room_held() || (m6 && m6_script_held(room_number(mission_room)))
         || (mission_choice.mission == 11 && m11_script_held(room_number(mission_room)));
     if (focus_cmp && cmp_enemy_audit > 1) held = 0; /* Audit rooms directly without solving their item puzzles. */
-    int done = held || script_run(dt, player->y), i, in_a_box = 0;
+    int done = held || script_run(dt, player), i, in_a_box = 0;
     bp_update(dt*60.0f,done && enemy_alive_count()==0);
     if (bp_active()) {
         float at[3],floor_y;int kind;
@@ -4054,22 +4083,26 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
          * other end, where a door takes him on; stepping off and on again turns it round. */
         int on = over_lift(lift, player->x, player->z) && fabsf(player->y - lift_y) < 40.0f;
         int powered = lift->need_item < 0 || item_is(lift->need_item, 2);
+        if (lift->mission == 15) powered = item_is(52, 2) && item_is(53, 2) && item_is(54, 2);
         if (!on) lift_rearm = 1;
         if (on && powered && lift_rearm && (lift_y <= lift->low || lift_y >= lift->high)) {
             lift_dir = lift_y >= lift->high ? -1 : 1;
             lift_on = 1;
             lift_rearm = 0;
         }
-        if (lift_on && on) {
+        if (lift->mission == 15 && lift_on && !on && player->y < lift_y - 80.0f) lift_dir = -1;
+        if (lift_on && (on || (lift->mission == 15 && lift_dir < 0))) {
             /* CStageSetLift types 9 (137, FUN_003e5ed0) and 10 (100, FUN_003e6410): down 8 cm a frame; up 5 (137) or
              * 10 (100). */
             float speed = lift_dir < 0 ? 8.0f : room_number(mission_room) == 137 ? 5.0f : 10.0f;
             lift_y += lift_dir * speed * 60.0f * dt;
             if (lift_y <= lift->low) { lift_y = lift->low; lift_on = 0; }
             if (lift_y >= lift->high) { lift_y = lift->high; lift_on = 0; }
-            player->y = lift_y;
-            player->vy = 0.0f;
-            if (!lift_on) {
+            if (on) {
+                player->y = lift_y;
+                player->vy = 0.0f;
+            }
+            if (!lift_on && on) {
                 /* At the end of its run: the door it serves takes him on (100's into 137 is a thin box beside it). */
                 int k;
                 for (k = 0; k < rooms[mission_room].door_count; ++k) {
@@ -4106,21 +4139,49 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         }
         stage_set_lift(lift_y - lift->low);
     }
+    if (pad_flight && room_number(mission_room) == 119) {
+        /* The scripted arc guides him across the shaft to the next pod's landing point. */
+        float t = fminf(highfly_hop.elapsed + dt, highfly_hop.duration);
+        float f = t / highfly_hop.duration;
+        float travel = f * f * (3.0f - 2.0f * f);
+        highfly_hop.elapsed = t;
+        player->x = highfly_hop.from[0] + (highfly_hop.to[0] - highfly_hop.from[0]) * travel;
+        player->y = highfly_hop.from[1] + t * (highfly_hop.up - 0.5f * PLAYER_GRAVITY * t);
+        player->z = highfly_hop.from[2] + (highfly_hop.to[2] - highfly_hop.from[2]) * travel;
+        player->vy = highfly_hop.up - PLAYER_GRAVITY * t;
+        player->on_ground = t >= highfly_hop.duration;
+        if (player->on_ground) {
+            player->y = highfly_hop.to[1];
+            player->vy = 0.0f;
+            player->free_fall = 0;
+            pad_flight = 0;
+        }
+    }
     for (i = 0; i < ROOM_CATAPULT_COUNT; ++i) {
         /* A super jump pad (CStageSetCatapult): landing on it throws Dante up to the next pad, 3000 above, or from
          * the last one to the top level's door [approximation: the game throws him straight up beside the side
          * passages; the arc and its height aren't decoded]. */
         const RoomCatapult *c = &room_catapults[i];
         float tx, ty, tz, rise, up, fall, t, dx = player->x - c->x, dz = player->z - c->z;
-        int k;
-        if (c->room != mission_room || !player->on_ground || fabsf(player->y - c->y) > 40.0f) continue;
-        if (fabsf(dx) > c->half || fabsf(dz) > c->half) continue;
+        int k, next_pad = 0, first_pod_jump;
+        if (c->room != mission_room) continue;
+        /* The first High-fly pod sits behind a lip. Accept a jump into its near edge so the lip's collision
+         * cannot stop Dante just before he reaches the pad's floor. */
+        first_pod_jump = room_number(mission_room) == 119 && c->y < 500.0f
+            && !player->on_ground && (player->air_kind == AIR_JUMP || player->air_kind == AIR_HIKE)
+            && player->y >= c->y - 250.0f && player->y <= c->y + 40.0f && dx * dx + dz * dz < 175.0f * 175.0f;
+        if (!first_pod_jump && (!player->on_ground || fabsf(player->y - c->y) > 40.0f
+            || fabsf(dx) > c->half || fabsf(dz) > c->half)) continue;
         tx = c->x; ty = c->y + 3000.0f; tz = c->z;
         for (k = 0; k < ROOM_CATAPULT_COUNT; ++k)
             if (room_catapults[k].room == c->room && room_catapults[k].y > c->y + 1000.0f && room_catapults[k].y < c->y + 4000.0f) {
                 tx = room_catapults[k].x; ty = room_catapults[k].y; tz = room_catapults[k].z;
+                next_pad = 1;
             }
-        if (ty == c->y + 3000.0f) {
+        if (!next_pad && room_number(mission_room) == 119) {
+            const float *landing = rooms[mission_room].starts[1];
+            tx = landing[0]; ty = landing[1]; tz = landing[2];
+        } else if (!next_pad) {
             /* The last pad: to the top level, where the room's highest door is. */
             const Room *r = &rooms[mission_room];
             for (k = 0; k < r->door_count; ++k) if (r->doors[k].box[1] > c->y + 1000.0f) {
@@ -4131,6 +4192,13 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         up = sqrtf(2.0f * PLAYER_GRAVITY * (rise + 300.0f));
         fall = sqrtf(2.0f * PLAYER_GRAVITY * 300.0f);
         t = (up + fall) / PLAYER_GRAVITY;
+        if (room_number(mission_room) == 119) {
+            highfly_hop.from[0] = player->x; highfly_hop.from[1] = player->y; highfly_hop.from[2] = player->z;
+            highfly_hop.to[0] = tx; highfly_hop.to[1] = ty; highfly_hop.to[2] = tz;
+            highfly_hop.elapsed = 0.0f;
+            highfly_hop.duration = t;
+            highfly_hop.up = up;
+        }
         pad_vx = (tx - player->x) / t;
         pad_vz = (tz - player->z) / t;
         player->vy = up;
@@ -4142,7 +4210,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         pad_flight = 1;
         break;
     }
-    if (pad_flight) {
+    if (pad_flight && room_number(mission_room) != 119) {
         if (player->on_ground) { pad_flight = 0; player->free_fall = 0; }
         else { player->x += pad_vx * dt; player->z += pad_vz * dt; }
     }
@@ -4237,6 +4305,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         return 0;
     }
     if (!held) room_set_cleared(mission_room);
+    if (!held && mission_choice.mission == 15) m15_ambush_cleared();
     if (!held && mission_choice.mission == 18) m18_cleared(room_number(mission_room));
     /* A direct-room audit must finish its requested samples after the last
      * wave dies, without entering the blocking Mission Clear menu or taking
@@ -4280,12 +4349,22 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         }
         return 0; /* The timed ending, not the arena's dummy exit, clears M20. */
     }
+    if (mission_choice.mission == 16 && !held && room_number(mission_room) == 115) {
+        player_own_item(33);   /* Kalina Ann, awarded on arrival in the High-fly Zone. */
+        enter_room(room_named("ROOM_119.BIN"), 0, player, camera);
+        return 0;
+    }
+    if (mission_choice.mission == 16 && room_number(mission_room) == 119
+        && msg_in_area(1, player->x, player->y, player->z)) {
+        door_prompt_time = 1.0f;
+        if (pressed & PSP_CTRL_CIRCLE) return 1;
+    }
     if (info->clear_room == mission_room && (mission_choice.mission != 12 || !item_is(34, 0)) && (mission_choice.mission!=10 || mission10_clear_area(player->x,player->y,player->z)) && ((mission_choice.mission != 9 && mission_choice.mission != 11) || mission_clear_wait > 0.0f || boss_exit_reached(mission_choice.mission, player)) && (mission_choice.mission!=8 || (m8_boss_started && leviathan_boss_dying()))) {
         /* This mission ends with this room's boss. */
         mission_clear_wait += dt;
         return mission_clear_wait > 2.0f;
     }
-    if (!m6 && mission_choice.mission != 14 && mission_choice.mission != 18 && !sm_active() && info->end_room == ROOM_NONE && info->goal_room == ROOM_NONE && info->clear_room == ROOM_NONE) {
+    if (!m6 && mission_choice.mission != 14 && mission_choice.mission != 16 && mission_choice.mission != 18 && !sm_active() && info->end_room == ROOM_NONE && info->goal_room == ROOM_NONE && info->clear_room == ROOM_NONE) {
         mission_clear_wait += dt;
         return mission_clear_wait > 2.0f;
     }
@@ -4310,22 +4389,6 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         if (m6) {
             int next = 0, start = 0;
             if (m6_door_route(room_number(mission_room), i, &next, &start)) {
-                char want[16];
-                snprintf(want, sizeof(want), "ROOM_%03d.BIN", next);
-                if (room_named(want) >= 0) { enter_room(room_named(want), start, player, camera); return 0; }
-            }
-        }
-        if (mission_choice.mission == 19) {
-            int next = 0, start = 0;
-            if (m19_door_route(room_number(mission_room), i, item_state[57] != 0, &next, &start)) {   /* mission19.c */
-                char want[16];
-                snprintf(want, sizeof(want), "ROOM_%03d.BIN", next);
-                if (room_named(want) >= 0) { enter_room(room_named(want), start, player, camera); return 0; }
-            }
-        }
-        if (mission_choice.mission == 17) {
-            int next = 0, start = 0;
-            if (m17_door_route(room_number(mission_room), i, &next, &start)) {   /* mission17.c */
                 char want[16];
                 snprintf(want, sizeof(want), "ROOM_%03d.BIN", next);
                 if (room_named(want) >= 0) { enter_room(room_named(want), start, player, camera); return 0; }
@@ -4387,6 +4450,7 @@ typedef struct { unsigned char mission; short from, to, demo[2]; } TransitDemo;
 static const TransitDemo transit_demos[] = {
     {7, 142, 144, {17, -1}}, {17, 143, 139, {47, -1}}, {19, 408, 421, {52, -1}}, {20, 411, 12, {57, 58}},
     {13, 232, 234, {37, -1}},
+    {16, 115, 119, {45, -1}},
 };
 #define TRANSIT_DEMOS (int)(sizeof(transit_demos) / sizeof(transit_demos[0]))
 static unsigned char transit_demo_played[TRANSIT_DEMOS];
@@ -4435,7 +4499,7 @@ static const short mission_opening_demos[21][3] = {
  * on a movie or no demo. 2: 114 (after movie 320) and 14: 326 are one scene, its city stage baked unsubdivided. */
 static const short mission_clear_demos[21][3] = {
     {-1}, {2, -1}, {114, -1}, {8, -1}, {10, -1}, {-1}, {15, -1}, {-1}, {20, -1}, {24, -1}, {26, -1}, {30, -1}, {35, -1},
-    {-1}, {326, -1}, {42, -1}, {45, -1}, {-1}, {50, -1}, {-1}, {59, 60, -1},
+    {-1}, {326, -1}, {42, -1}, {-1}, {-1}, {50, -1}, {-1}, {59, 60, -1},
 };
 
 static void play_intro(int mission) {
@@ -5199,7 +5263,7 @@ int main(int argc, char *argv[]) {
                 }
                 for (g = 0; g < cmp_goto_count; ++g) {
                     if (cmp_goto[g][0] != frames) continue;
-                    script_at = missions[mission_choice.mission - 1].scripts[mission_choice.difficulty & 1][mission_room].count;
+                    script_at = active_room_script->count;
                     script_wait = 0.0f;
                     enemy_kill_all();
                     enemy_set_count(0, player.x, player.z);
@@ -5570,7 +5634,7 @@ int main(int argc, char *argv[]) {
                 mission_mode && mission_room != ROOM_NONE ? room_number(mission_room) : -1,
                 frames, player.x, player.y, player.z);
             if(mission_mode && mission_room != ROOM_NONE)
-                enemy_audit_script(script_at,missions[mission_choice.mission-1].scripts[mission_choice.difficulty&1][mission_room].count);
+                enemy_audit_script(script_at,active_room_script->count);
         }
         if (input.style >= 0) style_switched = 1;
         if (autotest && frames >= MOVE_TEST_START && frames < 2440 && !player.wall_contact && player.on_ground) {

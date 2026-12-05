@@ -620,11 +620,15 @@ def main() -> None:
     # The room's props (tools/gimmicks.py): breakables and static pieces, one batch per (prop, texture), each
     # breakable's tagged with its number so the runtime can stop drawing it once it's broken. Not floor.
     import gimmicks
-    game_text = next((c for c in stage if c[:6] == b"# GAME"), b"").decode("latin1") if not args.scm else ""
+    game_text = next((c for c in stage if c.lstrip(b"\r\n").startswith(b"# GAME")), b"").decode("latin1") if not args.scm else ""
     # Keyed by the set's place in the room's list: each call parses the text afresh.
     numbers = {s["index"]: n for n, s, *_ in gimmicks.breakables(game_text, stage[5])} if len(stage) > 5 else {}
     for index, tag in gimmicks.story_tags(game_text).items():
         numbers.setdefault(index, tag)
+    if args.slot in (360, 508):   # Mission 16's reward gates use set numbers above the ordinary story tag range.
+        for s in gimmicks.parse_game(game_text):
+            if s["kind"] == "STAY" and s["number"] in (300, 301):
+                numbers[s["index"]] = 224 + s["number"] - 300
     prop_batches = 0
     # A room with a lift also gets its lift drawn from its own model (tagged so the runtime can raise it). Crest
     # switches and seals are baked below, part by part (gimmicks.switches_and_seals).

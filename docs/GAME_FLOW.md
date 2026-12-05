@@ -422,8 +422,9 @@ Knight and Bishop (`docs/CHESS.md`).
 
 In the port (`psp/testroom/mission14.c`): the route plays from 237 to Mission Clear in PPSSPP. Stand-ins: the
 adjudicator takes 20 melee hits of any weapon (no style rank, no Hyper Fist), drawn as a stone block, and takes
-COLLISION 201 with it (`STORY_WALLS`); 236 runs groups 2-6 one after another from the start, its panels stay as the
-stage has them; EST36 uses the Knight; EST37 uses the native Bishop diagonal move, four orbs and heal; the wagon is Mission 11's door from 239 to 240.
+COLLISION 201 with it (`STORY_WALLS`). Hell's Highway uses its EVE areas to move panels 101–118 and start groups
+2–6. Defeating each group raises the corresponding panels, whose collision follows their movement. EST36 uses the
+Knight and EST37 uses the Bishop. The wagon is a direct door from 239 to 240.
 
 ### Mission 15: "The gatecrasher"
 
@@ -455,11 +456,11 @@ the route 222 -> 202 -> 219 -> 200 (portal) -> 219 -> 202 (portal: 1) -> 212 -> 
 -> 208 (53) -> 227 (portal: 0) -> 226 -> 224 (54) -> 226 (portal: 1) -> 211 -> 219 -> the lift -> 106, Mission Clear.
 - The Fallen are their own port (`fallen.c`); Soul Eaters (class 16) are their own port (ENEMY_SOUL).
 - One examine at 219's control sets every fragment held (the port's item use now does that for any spot).
-- 219's lift isn't drawn or ridden: its platform (area 1) is a door into 106's start 3 once the three are set.
-  106 clears as Dante arrives (demo 42 isn't played).
+- 219's lift carries Dante to room 106's door after all three fragments are set. It returns to the bottom if he
+  falls off during the ride. Arrival in 106 starts the mission's clear sequence.
 - 212's portal hangs under its 850 walkway, over a floor the port's collision doesn't have: it can be struck from
   the walkway [approximation].
-- 222's group starts at once, not when Dante reaches the door; 202's return ambush (group 3) isn't run.
+- 222's group starts on entry. Returning from 226 starts 202's group 3 once and holds the exits until it is cleared.
 - No cutscenes or camera events; the portals flash, the doors don't change colour.
 ### Mission 16: "Win or lose"
 
@@ -482,8 +483,8 @@ EST 31 Enigma, EST 32 Blood-goyle, EST 55 class 37 (em034, pack 25: Lady).
 
 In the port: the route plays from 106 to Mission Clear in PPSSPP. Stand-ins and estimates:
 
-- The Golden Sun and the Onyx Moonshard (items 56, 55) use the generic key-item tables (`KEY_ITEMS`, `ITEM_HOLDS`, `ITEM_USES`,
-  `ITEM_GATES` in `gen_rooms.py`) and still lie open: the spheres' puzzles run but don't hold them back yet.
+- The Golden Sun and the Onyx Moonshard appear when their sphere puzzles are solved. Taking either item starts
+  its room's fight. Both items are used in the Sun & Moon Chamber to open the route to Lady.
 - **The hanging spheres** (`psp/testroom/spheres.c`), decoded from the SE executable: CStageSetHang (146, set 150:
   one ball, chain 2500, raised 500 when up, mass 10, down for 1500 frames) and CStageSetHang2 (109, set 150: two
   balls 1000 apart, chain 1100, raised 600, mass 7, down 3000 frames). Each swings on its chain (moved by its
@@ -493,15 +494,14 @@ In the port: the route plays from 106 to Mission Clear in PPSSPP. Stand-ins and 
   of 1200 that wears in steps at 1000, 800, 600, 400 and 200 and breaks below 0 (EventTbl16's flag 35, opening the
   gates to the Onyx Moonshard); 109's two are done when both are down and touch. The port's: plain spheres of 200 cm
   (their EFM meshes' width) and posts for the switches, gravity of 1 cm a frame squared, damage 42 / 84, 109's
-  switch 100 for the ball at z 3050 and 101 for the other [estimates]. Not finished in PPSSPP (109's balls came to
-  450 cm of the 400 that's a touch; 146's shell wore while a standing Dante lost the swinging ball), so the items
-  aren't held back by them. Shots: `analysis/testroom/m16_spheres_146_200.png`, `_700`, `m16_spheres_109b_400.png`.
+  switch 100 for the ball at z 3050 and 101 for the other [estimates]. The swing impulse and touch distance are
+  tuned for the port's gravity. The single sphere keeps its shell damage when it rises after a timeout.
 - **Lady** (em034, GDATA 138, pack 25) has her own model and motions (`lady_boss.c`): she keeps her distance, strafes
   and shoots, lobs grenades that beep and burst, fires Kalina Ann's rocket, and escapes backwards with her repel
   gun when Dante's close. Motions are read from their root paths; timings, damage and health are estimates; her
   guns and shots aren't models.
-- Mission Clear comes as Lady is beaten (`CLEAR_ROOMS`), not by climbing 119. EST36 uses the Knight; EST38 still spawns as a Pawn; The Fallen
-  are Mission 15's (`fallen.c`).
+- Defeating Lady leads to demo 45 and room 119. Dante gets Kalina Ann there and climbs the shaft using the three
+  jump pods. Examining the door at the top clears the mission.
 
 ### Mission 17: "Inner-demons"
 
@@ -523,7 +523,10 @@ Pitch-Black Void -> 141 Skull Spire -> 138 Moonlight Mile -> 143 Dark-pact Chamb
 
 **In the port** (`tools/gen_rooms.py` Mission 17, `psp/testroom/mission17.c`, `docs/DOPPELGANGER_SPEC.md`): the
 route above, start to Mission Clear.
-- 128's God-cubes (STAY sets) aren't moved: the door from 133 brings Dante in at start 2, by door 2 [approximation].
+- The door from 133 enters the God-cube Chamber at its lower start. The cubes use their original motion data and
+  carry Dante through the climb to door 2.
+- `tools/tests/mission17_cubes.scene` enters from 133 and exits into 129 using movement, jumps and door inputs.
+  Run it with `tools/ppsspp_scene.py` using `--mission 17 --room 133 --frames 1860`.
 - 131's red pod throws Dante to its door (the Mission 7 catapults' code).
 - 143's area 0 takes Dante to 139; area 1 is the goal (walk up the slope to it and press O) once 139 is cleared.
 - The Abyss are their own port (ENEMY_ABYSS, its own decision table).
@@ -604,8 +607,9 @@ Rooms 4xx are GDATA 736 + 4 x (n - 400).
 | 421 Forbidden Nirvana | Counter 0: group 0, Arkham (EST 53). Cleared: demo 53 (Vergil), counter 1, group 1: Arkham again. Cleared: demo 328, Mission Clear |
 
 **In the port** (`tools/gen_rooms.py` Mission 19, `psp/testroom/mission19.c`, `docs/ARKHAM_SPEC.md`): 406 -> 405 ->
-404 (take the Samsara) -> 405 (set it at the statue, area 0) -> 408 -> 421, Arkham, to Mission Clear.
-- With the Samsara, 404's door goes straight back to 405's start 0 (the walk back through 403 and 406 is skipped).
+404 (take the Samsara) -> 403 -> 406 -> 405 (set it at the statue, area 0) -> 408 -> 421, Arkham, to Mission Clear.
+- The Samsara opens the mirror at the far end of 404. Return through 403's mirror with its boss doors shut, then
+  use 406's mirror to get back to the statue room.
 - 405's mirrors (SET 444, `CStageSetMirror`; `psp/testroom/mission19.c`): eight (SETs 445-452), one lit green at a time,
   another every 420 frames; only the lit one takes blows (1000 health), each throwing every enemy; two broken and the
   set kills the Abyss, whose spawn records' op 8 (1, 1) bind them to it (no other blow kills them). Stand-ins: the

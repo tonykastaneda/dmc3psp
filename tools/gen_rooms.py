@@ -158,7 +158,7 @@ for _first, _end, _sets in MISSIONS.values():
 FIRST_START = {5: 2, 7: 2, 10: 2, 11: 1, 14: 1}
 # A mission cleared by a room's fight being over (its boss), not a door or an item.
 CLEAR_ROOMS = {5: "121", 7: "144", 8: "302", 9: "210", 10: "211", 11: "217", 13: "234"}   # 9: Nevan (the game then plays demo 24 by 210's door 1)
-OP_SPAWN, OP_WAIT, OP_WAIT_ALIVE, OP_PARAM, OP_SUMMON_LIMIT = range(5)
+OP_SPAWN, OP_WAIT, OP_WAIT_ALIVE, OP_PARAM, OP_SUMMON_LIMIT, OP_WAIT_AREA, OP_MAZE_CLEAR = range(7)
 # Divinity Statues: where the event scripts open the shop (op 7a after examining in an EVE area). Mission 3's
 # is in 13th Avenue, area 0 of room 005's EVE chunk (its four corners average to this). Rooms whose EVE chunk has
 # a statue area (type 5, as 120's Azure Garden) are added from it (parse_shop_area).
@@ -170,9 +170,10 @@ LIFT_TOPS = {"603": 4225.0}
 # Elevators that run both ways in one mission: (mission, low, high, the item that must be used first or -1).
 # Mission 7's: 137's goes down to its door into 100 (at -700) once the Orihalcon powers it; 100's runs from the
 # floor to start 5 (5750), under its door back to 137. The heights are the doors' and starts' [inferred].
-ELEVATORS = {"137": (7, -650.0, -200.0, 43), "100": (7, 0.0, 5750.0, -1)}
+ELEVATORS = {"137": (7, -650.0, -200.0, 43), "100": (7, 0.0, 5750.0, -1),
+             "219": (15, 286.0, 1300.0, -1)}
 # Rooms whose CATAPULT sets (super jump pads) work: 114 Heavenrise Chamber's six, 3000 apart.
-CATAPULT_ROOMS = {"114"}
+CATAPULT_ROOMS = {"114", "119"}
 # A mission that ends on an item instead of a door: room, the item's place (the room's ITM chunk), and the
 # room whose fight must be over first.
 GOALS = {4: ("110", (1517.4, 838.0, 417.3), "111")}
@@ -222,9 +223,7 @@ KEY_ITEMS += [(9, 47, "208", -1)]
 ITEM_HOLDS += [(9, "208", 47)]
 ITEM_USES += [(9, 47, "209", 0)]
 ITEM_GATES += [(9, "209", "210", 47)]
-# Mission 16: the Golden Sun (56) in 109 and the Onyx Moonshard (55) in 146, each starting its room's fight as it's
-# taken; both set at 106's area 1 enable its door 0 (to 107). The puzzles that free them (109's crest switches and
-# hanging sphere, 146's swinging spheres) aren't in: the items simply lie there.
+# Mission 16: taking each sphere puzzle's reward starts its room's fight. Using both in room 106 unlocks room 107.
 KEY_ITEMS += [(16, 56, "109", -1), (16, 55, "146", -1)]
 ITEM_HOLDS += [(16, "109", 56), (16, "146", 55)]
 ITEM_USES += [(16, 56, "106", 1), (16, 55, "106", 1)]
@@ -264,7 +263,6 @@ SLOTS.update({"211": 556, "212": 560, "213": 564, "214": 568, "216": 576, "217":
 MISSIONS[12] = ("217", None, {"214": [1], "213": [0], "212": [2], "211": [0], "216": [2, 3, 4], "228": [0], "448": [1]})
 FIRST_START[12] = 1
 CLEAR_ROOMS[12] = "228"
-CLEAR_ROOMS[16] = "115"   # Lady; the game then plays demo 45 and Dante climbs 119, the High-fly Zone, to its exit
 # 218's door 4 leads to the Jester's second encounter (448, group 1: its spawn record's op 8 (0, 1)); the script
 # disables it once he's beaten (flag 4).
 # 240's door into the ride (216) is a box the wagon carries Dante into: here, a box on the wagon at start 0.
@@ -288,9 +286,7 @@ CLEAR_ROOMS[15] = "106"   # demo 42 plays in 106's area 0, a few steps from wher
 KEY_ITEMS += [(15, 52, "213", -1), (15, 53, "208", -1), (15, 54, "224", -1)]
 ITEM_USES += [(15, 52, "219", 0), (15, 53, "219", 0), (15, 54, "219", 0)]
 ITEM_GATES += [(15, "219", "106", 52), (15, "219", "106", 53), (15, "219", "106", 54)]
-# 219's lift (gimmick 100, its platform area 1, not in the collision) carries Dante up to door 4 (into 106, start 3):
-# here a box over the platform at floor level [approximation: the ride up isn't shown].
-EXTRA_DOORS["219"] = [((2497.0, 1.0, 2107.0, 390.0, 400.0, 213.0), "106", 3, 15, 15)]
+# Room 219's lift is generated from set 100 and uses its authored door 4 at the top.
 
 # ---- Mission 17, "Inner-demons", from EventTbl17 (GDATA 255; docs/GAME_FLOW.md). After demo 46 it starts in 133 at
 # start 1 -> 128 God-cube Chamber (its cubes up to door 2) -> 129 Tri-sealed Antechamber -> 132 Trial of Wisdom (group 0:
@@ -318,6 +314,10 @@ CLEAR_ROOMS[19] = "421"
 KEY_ITEMS += [(19, 57, "404", -1)]
 ITEM_USES += [(19, 57, "405", 0)]
 ITEM_GATES += [(19, "405", "408", 57)]   # area 1's floor is the slope at 4185
+# The mirror positions are the rooms' GATE sets. Their trigger boxes begin on the corresponding walkable floors.
+EXTRA_DOORS["404"] = [((2395.6, 0.0, 940.6, 400.0, 800.0, 400.0), "403", 1, 19, 19)]
+EXTRA_DOORS["403"] = [((4150.0, 3980.0, 1225.0, 300.0, 800.0, 300.0), "406", 0, 19, 19)]
+EXTRA_DOORS["406"] = [((2500.0, 0.0, 2200.0, 400.0, 800.0, 240.0), "405", 0, 19, 19)]
 # Seals a room's crest switch takes down (CStageSetSwitch / CStageSetSeal, docs/BAR_CRANK_SPEC.md): EventTbl03
 # room 3 binds switch 100 to flag 32 and puts seal 200, blue, on door 1 (to 004). (mission, room, switch set,
 # seal set, the door's next room, colour 0 red / 1 blue / 2 purple.)
@@ -637,6 +637,19 @@ def compile_script(groups, wanted, difficulty, group_delays=None):
     return out
 
 
+def compile_room_script(mission, room, groups, wanted, difficulty):
+    if (mission, room) == (14, "236"):
+        ops = []
+        for group in wanted:
+            ops.append((OP_WAIT_AREA, group + 14, 0, 0, 0))
+            ops.extend(compile_script(groups, [group], difficulty))
+            ops.append((OP_WAIT_ALIVE, 0, 0, 0, 0))
+            ops.append((OP_MAZE_CLEAR, group, 0, 0, 0))
+        return ops
+    delays = {1: 40, 3: 30} if mission == 2 else {1: 60} if (mission, room) == (11, "216") else None
+    return compile_script(groups, wanted, difficulty, delays)
+
+
 # Append after the story and secret mission room lists; preserve their indices.
 SLOTS.update({str(n): 736 + 4 * (n - 400) for n in range(423, 447)})
 MISSIONS[21] = ("423", None, {})  # Palace's dynamic EST groups are selected by bloody_palace.c.
@@ -691,7 +704,7 @@ def main():
             entry = afs.entries[slot + 1]
             data = pac_entries(iso.read_file("GDATA.AFS", entry["offset"], entry["size"]))
             stage = pac_entries(iso.read_file("GDATA.AFS", afs.entries[slot]["offset"], afs.entries[slot]["size"]))
-            game = next((c for c in stage if c[:6] == b"# GAME"), b"").decode("latin1").replace("\r", "")
+            game = next((c for c in stage if c.lstrip(b"\r\n").startswith(b"# GAME")), b"").decode("latin1").replace("\r", "")
             doors = parse_doors(data[0].decode("latin1").replace("\r", ""))
             # An extra door may name the missions it's for: (box, next, start[, first mission, last mission]).
             doors += [dict(box=list(e[0]), next=e[1], start=e[2], press=False, low=e[3] if len(e) > 3 else 0,
@@ -712,7 +725,12 @@ def main():
             # Lady's five perch crosspieces are STAY boxes, not HITS floors.
             # Enable their own authored colliders, not all STAY camera volumes.
             perch_sets = (47, 51, 55, 59, 63) if name == "115" else ()
-            rooms[name]["boxes"] = gimmicks.collision_boxes(game, tags)
+            stay_numbers = set()
+            if name == "236":
+                panels = [s for s in gimmicks.parse_game(game) if s["kind"] == "STAY" and 101 <= s["number"] <= 118]
+                tags.update({s["index"]: gimmicks.story_tag(s) for s in panels})
+                stay_numbers.update(s["number"] for s in panels)
+            rooms[name]["boxes"] = gimmicks.collision_boxes(game, tags, stay_numbers=stay_numbers)
             if perch_sets:
                 authored = gimmicks.collision_boxes(game, tags, stay_numbers=perch_sets)
                 # Negative tag: permanent structural box whose top is walkable.
@@ -752,7 +770,7 @@ def main():
              "typedef struct { short room; float x, z, yaw, half_x, half_z, low, high, switch_pos[3]; short mission, need_item; } RoomLift;",
              "typedef struct { short room; float x, y, z, half; } RoomCatapult;",
              "#define ROOM_NONE (-1)",
-             "enum { ROOM_OP_SPAWN, ROOM_OP_WAIT, ROOM_OP_WAIT_ALIVE, ROOM_OP_PARAM, ROOM_OP_SUMMON_LIMIT };",
+             "enum { ROOM_OP_SPAWN, ROOM_OP_WAIT, ROOM_OP_WAIT_ALIVE, ROOM_OP_PARAM, ROOM_OP_SUMMON_LIMIT, ROOM_OP_WAIT_AREA, ROOM_OP_MAZE_CLEAR };",
              f"#define MISSION_COUNT {max(MISSIONS)}",
              f"#define MISSION_PRESENT_MASK 0x{sum(1 << (m - 1) for m in MISSIONS):x}u"]
     for name in names:
@@ -771,13 +789,20 @@ def main():
     for mission, (first, end, sets) in MISSIONS.items():
         for room, wanted in sets.items():
             for difficulty in (0, 1):
-                ops = compile_script(rooms[room]["groups"], wanted, difficulty, {1: 40, 3: 30} if mission == 2 else {1: 60} if (mission, room) == (11, "216") else None)   # 216: group 1 once group 0 is down (EventTbl11), then its 60
+                ops = compile_room_script(mission, room, rooms[room]["groups"], wanted, difficulty)
                 print(f"mission {mission} {'EN'[difficulty]} room {room} groups {wanted}: {len(ops)} ops, "
                       f"{sum(1 for o in ops if o[0] == OP_SPAWN)} spawns")
                 lines.append(f"static const RoomOp m{mission}_{difficulty}_{room}_ops[] = {{" +
                              ",".join("{%d,%d,%d,%d,%d}" % o for o in ops or [(0, 0, 0, 0, 0)]) + "};")
                 if not ops:
                     lines[-1] = lines[-1].replace("{{0,0,0,0,0}}", "{{0,0,0,0,0}}")
+    for difficulty in (0, 1):
+        ops = compile_script(rooms["202"]["groups"], [3], difficulty)
+        lines.append(f"static const RoomOp m15_return_202_{difficulty}[] = {{" +
+                     ",".join("{%d,%d,%d,%d,%d}" % op for op in ops) + "};")
+    lines.append("static const RoomScript m15_return_202[] = {" + ",".join(
+        f"{{{name},sizeof({name})/sizeof(RoomOp)}}" for name in ("m15_return_202_0", "m15_return_202_1")
+    ) + "};")
     gates = [(m, index[r], int(n), index.get(need, 99)) for m, r, n, need in GATES if r in index]
     lines.append(f"#define DOOR_GATE_COUNT {len(gates)}")
     lines.append("static const DoorGate door_gates[] = {" + ",".join("{%d,%d,%d,%d}" % g for g in gates) + "};")
@@ -962,7 +987,7 @@ def main():
         for difficulty in (0, 1):
             cells = []
             for name in names:
-                if name in sets and compile_script(rooms[name]["groups"], sets[name], difficulty):
+                if name in sets and compile_room_script(mission, name, rooms[name]["groups"], sets[name], difficulty):
                     v = f"m{mission}_{difficulty}_{name}_ops"
                     cells.append(f"{{{v},(short)(sizeof({v})/sizeof(RoomOp))}}")
                 else:

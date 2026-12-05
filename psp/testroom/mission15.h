@@ -6,7 +6,9 @@
  * works only once 200's has been struck (flag 2). Rooms are given by their numbers. */
 
 void m15_reset(void);
-void m15_enter(int room);
+void m15_enter(int room, int previous);
+int m15_return_ambush(void);
+void m15_ambush_cleared(void);
 void m15_update(float dt);
 /* A melee hit's frame. */
 void m15_hit(float x, float y, float z, float yaw, float reach);

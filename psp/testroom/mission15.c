@@ -29,13 +29,27 @@ static const Portal portals[] = {
 #define PORTAL_WAIT 120.0f   /* [estimate] the script's camera event (about 2 s) before another strike counts */
 
 static int room_now, counter, lit_200, struck;
+static int return_ambush_started, return_ambush_cleared;
 static float wait;
 
-void m15_reset(void) { room_now = 0; counter = 0; lit_200 = 0; struck = 0; wait = 0.0f; }
-void m15_enter(int room) { room_now = room; wait = 0.0f; }
+void m15_reset(void) {
+    room_now = counter = lit_200 = struck = 0;
+    return_ambush_started = return_ambush_cleared = 0;
+    wait = 0.0f;
+}
+
+void m15_enter(int room, int previous) {
+    room_now = room;
+    wait = 0.0f;
+    if (room == 202 && previous == 226) return_ambush_started = 1;
+}
+
+int m15_return_ambush(void) { return room_now == 202 && return_ambush_started && !return_ambush_cleared; }
+void m15_ambush_cleared(void) { if (m15_return_ambush()) return_ambush_cleared = 1; }
 void m15_update(float dt) { if (wait > 0.0f) wait -= dt * 60.0f; }
 void m15_status(char *out, int size) {
-    snprintf(out, size, "m15 room=%d counter=%d portal200=%d struck=%d", room_now, counter, lit_200, struck);
+    snprintf(out, size, "m15 room=%d counter=%d portal200=%d struck=%d ambush=%d/%d", room_now, counter, lit_200,
+             struck, return_ambush_started, return_ambush_cleared);
 }
 
 void m15_hit(float x, float y, float z, float yaw, float reach) {

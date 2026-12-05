@@ -641,7 +641,14 @@ static void closest_on_triangle(const float *p, const float *a, const float *b, 
 #define STAGE_BOX_MAX 96
 static struct { float x, y, z, hx, hy, hz, c, s; int tag; } boxes[STAGE_BOX_MAX];
 static int box_count;
-void stage_clear_boxes(void) { box_count = 0; }
+static float box_raise[256];
+void stage_clear_boxes(void) { box_count = 0; memset(box_raise, 0, sizeof box_raise); }
+
+void stage_raise_group(int tag, float raise) {
+    if (tag <= 0 || tag >= 256) return;
+    stage_set_group_pose(tag, 0.0f, 0.0f, 0.0f, raise);
+    box_raise[tag] = raise;
+}
 void stage_add_box(float x, float y, float z, float hx, float hy, float hz, float yaw, int tag) {
     if (box_count >= STAGE_BOX_MAX) return;
     boxes[box_count].x = x; boxes[box_count].y = y; boxes[box_count].z = z;
@@ -656,8 +663,13 @@ static int collide_boxes(float *x, float *z, float y, float radius) {
     int i, moved = 0;
     for (i = 0; i < box_count; ++i) {
         float dx = *x - boxes[i].x, dz = *z - boxes[i].z, lx, lz, qx, qz, ex, ez, d2;
-        if (boxes[i].tag > 0 && boxes[i].tag < 256 && group_hidden[boxes[i].tag]) continue;
-        if (y + 160.0f < boxes[i].y - boxes[i].hy || y + 20.0f > boxes[i].y + boxes[i].hy) continue;
+        int tag = boxes[i].tag;
+        float centre_y = boxes[i].y;
+        if (tag > 0 && tag < 256) {
+            if (group_hidden[tag]) continue;
+            centre_y += box_raise[tag];
+        }
+        if (y + 160.0f < centre_y - boxes[i].hy || y + 20.0f > centre_y + boxes[i].hy) continue;
         lx = boxes[i].c * dx - boxes[i].s * dz;
         lz = boxes[i].s * dx + boxes[i].c * dz;
         if (fabsf(lx) >= boxes[i].hx + radius || fabsf(lz) >= boxes[i].hz + radius) continue;

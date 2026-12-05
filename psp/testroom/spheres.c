@@ -20,10 +20,9 @@
  * The port's: the balls are plain spheres of 200 cm (their EFM meshes' width) on a line for the chain (their EFM models and the shell's
  * pieces aren't drawn), and the switches small posts; the acceleration is gravity of 1 cm a frame squared (the up
  * state's own pull; the set's acceleration isn't read); the damage is the port's 42 a light hit and 84 a heavy one;
- * 109's switch 100 lowers the ball by it (z 3050) and 101 the other. The items aren't held back by the puzzles
- * yet (they lie open, as before): in PPSSPP the balls came within 450 cm of the 400 that's a touch in 109, and
- * 146's shell wore but a standing Dante lost the ball as it swung, so it's not shown that the estimated gravity and
- * damage let a player finish them. The gates (300, 301) stay as they're drawn. */
+ * 109's switch 100 lowers the ball by it (z 3050) and 101 the other. Impulse is tuned for the approximate gravity:
+ * the paired balls settle before striking, and have a small contact allowance for their approximate swing.
+ * The single shell stays closer and keeps its damage if the player has to lower it again. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,9 +30,12 @@
 #include <pspgum.h>
 
 #include "spheres.h"
+#include "stage.h"
 
 #define BALL_RADIUS 200.0f   /* the balls' EFM meshes span x and z +-200 */
+#define PAIR_CONTACT 430.0f
 #define SHELL 1200.0f
+#define SHELL_HIT_SCALE 1.5f   /* the port's sword damage is in different units from the shell's */
 enum { ST_RISING = 1, ST_UP = 2, ST_DOWN = 3, ST_DONE = 4 };
 typedef struct {
     float anchor[3], base_y, pos[3], vel[3];
@@ -43,7 +45,12 @@ typedef struct {
 } Ball;
 static Ball balls[2];
 static int count, room_on = -1, worn, solved146, solved109, hits;
-static float closest = 1.0e9f;   /* tests: the nearest the two balls have come */
+static float closest, carry;
+
+static void open_reward(void) {
+    stage_hide_group(224);
+    if (room_on == 146) stage_hide_group(225);
+}
 
 static void ball_init(Ball *b, float x, float y, float z, float length, float distance, float mass, float time,
                       float sx, float sy, float sz, int done) {
@@ -61,6 +68,9 @@ void spheres_reset(void) { solved146 = solved109 = 0; }
 
 void spheres_enter(int room) {
     room_on = room; count = 0; worn = 0;
+    closest = 1.0e9f;
+    carry = 0.0f;
+    hits = 0;
     if (room == 146) {
         /* SET 150 HANG: pos 2400, 2800, 2900; length 2500, distance 500, math 10, time 1500. Switch 100 at
          * (2500, 145, 3775). */
@@ -73,6 +83,7 @@ void spheres_enter(int room) {
         ball_init(&balls[1], 2500.0f, 1400.0f, 4050.0f, 1100.0f, 600.0f, 7.0f, 3000.0f, 3050.0f, 200.0f, 3900.0f, solved109);
         count = 2;
     }
+    if ((room == 109 && solved109) || (room == 146 && solved146)) open_reward();
 }
 
 int spheres_solved(int room) { return room == 146 ? solved146 : room == 109 ? solved109 : 1; }
@@ -92,14 +103,14 @@ static void step(Ball *b) {
         if (b->anchor[1] > b->base_y) b->anchor[1] -= 20.0f;
         else {
             b->anchor[1] = b->base_y;
-            if (!b->kicked) { b->vel[0] += 3.0f; b->vel[2] += 3.0f; b->kicked = 1; }
+            if (worn && !b->kicked) { b->vel[0] += 3.0f; b->vel[2] += 3.0f; b->kicked = 1; }
         }
         if ((b->timer -= 1.0f) < 0.0f) { b->kicked = 0; b->state = ST_RISING; }
         break;
     case ST_RISING:
     case ST_DONE:
         if (b->anchor[1] < b->base_y + b->distance) b->anchor[1] += 10.0f;
-        else { b->anchor[1] = b->base_y + b->distance; if (b->state == ST_RISING) { b->state = ST_UP; if (worn) b->shell = SHELL; } }
+        else { b->anchor[1] = b->base_y + b->distance; if (b->state == ST_RISING) b->state = ST_UP; }
         break;
     }
     for (k = 0; k < 3; ++k) b->pos[k] += b->vel[k];
@@ -115,7 +126,6 @@ static void step(Ball *b) {
 }
 
 void spheres_update(float dt) {
-    static float carry;
     int i;
     if (!count) return;
     carry += dt * 60.0f;
@@ -125,9 +135,11 @@ void spheres_update(float dt) {
         for (i = 0; i < count; ++i) step(&balls[i]);
         if (count == 2 && balls[0].state == ST_DOWN && balls[1].state == ST_DOWN) {
             float dx = balls[0].pos[0] - balls[1].pos[0], dy = balls[0].pos[1] - balls[1].pos[1], dz = balls[0].pos[2] - balls[1].pos[2];
-            if (sqrtf(dx * dx + dy * dy + dz * dz) < closest) closest = sqrtf(dx * dx + dy * dy + dz * dz);
-            if (dx * dx + dy * dy + dz * dz < (2.0f * BALL_RADIUS) * (2.0f * BALL_RADIUS)) {
+            float distance = sqrtf(dx * dx + dy * dy + dz * dz);
+            if (distance < closest) closest = distance;
+            if (distance < PAIR_CONTACT) {
                 finish(&balls[0]); finish(&balls[1]); solved109 = 1;   /* knocked together */
+                open_reward();
             }
         }
     }
@@ -154,11 +166,16 @@ void spheres_hit(float x, float y, float z, float yaw, float reach, int heavy) {
         if (len > 1.0f && (d[0] * fx + d[2] * fz) / len < 0.0f) continue;   /* in front of him */
         len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (len < 1.0f) continue;
-        b->vel[0] += damage * d[0] / len / b->mass;
-        b->vel[1] += damage * d[1] / len / b->mass / 2.0f;
-        b->vel[2] += damage * d[2] / len / b->mass;
+        float impulse = damage / len / b->mass * (worn ? 0.55f : 3.0f);
+        b->vel[0] += impulse * d[0];
+        b->vel[1] += impulse * d[1] * 0.5f;
+        b->vel[2] += impulse * d[2];
         ++hits;
-        if (worn && (b->shell -= damage) < 0.0f) { finish(b); solved146 = 1; }
+        if (worn && (b->shell -= damage * SHELL_HIT_SCALE) <= 0.0f) {
+            finish(b);
+            solved146 = 1;
+            open_reward();
+        }
     }
 }
 

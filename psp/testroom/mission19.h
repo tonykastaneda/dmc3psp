@@ -2,8 +2,7 @@
 #define DMC3PSP_TESTROOM_MISSION19_H
 /* Mission 19, "Forces collide": what EventTbl19 adds to the rooms main.c runs (docs/GAME_FLOW.md). Rooms by number. */
 
-/* Leaving a room by one of its doors: returns 1 if Mission 19 sends it elsewhere. */
-int m19_door_route(int room, int door, int has_samsara, int *next_room, int *start);
+int m19_door_shut(int room, int destination, int press, int has_samsara);
 
 /* 404's hourglass (mission19.c): stopped = the room's fight is over or the Samsara is taken. */
 void m19_enter(int room, int stopped);

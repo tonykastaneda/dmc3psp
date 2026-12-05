@@ -16,13 +16,6 @@ static int inside(const float q[4][2], float x, float z) {
 
 void m17_reset(void) {}
 
-/* 128, the God-cube Chamber: its door 2, into 129, is reached by climbing the cubes (STAY sets the port doesn't
- * move): Dante comes into 128 at start 2, by that door, instead of start 0 [approximation]. */
-int m17_door_route(int room, int door, int *next_room, int *start) {
-    if (room == 133 && door == 0) { *next_room = 128; *start = 2; return 1; }
-    return 0;
-}
-
 int m17_move(int room, float x, float y, float z, int boss_beaten, int *next_room, int *start) {
     if (room == 143 && !boss_beaten && y > 3101.0f - 100.0f && inside(area0, x, z)) { *next_room = 139; *start = 0; return 1; }
     return 0;

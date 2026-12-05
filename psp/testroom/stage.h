@@ -46,6 +46,8 @@ void stage_set_object_hidden(int number, int hidden);
 void stage_set_lift(float raise);
 /* Rigid story-piece pose, about a world-space XZ pivot. Loading resets it. */
 void stage_set_group_pose(int tag,float px,float pz,float yaw,float raise);
+/* Raise a tagged stage batch and its authored collision boxes together. */
+void stage_raise_group(int tag, float raise);
 /* A full pose about pivot: moved by move, turned by turn (radians, Rz * Ry * Rx). Loading resets it. */
 void stage_set_group_motion(int tag, const float pivot[3], const float move[3], const float turn[3]);
 /* The same, then scaled by scale about pivot2 first (the sand in Mission 19's hourglass). */

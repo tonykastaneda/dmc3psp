@@ -76,29 +76,42 @@ void blocks_enter(int room) {
 
 int blocks_active(void) { return on; }
 
+static int block_top_at(int i, float x, float z, float *top) {
+    const BlockSet *b = &block_sets[i];
+    if (b->room != room_on) return 0;
+    float dx = x - now_c[i][0], dz = z - now_c[i][2], c = cosf(yaw_now[i]), s = sinf(yaw_now[i]);
+    float lx = c * dx - s * dz, lz = s * dx + c * dz;
+    if (fabsf(lx) > b->half[0] || fabsf(lz) > b->half[2]) return 0;
+    *top = now_c[i][1] + b->half[1];
+    return 1;
+}
+
 void blocks_update(float dt, float *x, float *y, float *z, int on_ground) {
     float before[3], yaw_before = 0.0f;
-    int k, was = on_ground ? riding : -1;
+    float support_y = -1.0e30f;
+    int k;
     if (!on) return;
-    if (was >= 0) { for (k = 0; k < 3; ++k) before[k] = now_c[was][k]; yaw_before = yaw_now[was]; }
-    clock_ += dt * 60.0f;
-    pose_all();
-    if (was >= 0) {
-        /* Carried: his place relative to the block, moved and turned (about y) with it. */
-        float dx = *x - before[0], dz = *z - before[2], a = yaw_now[was] - yaw_before, c = cosf(a), s = sinf(a);
-        *x = now_c[was][0] + c * dx + s * dz;
-        *z = now_c[was][2] - s * dx + c * dz;
-        *y += now_c[was][1] - before[1];
-        ++rides;
-    }
-    /* What he's standing on now, for the next frame. */
+    /* Resolve support against the same pose the player's movement used this frame. */
     riding = -1;
     for (k = 0; on_ground && k < BLOCK_SET_COUNT; ++k) {
-        const BlockSet *b = &block_sets[k];
-        if (b->room != room_on) continue;
-        float dx = *x - now_c[k][0], dz = *z - now_c[k][2], c = cosf(yaw_now[k]), s = sinf(yaw_now[k]);
-        float lx = c * dx - s * dz, lz = s * dx + c * dz, top = now_c[k][1] + b->half[1];
-        if (fabsf(lx) <= b->half[0] && fabsf(lz) <= b->half[2] && fabsf(*y - top) < 40.0f) riding = k;
+        float top;
+        if (!block_top_at(k, *x, *z, &top) || fabsf(*y - top) >= 40.0f || top <= support_y) continue;
+        support_y = top;
+        riding = k;
+    }
+    if (riding >= 0) {
+        memcpy(before, now_c[riding], sizeof before);
+        yaw_before = yaw_now[riding];
+    }
+    clock_ += dt * 60.0f;
+    pose_all();
+    if (riding >= 0) {
+        /* Carried: his place relative to the block, moved and turned (about y) with it. */
+        float dx = *x - before[0], dz = *z - before[2], a = yaw_now[riding] - yaw_before, c = cosf(a), s = sinf(a);
+        *x = now_c[riding][0] + c * dx + s * dz;
+        *z = now_c[riding][2] - s * dx + c * dz;
+        *y += now_c[riding][1] - before[1];
+        ++rides;
     }
 }
 
@@ -107,11 +120,8 @@ int blocks_floor(float x, float y, float z, float step, float *out) {
     float best = -1.0e30f;
     if (!on) return 0;
     for (i = 0; i < BLOCK_SET_COUNT; ++i) {
-        const BlockSet *b = &block_sets[i];
-        if (b->room != room_on) continue;
-        float dx = x - now_c[i][0], dz = z - now_c[i][2], c = cosf(yaw_now[i]), s = sinf(yaw_now[i]);
-        float lx = c * dx - s * dz, lz = s * dx + c * dz, top = now_c[i][1] + b->half[1];
-        if (fabsf(lx) > b->half[0] || fabsf(lz) > b->half[2]) continue;
+        float top;
+        if (!block_top_at(i, x, z, &top)) continue;
         if (top > y + step + 60.0f || top <= best) continue;
         best = top; found = 1;
     }
