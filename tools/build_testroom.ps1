@@ -117,6 +117,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Build "SFX_W9.BIN")
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_sfx.py"), $Iso.FullName, "--output", $Build, "--header", (Join-Path $Generated "sfx_runtime.h"))
 }
 
+# A seal's hand (tools/prepare_seal_hand.py).
+if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "seal_hand_runtime.h")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_seal_hand.py")).LastWriteTime -gt
+    (Get-Item -LiteralPath (Join-Path $Generated "seal_hand_runtime.h")).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_seal_hand.py"), $Iso.FullName, "--output", $Generated)
+}
+
 # The Jester's bomb and hand (tools/prepare_jester_props.py).
 if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "jester_props_runtime.h")) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_jester_props.py")).LastWriteTime -gt

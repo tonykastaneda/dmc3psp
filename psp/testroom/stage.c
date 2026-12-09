@@ -265,6 +265,14 @@ static void bind_texture(const TexEntry *t) {
     sceGuTexFlush();
 }
 
+/* The room's texture `index` (the disc's order, kept by prepare_stage.py), for a model drawn with the room's own
+ * textures (a seal's hand). 0 if there's no such texture. */
+int stage_bind_texture(int index) {
+    if (!header || index < 0 || (unsigned int)index >= header->textures) return 0;
+    bind_texture(&((const TexEntry *)(blob + header->tex_table))[index]);
+    return 1;
+}
+
 /* Clip-space transform for culling: view * projection, read back from GUM. */
 static ScePspFMatrix4 cull_view, cull_proj;
 static int stage_chunks_drawn;

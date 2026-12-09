@@ -103,7 +103,10 @@ boxes are solid in the port (`collision_boxes`). Nothing has to be added for the
 - **Seal board, model 17:** an SCM with 50 triangles, flat in local XY at z = 0. It spans x ±154.8 and
   y −218.1..203.7, with full 0..1 UVs on texture 14 and white vertices. In the world it covers x 2145..2455 and
   y −98..324 in the plane z = 1741.
-- **Seal hand, model 16:** an EFM (effect model) with a motion PAC in slot 1. The port has no EFM support.
+- **Seal hand, model 16:** an EFM (effect model) with a motion PAC in slot 1: an 18-bone hand laid out as a MOD (1114
+  vertices, 860 triangles) and one MOT (frames 1-100). Every room's copy is the same mesh and motion, only its texture
+  index differs, and that is always the room's board texture. The port draws it (`tools/prepare_seal_hand.py`,
+  `psp/testroom/gimmick_models.c`): skinned on its rig, tinted and blended as the board is.
 - **Shotgun, model 18:** an SCM, 282 triangles, about 10 × 22 × 73.
 
 ---

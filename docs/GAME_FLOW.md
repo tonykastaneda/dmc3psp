@@ -768,7 +768,8 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
 ## Next steps, in order
 
 1. The Greed's coffin flight and summon variants.
-2. The seals' hands (EFM bmodel 16 and its motion, FUN_0031d4b0) and the boards' random shimmer (FUN_0031c390).
+2. The seal boards' random shimmer (FUN_0031c390: a texture offset wandering on a 5-15 circle, SLUS_209.64
+   func_00312a50; its units aren't known yet). The hands are in (`prepare_seal_hand.py`, `gimmick_models.c`).
 3. Boss fidelity improvements, listed in CERBERUS_SPEC.md and VANGUARD_SPEC.md.
 4. Enemy health and Dante's damage from the game, then dying and Game Over.
 5. Result screen values and ranks.

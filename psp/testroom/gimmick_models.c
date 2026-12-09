@@ -11,25 +11,33 @@
 #include "stage.h"
 
 #define GIM_MAX 24
-typedef struct { short kind, number, tag, attached, door; float o[3], r[9]; } Gim;
+/* hand: a seal's hand texture (the room's, -1 none); shown: the board's alpha as last drawn; hand_frame: its motion's
+ * frame while it's out (0 in); hand_rest: frames before it can come out again. */
+typedef struct {
+    short kind, number, tag, attached, door, hand, colour;
+    float o[3], r[9];
+    float shown, hand_frame, hand_rest;
+} Gim;
 static Gim gims[GIM_MAX];
 static int gim_count;
 
 void gim_clear(void) { gim_count = 0; }
 
-void gim_add(int kind, int number, int tag, int attached, int door, const float o[3], const float r[9]) {
+void gim_add(int kind, int number, int tag, int attached, int door, int hand, const float o[3], const float r[9]) {
     Gim *g;
     int p;
     if (gim_count >= GIM_MAX) return;
     g = &gims[gim_count++];
+    memset(g, 0, sizeof *g);
     g->kind = (short)kind; g->number = (short)number; g->tag = (short)tag; g->attached = (short)attached; g->door = (short)door;
+    g->hand = (short)hand;
     memcpy(g->o, o, sizeof g->o);
     memcpy(g->r, r, sizeof g->r);
     if (kind == GIM_SEAL) stage_set_group_mode(tag, 3);   /* drawn by gim_seal_draw only */
     else if (attached) for (p = 0; p < GIM_SWITCH_PARTS; ++p) stage_set_group_mode(tag + p, 2);   /* until placed */
 }
 
-static const Gim *find(int kind, int number) {
+static Gim *find(int kind, int number) {
     int i;
     for (i = 0; i < gim_count; ++i) if (gims[i].kind == kind && gims[i].number == number) return &gims[i];
     return 0;
@@ -113,22 +121,176 @@ void gim_switch_hide(int number, int hidden) {
 
 /* FUN_0031d270: the board's colour, alpha up to 0x40 (half, the PS2's 0x80 being whole). Its random shimmer
  * (FUN_0031c390) is the caller's. */
-void gim_seal_draw(int number, int colour, float alpha) {
-    static const unsigned char tint[3][3] = {{0x80, 0x02, 0x10}, {0x30, 0x40, 0x80}, {0x80, 0x00, 0x80}};
-    const Gim *g = find(GIM_SEAL, number);
-    const unsigned char *t;
-    unsigned int src, dst, k, c[3], d;
-    if (!g || alpha <= 0.004f) return;
-    if (alpha > 1.0f) alpha = 1.0f;
-    t = tint[colour >= 0 && colour <= 2 ? colour : 0];
+/* FUN_0031d270 (SLUS_209.64 func_00313930): the colour's tint, R G B, for the board and its hand. */
+static const unsigned char board_tint[3][3] = {{0x80, 0x02, 0x10}, {0x30, 0x40, 0x80}, {0x80, 0x00, 0x80}};
+static const unsigned char hand_tint[3][3] = {{0x60, 0x02, 0x10}, {0x30, 0x40, 0x80}, {0x80, 0x00, 0x80}};
+/* The blend the game's alpha up to 0x40 gives: src * tint * alpha + dst * (1 - alpha / 2), as fixed colours. */
+static void seal_blend(const unsigned char t[3], float alpha, unsigned int *src, unsigned int *dst) {
+    unsigned int k, c[3], d;
     for (k = 0; k < 3; ++k) {
-        unsigned int v = (unsigned int)((float)t[k] * 2.0f * 0.5f * alpha);
+        unsigned int v = (unsigned int)((float)t[k] * alpha);
         c[k] = v > 255 ? 255 : v;
     }
     d = (unsigned int)(255.0f * (1.0f - 0.5f * alpha));
-    src = c[2] << 16 | c[1] << 8 | c[0];
-    dst = d << 16 | d << 8 | d;
+    *src = c[2] << 16 | c[1] << 8 | c[0];
+    *dst = d << 16 | d << 8 | d;
+}
+
+void gim_seal_draw(int number, int colour, float alpha) {
+    Gim *g = find(GIM_SEAL, number);
+    unsigned int src, dst;
+    if (!g || alpha <= 0.004f) return;
+    if (alpha > 1.0f) alpha = 1.0f;
+    g->shown = alpha;
+    g->colour = (short)(colour >= 0 && colour <= 2 ? colour : 0);
+    seal_blend(board_tint[g->colour], alpha, &src, &dst);
     stage_draw_group(g->tag, src, dst);
+}
+
+/* ---- A seal's hand (its bmodel: tools/prepare_seal_hand.py). It comes out of the board when Dante is within 250 of
+ * the seal while it's up (FUN_0031d4b0 / SLUS_209.64 func_00313b70: hand motion 0 from its start), plays the motion
+ * once (frames 1-100) and goes, and can come again 30 frames later (func_003136b0). The 75-frame timer func_00313b70
+ * sets and the hand's own fades are inferred: it fades in over its first 10 frames and out over its last 10. It's drawn
+ * as the board is, tinted (red 0x40100260) and blended, with the board's texture, skinned on its 18-bone rig. */
+#include <pspgu.h>
+#include <pspgum.h>
+#include <pspkernel.h>
+#include "motion.h"
+#include "seal_hand_runtime.h"
+#define HAND_REACH 250.0f
+#define HAND_REST 30.0f
+static Motion hand_motion;
+static int hand_ready = -1;
+
+void gim_seals_update(const float at[3], float frames) {
+    int i;
+    if (hand_ready < 0) hand_ready = motion_parse_blob("seal-hand", seal_hand_motion, sizeof seal_hand_motion, &hand_motion, 0);
+    for (i = 0; i < gim_count; ++i) {
+        Gim *g = &gims[i];
+        float dx, dy, dz;
+        if (g->kind != GIM_SEAL || g->hand < 0) continue;
+        if (g->hand_frame > 0.0f) {
+            g->hand_frame += frames;
+            if (g->hand_frame > hand_motion.end_frame || g->shown <= 0.0f) { g->hand_frame = 0.0f; g->hand_rest = HAND_REST; }
+        } else if (g->hand_rest > 0.0f) g->hand_rest -= frames;
+        else if (hand_ready > 0 && g->shown >= 0.6f) {   /* faded in (the shimmer takes the board to 0.7-1) */
+            dx = at[0] - g->o[0]; dy = at[1] - g->o[1]; dz = at[2] - g->o[2];
+            /* Across the floor [inferred]: the board's middle stands 120-200 above it, so a 3-D 250 would want him in
+             * the door. */
+            if (dx * dx + dz * dz < HAND_REACH * HAND_REACH && fabsf(dy) < 400.0f) g->hand_frame = hand_motion.loop_start > 0.0f ? hand_motion.loop_start : 1.0f;
+        }
+        g->shown = 0.0f;   /* gim_seal_draw sets it again while the board is up */
+    }
+}
+
+typedef struct { float m[3][3]; } HandM3;
+static void hand_euler(HandM3 *o, float x, float y, float z) {   /* R = Rz * Ry * Rx (motion.h) */
+    float cx = cosf(x), sx = sinf(x), cy = cosf(y), sy = sinf(y), cz = cosf(z), sz = sinf(z);
+    o->m[0][0] = cz * cy; o->m[0][1] = cz * sy * sx - sz * cx; o->m[0][2] = cz * sy * cx + sz * sx;
+    o->m[1][0] = sz * cy; o->m[1][1] = sz * sy * sx + cz * cx; o->m[1][2] = sz * sy * cx - cz * sx;
+    o->m[2][0] = -sy;     o->m[2][1] = cy * sx;                o->m[2][2] = cy * cx;
+}
+static void hand_mul(HandM3 *o, const HandM3 *a, const HandM3 *b) {
+    int i, j;
+    for (i = 0; i < 3; ++i)
+        for (j = 0; j < 3; ++j) o->m[i][j] = a->m[i][0] * b->m[0][j] + a->m[i][1] * b->m[1][j] + a->m[i][2] * b->m[2][j];
+}
+
+/* The hand skinned at one motion frame, kept until the frame changes (it moves on each logic tick, every other frame
+ * drawn), so its 1114 vertices are skinned at most once a tick. */
+typedef struct { float u, v, x, y, z; } HandVertex;
+static HandVertex hand_skinned[SEAL_HAND_VERTICES] __attribute__((aligned(16)));
+static float hand_skinned_frame = -1.0f;
+
+static void hand_skin(float f, HandVertex *out) {
+    static MotionSample sample;
+    HandM3 rot[SEAL_HAND_BONES], local;
+    float pos[SEAL_HAND_BONES][3];
+    int i, j, k;
+    motion_sample(&hand_motion, fminf(f, hand_motion.end_frame), &sample);
+    for (i = 0; i < SEAL_HAND_BONES; ++i) {
+        float r[3], t[3];
+        int parent = seal_hand_parent[i];
+        for (k = 0; k < 3; ++k) {
+            r[k] = sample.has_rot[i][k] ? sample.rot[i][k] : 0.0f;
+            t[k] = sample.has_trans[i][k] ? sample.trans[i][k] : seal_hand_local[i][k];
+        }
+        hand_euler(&local, r[0], r[1], r[2]);
+        if (parent < 0 || parent >= i) { rot[i] = local; memcpy(pos[i], t, sizeof t); }
+        else {
+            hand_mul(&rot[i], &rot[parent], &local);
+            for (k = 0; k < 3; ++k)
+                pos[i][k] = pos[parent][k] + rot[parent].m[k][0] * t[0] + rot[parent].m[k][1] * t[1] + rot[parent].m[k][2] * t[2];
+        }
+    }
+    for (i = 0; i < SEAL_HAND_VERTICES; ++i) {
+        const float *v = seal_hand_vertex[i];
+        float res[3] = {0.0f, 0.0f, 0.0f};
+        for (j = 0; j < 3; ++j) {
+            int b = seal_hand_skin[i][j], w = seal_hand_skin[i][j + 3];
+            float d[3];
+            if (!w || b >= SEAL_HAND_BONES) continue;
+            d[0] = v[2] - seal_hand_world[b][0]; d[1] = v[3] - seal_hand_world[b][1]; d[2] = v[4] - seal_hand_world[b][2];
+            for (k = 0; k < 3; ++k)
+                res[k] += (float)w * (1.0f / 31.0f) * (pos[b][k] + rot[b].m[k][0] * d[0] + rot[b].m[k][1] * d[1] + rot[b].m[k][2] * d[2]);
+        }
+        out[i].u = v[0]; out[i].v = v[1]; out[i].x = res[0]; out[i].y = res[1]; out[i].z = res[2];
+    }
+    sceKernelDcacheWritebackRange(out, sizeof(HandVertex) * SEAL_HAND_VERTICES);
+}
+
+/* first: the first hand drawn this frame (it may use the cache; a second at another frame skins into the list). */
+static void hand_draw(const Gim *g, int first) {
+    float f = g->hand_frame, alpha, m[12];
+    ScePspFMatrix4 world;
+    unsigned int src, dst;
+    const HandVertex *verts = hand_skinned;
+    alpha = fminf(1.0f, fminf((f - 1.0f) / 10.0f, (hand_motion.end_frame - f) / 10.0f));
+    alpha = fmaxf(0.0f, alpha) * g->shown;
+    if (alpha <= 0.004f || !stage_bind_texture(g->hand)) return;
+    if (first && f != hand_skinned_frame) { hand_skin(f, hand_skinned); hand_skinned_frame = f; }
+    else if (!first && f != hand_skinned_frame) {
+        HandVertex *v = (HandVertex *)sceGuGetMemory(sizeof(HandVertex) * SEAL_HAND_VERTICES);
+        hand_skin(f, v);
+        verts = v;
+    }
+    place(m, g->o, g->r);
+    memset(&world, 0, sizeof world);
+    world.x.x = m[0]; world.y.x = m[1]; world.z.x = m[2];  world.w.x = m[3];
+    world.x.y = m[4]; world.y.y = m[5]; world.z.y = m[6];  world.w.y = m[7];
+    world.x.z = m[8]; world.y.z = m[9]; world.z.z = m[10]; world.w.z = m[11];
+    world.w.w = 1.0f;
+    seal_blend(hand_tint[g->colour], alpha, &src, &dst);
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadMatrix(&world);
+    sceGuDisable(GU_LIGHTING);
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuEnable(GU_DEPTH_TEST);
+    sceGuDepthMask(GU_TRUE);
+    sceGuDisable(GU_ALPHA_TEST);
+    sceGuDisable(GU_CULL_FACE);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexWrap(GU_REPEAT, GU_REPEAT);
+    sceGuColor(0xffffffffu);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, src, dst);
+    sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D,
+                    SEAL_HAND_INDICES, seal_hand_index, verts);
+    sceGumLoadIdentity();
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGuDisable(GU_BLEND);
+    sceGuDepthMask(GU_FALSE);
+    sceGuTexWrap(GU_CLAMP, GU_CLAMP);
+    sceGuTexMode(GU_PSM_8888, 0, 0, 0);
+    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+    sceGuDisable(GU_TEXTURE_2D);
+}
+
+void gim_seal_hands_draw(void) {
+    int i, first = 1;
+    if (hand_ready <= 0) return;
+    for (i = 0; i < gim_count; ++i)
+        if (gims[i].kind == GIM_SEAL && gims[i].hand >= 0 && gims[i].hand_frame > 0.0f) { hand_draw(&gims[i], first); first = 0; }
 }
 
 /* ---- Key items (CItemKey): the game's V160 from static_effect.pac, looping at the item (FUN_00428600). A caller

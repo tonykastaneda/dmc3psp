@@ -3364,7 +3364,7 @@ static void gimmicks_enter(int room) {
     for (i = 0; i < ROOM_GIMMICK_COUNT; ++i)
         if (room_gimmicks[i].room == room)
             gim_add(room_gimmicks[i].kind, room_gimmicks[i].number, room_gimmicks[i].tag, room_gimmicks[i].attached,
-                    room_gimmicks[i].door, room_gimmicks[i].o, room_gimmicks[i].r);
+                    room_gimmicks[i].door, room_gimmicks[i].hand, room_gimmicks[i].o, room_gimmicks[i].r);
 }
 static void crystals_update(float dt) {
     int i;
@@ -3584,6 +3584,7 @@ static void mission_gimmicks_draw(void) {
     seal_draw();
     fight_seals_draw();
     if (mission_choice.mission == 6) m6_draw();
+    gim_seal_hands_draw();   /* after every board drawn this frame (mission6.c's too) */
     needles_draw();   /* 125, 131 and 610's spike traps */
     spheres_draw();   /* Mission 16's hanging spheres */
     if (mission_choice.mission == 7) m7_draw();
@@ -3961,6 +3962,10 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
     const RoomLift *lift = room_lift();
     door_prompt_time = 0.0f;
     seal_update(dt * 60.0f);
+    {
+        float at[3] = {player->x, player->y, player->z};
+        gim_seals_update(at, dt * 60.0f);
+    }
     hazards_update(dt, player);
     crystals_update(dt);
     if (mission_choice.mission == 7) {

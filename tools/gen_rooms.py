@@ -765,6 +765,14 @@ def main():
                 rooms[name]["boxes"] += [(-1, c, h, a) for tag, c, h, a in authored
                                          if (tag, c, h, a) not in rooms[name]["boxes"]]
             rooms[name]["gims"] = gimmicks.switches_and_seals(game, stage[5])[1] if len(stage) > 5 else []
+            # A seal's hand (its bmodel, an EFM: prepare_seal_hand.py) is drawn with this room texture, its board's.
+            rooms[name]["hands"] = {}
+            for s in gimmicks.parse_game(game):
+                if s["kind"] == "SEAL" and s.get("bmodel") is not None and len(stage) > 5:
+                    efm = gimmicks.pnst_slot(stage[5], 10 * s["bmodel"])
+                    if efm[:4] == b"EFM ":
+                        from mod_ps2 import parse_mod
+                        rooms[name]["hands"][s["number"]] = parse_mod(b"MOD " + efm[4:], split_submeshes=True)[0][0]["header_count"]
             rooms[name]["spins"] = ([(t, p, r) for t, p, r, _ in gimmicks.spin_parts(game, stage[5])[0]]
                                     if slot in gimmicks.SPIN_SLOTS and len(stage) > 5 else [])
             rooms[name]["items"] = parse_items(data)
@@ -963,8 +971,9 @@ def main():
     # The crest switches and seals baked from their own models (gimmicks.switches_and_seals), for gimmick_models.c.
     lines.append("/* A room's crest switch (kind 1) or seal (kind 0) drawn from its model: its set number, first stage tag, whether")
     lines.append(" * it's on another set's joint (baked at the origin, placed by the runtime), the door a seal stands in (-1: none")
-    lines.append(" * within 4 m), and its baked place (x y z, then the 3 x 3 turn, row-major). tools/gimmicks.py. */")
-    lines.append("typedef struct { short room, number, kind, tag, attached, door; float o[3], r[9]; } RoomGimmick;")
+    lines.append(" * within 4 m), a seal's hand texture (the room's, -1: no hand), and its baked place (x y z, then the 3 x 3")
+    lines.append(" * turn, row-major). tools/gimmicks.py. */")
+    lines.append("typedef struct { short room, number, kind, tag, attached, door, hand; float o[3], r[9]; } RoomGimmick;")
     cells = []
     for name in names:
         for g, kind, tag, attached in rooms[name]["gims"]:
@@ -980,7 +989,8 @@ def main():
             else:
                 o, r = g["pos"], gimmicks._rotation(g["rot"])
             f = lambda v: ",".join(f"{float(x):.4f}f" for x in v)
-            cells.append(f"{{{index[name]},{g['number']},{int(kind == 'SWITCH')},{tag},{int(attached)},{door},"
+            hand = rooms[name]["hands"].get(g["number"], -1) if kind == "SEAL" else -1
+            cells.append(f"{{{index[name]},{g['number']},{int(kind == 'SWITCH')},{tag},{int(attached)},{door},{hand},"
                          f"{{{f(o)}}},{{{f([r[i][k] for i in range(3) for k in range(3)])}}}}}")
     lines.append(f"#define ROOM_GIMMICK_COUNT {len(cells)}")
     lines.append("static const RoomGimmick room_gimmicks[] = {" + (",".join(cells) or "{0}") + "};")

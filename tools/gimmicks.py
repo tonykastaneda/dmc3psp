@@ -34,6 +34,18 @@ def models(pnst):
     return out
 
 
+def pnst_slot(pnst, k):
+    """A PNST's slot k (model m's file is slot 10 m, its motion PAC 10 m + 1), b"" if empty."""
+    if pnst[:4] != b"PNST":
+        return b""
+    count = struct.unpack_from("<I", pnst, 4)[0]
+    offsets = struct.unpack_from(f"<{count}I", pnst, 8)
+    if k >= count or not offsets[k]:
+        return b""
+    present = sorted(o for o in offsets if o) + [len(pnst)]
+    return pnst[offsets[k]:min(x for x in present if x > offsets[k])]
+
+
 def _numbers(rest):
     return [float(x) for x in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", rest)]
 

@@ -83,9 +83,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Devil Trigger** (`update_devil_fx`): the game's V0xdc / E0x140 / V0x3c, and V0xe9 as it ends, on his hips' frame
   (V0xdc's start by his yaw).
 - **Gimmick models**: crest switches and seal boards are their own models (`gimmick_models.c`), and fights seal and
-  lock the doors their event scripts do (`room_fight_doors`), but a switch's flames (effect 0x181) and lit effects are
-  glows, and the seals' hands (EFM bmodels) aren't drawn. The boards' random shimmer (FUN_0031c390) is a sine. Secret
-  Missions and the Bloody Palace hold every door shut in a fight. `main.c`, `gimmicks.py`, `mission6.c`.
+  lock the doors their event scripts do (`room_fight_doors`), and a seal's hand is its own model and motion
+  (`prepare_seal_hand.py`), but a switch's flames (effect 0x181) and lit effects are glows. Inferred for the hand: it
+  comes out when Dante is within 250 across the floor, fades in and out over 10 frames, and rests 30 frames between
+  reaches. The boards' random shimmer (a wandering texture offset, SLUS_209.64 func_00312a50) is a sine on their
+  alpha. Secret Missions and the Bloody Palace hold every door shut in a fight. `main.c`, `gimmicks.py`, `mission6.c`.
 - **Hit shapes** (types 2 / 3 / 4 / 6) are read by their use [inferred]. ENEMY_SPECS.md G.
 
 ## Enemies
