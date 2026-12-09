@@ -2460,6 +2460,9 @@ static int cmp_bp_floor, cmp_bp_visits, cmp_bp_boss=-1, cmp_bp_group=-1;
 static int cmp_bp_warp[32][2], cmp_bp_warps;
 static int cmp_dact[16][2], cmp_dact_count;   /* "dact frame action": Dante starts that command-table action's move then */
 static int cmp_boss_hits[8][2], cmp_boss_hit_count;   /* "bosshits frame n": every enemy alive then takes n heavy hits */
+static float cmp_hurt;
+static int cmp_own[SHOP_ITEMS] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static int cmp_hurt_frame = -1;
 static struct { unsigned int button; int frame; } game_keys[MENU_SCRIPT_MAX];   /* "gkey button frame": menus in game */
 static int game_key_count;
 static int cmp_goto[16][2], cmp_goto_count;
@@ -2521,6 +2524,11 @@ static void cmp_load(void) {
         else if (strncmp(line, "autosave ", 9) == 0) savegame_auto = atoi(line + 9);   /* tests: saves without the dialog */
         else if (strncmp(line, "campaign ", 9) == 0) cmp_campaign = atoi(line + 9);
         else if (strncmp(line, "yelloworbs ", 11) == 0) shop_state.owned[7] = (unsigned char)atoi(line + 11);   /* tests: Yellow Orbs held */
+        else if (strncmp(line, "own ", 4) == 0) {   /* "own item count": tests, the shop's items held (0 Vital Star S...) */
+            int k, n;
+            if (sscanf(line + 4, "%d %d", &k, &n) == 2 && k >= 0 && k < SHOP_ITEMS) cmp_own[k] = n;   /* at frame 1, past any load */
+        }
+        else if (strncmp(line, "hurt ", 5) == 0) sscanf(line + 5, "%f %d", &cmp_hurt, &cmp_hurt_frame);   /* "hurt hp frame" */
         else if (strncmp(line, "camyaw ", 7) == 0) cmp_camera_yaw = atoi(line + 7);
         else if (strncmp(line, "testcam ", 8) == 0)
             cmp_test_camera = sscanf(line + 8, "%f %f %f %f %f %f", &cmp_test_eye[0], &cmp_test_eye[1], &cmp_test_eye[2],
@@ -5109,6 +5117,8 @@ int main(int argc, char *argv[]) {
             {
                 int k;
                 for (k = 0; k < game_key_count; ++k) if (game_keys[k].frame == frames) { debug_pressed |= game_keys[k].button; debug_held |= game_keys[k].button; }
+                if (frames == 1) for (k = 0; k < SHOP_ITEMS; ++k) if (cmp_own[k] >= 0) shop_state.owned[k] = (unsigned char)cmp_own[k];
+                if (frames == cmp_hurt_frame) player.health = fmaxf(1.0f, player.health - cmp_hurt);
             }
             int toggle_viewer = 0;
             if ((debug_held & DEBUG_COMBO) == DEBUG_COMBO && (debug_pressed & DEBUG_COMBO) && !debug_open) {
@@ -5117,8 +5127,25 @@ int main(int argc, char *argv[]) {
                 debug_open = 1;
                 debug_cursor = 0;
             } else if (pause_active) {
-                PauseAction action = pause_update(debug_pressed);
+                PauseAction action;
+                pause_set_gauges(player.health >= player.health_max, player.dt_energy >= player.dt_max);
+                action = pause_update(debug_pressed);
                 if (action == PAUSE_RESUME) pause_active = 0;
+                else if (action == PAUSE_USE_ITEM) {
+                    /* Status > Item (FUN_00427660 in SLUS_213.61): Vital Star S 3000 HP, L all of it, Devil Star 10000 of
+                     * Devil Trigger (ten runes: all of it), Holy Water Dante's blast, back in the game. */
+                    int item = pause_used_item();
+                    if (shop_state.owned[item]) --shop_state.owned[item];
+                    if (item == 0) player.health = fminf(player.health_max, player.health + 3000.0f);
+                    else if (item == 1) player.health = player.health_max;
+                    else if (item == 2) player.dt_energy = fminf(player.dt_max, player.dt_energy + 10.0f);
+                    else if (item == 3) {
+                        float chest[3] = {player.x, player.y + 100.0f, player.z};
+                        enemy_holy_water();
+                        fx_explosion(chest);   /* the game's Holy Water blast [stand-in] */
+                        pause_active = 0;
+                    }
+                }
                 else if (action == PAUSE_OPTIONS) { pause_active = 0; debug_open = 1; debug_cursor = 0; }
                 else if (action == PAUSE_SAVE_DATA) {
                     /* Save Data mid-mission: the orbs, items and arms he has now, and this mission as the one to

@@ -77,11 +77,14 @@ IMAGES = [
 CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, EQUIP_SHOP, STYLE_SHOP = 2294, 2649, 2322, 3017, 2302, 1716
 ITEM_PRICES = 0x5DB680    # in SLUS_213.61: 8 items x 8 prices, rising with each one bought
 ITEM_MAX_HELD, ITEM_MAX_BUYS = 0x61A868, 0x61A870   # s8 each: how many can be held, and bought (< 1: no limit)
-SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP)
+# The pause menu's Status (CUIDStatusIndex): laid out like Customize, its Item page is the item shop's screen.
+STATUS = 2637
+SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS)
 IMAGES += [
     # Chunk 6's second quad is a rotated brush stroke, which a box of its corners can't draw.
     ("IMG_CUSTOMIZE", [(CUSTOMIZE, 0, True, EXTEND, {}), (CUSTOMIZE, 6, True, CENTRE, {1: None})]),
     ("IMG_ITEM_SHOP", [(ITEM_SHOP, 0, True, EXTEND, {})]),
+    ("IMG_STATUS", [(STATUS, 0, True, EXTEND, {}), (STATUS, 6, True, CENTRE, {1: None})]),
     # Not working yet, so shown whole as they are on the disc.
     ("IMG_ACTION_SHOP", "all", ACTION_SHOP),
     ("IMG_GUN_SHOP", "all", GUN_SHOP),
@@ -115,6 +118,10 @@ GROUPS = [
     ("GROUP_ITEM_COUNT", ITEM_SHOP, 8, True),
     ("GROUP_ITEM_YELLOW", ITEM_SHOP, 10, True),
     ("GROUP_ITEM_FRAGMENT", ITEM_SHOP, 12, True),
+    # Status: 0 the heading, then ITEM, EQUIP, MAP, FILE, EXIT; the bars' first (a row above ITEM) has no label.
+    ("GROUP_STATUS_LABELS", STATUS, 2, True),
+    ("GROUP_STATUS_BOX", STATUS, 4, True),
+    ("GROUP_STATUS_BARS", STATUS, 8, True),
 ]
 
 
@@ -171,6 +178,8 @@ RECREATE = {
     "GROUP_BRIEFING_TEXT": {0: ("MISSION START", 40.0), 1: ("CUSTOMIZE", 190.0)},
     "GROUP_CUSTOM_LABELS": {0: ("CUSTOMIZE", LEFT_EDGE), 1: ("STYLE", LEFT_EDGE), 2: ("EQUIP", LEFT_EDGE), 3: ("ITEM", LEFT_EDGE),
                             4: ("ACTION", LEFT_EDGE), 5: ("GUNS", LEFT_EDGE), 6: ("EXIT", LEFT_EDGE)},
+    "GROUP_STATUS_LABELS": {0: ("STATUS", LEFT_EDGE), 1: ("ITEM", LEFT_EDGE), 2: ("EQUIP", LEFT_EDGE), 3: ("MAP", LEFT_EDGE),
+                            4: ("FILE", LEFT_EDGE), 5: ("EXIT", LEFT_EDGE)},
 }
 FONT_ATLAS = 512
 

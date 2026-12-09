@@ -63,6 +63,7 @@ void enemy_kill_all(void);            /* for tests */
 /* Mission 20's ending ally (Lady, variant 1): 1 if she's up; her feet, her ally mode (0x2f-0x33), shots she's landed. */
 int enemy_ally_state(float pos[3], int *mode, int *shots);
 void enemy_mirror_blow(float from_x, float from_z);   /* 405's lit mirror struck: every enemy thrown */
+int enemy_holy_water(void);          /* Status > Item's Holy Water: the regular enemies die [stand-in] */
 void enemy_mirror_kill(void);         /* 405's mirrors broken: the Abyss bound to them die */
 void enemy_trim(int keep);
 void enemy_ar_force(int state);       /* tests: Agni or Rudra next takes this game state */

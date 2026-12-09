@@ -593,16 +593,24 @@ void menu_show_loading(void) {
     menu_draw_buffer = sceGuSwapBuffers();
 }
 
+/* Status, below with the shop it shares its art with. */
+static int status_page;
+static void status_open(void);
+static PauseAction status_update(unsigned int pressed);
+static void status_draw(void);
+
 void pause_open(void) {
     pause_cursor = 0;
     pause_confirm = 0;
     pause_yes = 0;
+    status_page = 0;
 }
 
-static int pause_selectable(int row) { return pause_order[row] != PAUSE_STATUS; }
+static int pause_selectable(int row) { (void)row; return 1; }
 
 PauseAction pause_update(unsigned int pressed) {
     menu_sounds(pressed);
+    if (status_page) return status_update(pressed);
     if (pause_confirm) {
         if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) pause_yes = !pause_yes;
         if (pressed & PSP_CTRL_CIRCLE) pause_confirm = 0;
@@ -625,6 +633,7 @@ PauseAction pause_update(unsigned int pressed) {
             break;
         case PAUSE_OPTIONS_ITEM: return PAUSE_OPTIONS;
         case PAUSE_SAVE: return PAUSE_SAVE_DATA;
+        case PAUSE_STATUS: status_open(); break;
         default: return PAUSE_RESUME;
         }
     }
@@ -655,6 +664,7 @@ void menu_draw_wash(unsigned int color) {
 void pause_draw(void) {
     int i;
     if (!header) return;
+    if (status_page) { status_draw(); return; }
     begin_2d();
     sceGuDisable(GU_TEXTURE_2D);
     sprite(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, SCR_W, SCR_H, 0xa0000000);
@@ -914,4 +924,150 @@ int shop_run(ShopState *state, MenuPad pad, MenuAfterFrame after_frame, int fram
         ++frame;
     }
     return frame;
+}
+
+/* ---- The pause menu's Status (CUIDStatusIndex, slot 2637): laid out like Customize. Item (CUIDStatusItem) works;
+ * Equip, Map and File aren't in yet. Item uses the item shop's screen (slot 2649), as the game's does, listing what
+ * he holds with its name, and uses one as FUN_00427660 in SLUS_213.61 does (main.c's PAUSE_USE_ITEM). */
+enum { STATUS_INDEX = 1, STATUS_ITEM };
+enum { SROW_ITEM, SROW_EQUIP, SROW_MAP, SROW_FILE, SROW_EXIT, STATUS_ROWS };
+#define STATUS_TEXT 4        /* shop_text's screen for 2637's messages */
+#define STATUS_LIST 7        /* the item screen's rows: Vital Star S to the Gold Orb (the Yellow Orb is on its bar) */
+static int status_cursor, status_item_cursor, status_confirm, status_yes, status_note, status_used;
+static int status_hp_full, status_dt_full;
+static int status_list[STATUS_LIST], status_count;
+static const short status_item_names[STATUS_LIST] = {20003, 20004, 20005, 20006, 20000, 20001, 20002};
+
+void pause_set_gauges(int hp_full, int dt_full) { status_hp_full = hp_full; status_dt_full = dt_full; }
+int pause_used_item(void) { return status_used; }
+
+static void status_fill_list(void) {
+    int k;
+    status_count = 0;
+    if (!menu_shop) return;
+    for (k = 0; k < STATUS_LIST; ++k) if (menu_shop->owned[k]) status_list[status_count++] = k;
+    if (status_item_cursor >= status_count) status_item_cursor = status_count ? status_count - 1 : 0;
+}
+
+static void status_open(void) {
+    status_page = STATUS_INDEX;
+    status_cursor = SROW_ITEM;
+    status_confirm = 0;
+    status_note = 0;
+}
+
+/* The message an item gets when chosen (FUN_00427450): 20051 "Use this item?", 20052 "You can't use this item now.",
+ * 20053 "This item is used automatically." The Blue and Purple Orbs can be used in the game; here what's bought
+ * of them already counts (player_set_capacity), so they say 20053 [stand-in]. */
+static int status_item_message(int k) {
+    switch (k) {
+    case 0: case 1: return status_hp_full ? 20052 : 20051;
+    case 2: return status_dt_full ? 20052 : 20051;
+    case 3: return 20051;
+    default: return 20053;
+    }
+}
+
+static PauseAction status_update(unsigned int pressed) {
+    if (status_page == STATUS_INDEX) {
+        if (pressed & PSP_CTRL_UP) status_cursor = (status_cursor + STATUS_ROWS - 1) % STATUS_ROWS;
+        if (pressed & PSP_CTRL_DOWN) status_cursor = (status_cursor + 1) % STATUS_ROWS;
+        if (pressed & PSP_CTRL_CIRCLE) { status_page = 0; return PAUSE_NONE; }
+        if (pressed & PSP_CTRL_START) { status_page = 0; return PAUSE_RESUME; }
+        if (pressed & PSP_CTRL_CROSS) {
+            if (status_cursor == SROW_EXIT) { status_page = 0; return PAUSE_RESUME; }   /* 20004 "Return to game." */
+            if (status_cursor == SROW_ITEM) {
+                status_page = STATUS_ITEM; status_item_cursor = 0; status_note = 0; status_confirm = 0;
+                status_fill_list();
+            }
+        }
+        return PAUSE_NONE;
+    }
+    status_fill_list();
+    if (status_confirm) {
+        if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) status_yes = !status_yes;
+        if (pressed & PSP_CTRL_CIRCLE) status_confirm = 0;
+        if (pressed & PSP_CTRL_CROSS) {
+            status_confirm = 0;
+            if (status_yes && status_count) {
+                status_used = status_list[status_item_cursor];
+                if (status_used == 3) status_page = 0;   /* Holy Water: back to the game (0x32f4 = 1) */
+                return PAUSE_USE_ITEM;
+            }
+        }
+        return PAUSE_NONE;
+    }
+    if (pressed & PSP_CTRL_CIRCLE) { status_page = STATUS_INDEX; return PAUSE_NONE; }
+    if (pressed & PSP_CTRL_START) { status_page = 0; return PAUSE_RESUME; }
+    if (!status_count) return PAUSE_NONE;
+    if (pressed & PSP_CTRL_UP) { status_item_cursor = (status_item_cursor + status_count - 1) % status_count; status_note = 0; }
+    if (pressed & PSP_CTRL_DOWN) { status_item_cursor = (status_item_cursor + 1) % status_count; status_note = 0; }
+    if (pressed & PSP_CTRL_CROSS) {
+        int message = status_item_message(status_list[status_item_cursor]);
+        if (message == 20051) { status_confirm = 1; status_yes = 1; status_note = 0; }
+        else status_note = message;
+    }
+    return PAUSE_NONE;
+}
+
+static void status_draw_index(void) {
+    int i;
+    draw_image(IMG_STATUS);
+    draw_quad(GROUP_STATUS_BARS, 1 + status_cursor, BRIGHT);
+    draw_quad(GROUP_STATUS_LABELS, 0, BRIGHT);   /* STATUS */
+    for (i = 0; i < STATUS_ROWS; ++i) {
+        int working = i == SROW_ITEM || i == SROW_EXIT;
+        draw_quad(GROUP_STATUS_LABELS, 1 + i, i == status_cursor ? BRIGHT : working ? DIM : LOCKED);
+    }
+    draw_quad(GROUP_STATUS_BOX, 0, 0xe0ffffff);
+    {
+        const Quad *b = group_quad(GROUP_STATUS_BOX, 0);
+        float centre = (b->x0 + b->x1) * 0.5f * SPREAD, half = (b->x1 - b->x0) * 0.5f;
+        int x = (int)(SCR_W / 2.0f + (centre - half) * UNIT) + 12, y = (int)(SCR_H / 2.0f - b->y1 * UNIT) + 10;
+        text_lines(x, y, shop_message(STATUS_TEXT, 20000 + status_cursor), 0xffffffff);
+        if (status_cursor != SROW_ITEM && status_cursor != SROW_EXIT) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
+    }
+}
+
+static void status_draw_items(void) {
+    int r;
+    char text[16];
+    draw_image(IMG_ITEM_SHOP);
+    for (r = 0; r < STATUS_LIST; ++r) {
+        unsigned int color = r == status_item_cursor ? BRIGHT : DIM;
+        draw_quad(GROUP_ITEM_ROWS, r, r < status_count ? color : LOCKED);
+        if (r < status_count) {
+            int k = status_list[r];
+            float dy = group_quad(GROUP_ITEM_ICONS, r)->y0 - group_quad(GROUP_ITEM_ICONS, k)->y0;
+            draw_quad_offset(GROUP_ITEM_ICONS, k, BRIGHT, 0.0f, dy, 0);
+            font_in_quads(GROUP_ITEM_DIGITS, r * 6, r * 6 + 5, shop_message(1, status_item_names[k]), -1, color);
+        }
+    }
+    draw_quad(GROUP_ITEM_ROWS, ITEM_ROWS, BRIGHT);
+    draw_quad(GROUP_ITEM_YELLOW, 2, BRIGHT);
+    snprintf(text, sizeof(text), "%02d", menu_shop->owned[7]);
+    font_in_quads(GROUP_ITEM_YELLOW, 1, 0, text, -1, BRIGHT);
+    draw_quad(GROUP_ITEM_FRAGMENT, 3, BRIGHT);
+    snprintf(text, sizeof(text), "%d/4", menu_shop->blue_fragments % 4);
+    font_in_quads(GROUP_ITEM_FRAGMENT, 2, 0, text, -1, BRIGHT);
+    {
+        int x = SCR_W / 2 + 40;
+        if (status_count) {
+            int k = status_list[status_item_cursor];
+            snprintf(text, sizeof(text), "%02d/%02d", menu_shop->owned[k], shop_item_max_held[k]);
+            font_in_quads(GROUP_ITEM_COUNT, 0, 4, text, 0, BRIGHT);
+            text_lines(x, 60, shop_message(1, status_item_names[k]), 0xff60e0ff);
+        }
+        text_lines(x, 80, shop_message(1, status_confirm ? 20051 : status_note ? status_note : 20050), 0xffffffff);
+        if (status_confirm) text_lines(x, 112, status_yes ? "> YES     NO" : "  YES   > NO", 0xffffffff);
+        text_lines(x, SCR_H - 22, "X USE   O BACK", 0xffb0b0b0);
+    }
+}
+
+static void status_draw(void) {
+    begin_2d();
+    if (status_page == STATUS_ITEM && menu_shop) status_draw_items();
+    else status_draw_index();
+    end_2d();
+    sceGuEnable(GU_DEPTH_TEST);
 }

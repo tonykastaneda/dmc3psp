@@ -885,6 +885,29 @@ void enemy_mirror_kill(void) {
     e = was;
 }
 
+/* Holy Water (Status > Item): the game starts Dante's throw (FUN_0021f080, action 0x2b) and its blast does the harm.
+ * Until that's in, every regular enemy dies; bosses are left alone [stand-in]. Returns how many died. */
+int enemy_holy_water(void) {
+    Enemy *was = e;
+    int i, n = 0;
+    for (i = 0; i < ENEMY_MAX; ++i) {
+        int k = enemies[i].kind;
+        if (!enemies[i].active || enemies[i].plan == P_DEATH) continue;
+        /* Bosses, and 17's chess pieces (a puzzle, not a fight). */
+        if (k == ENEMY_VANGUARD || k == ENEMY_CERBERUS || k == ENEMY_VERGIL || k == ENEMY_GERYON || k == ENEMY_DOPPELGANGER ||
+            k == ENEMY_ARKHAM || k == ENEMY_LEVIATHAN || k == ENEMY_GIGAPEDE || k == ENEMY_JESTER || k == ENEMY_AGNI ||
+            k == ENEMY_RUDRA || k == ENEMY_NEVAN || k == ENEMY_BEOWULF || k == ENEMY_LADY || k == ENEMY_PAWN ||
+            k == ENEMY_BISHOP || k == ENEMY_KNIGHT || k == ENEMY_QUEEN || k == ENEMY_KING || k == ENEMY_ROOK) continue;
+        e = &enemies[i];
+        e->health = 0; e->air = 0;
+        plan_set(P_DEATH);
+        died();
+        ++n;
+    }
+    e = was;
+    return n;
+}
+
 void enemy_kill_all(void) {
     int i;
     coffins_reset();

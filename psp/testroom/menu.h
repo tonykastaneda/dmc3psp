@@ -14,7 +14,7 @@ typedef struct {
     int turbo;
 } MenuChoice;
 
-typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA } PauseAction;
+typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA, PAUSE_USE_ITEM } PauseAction;
 
 int menu_load(const char *path);      /* 1 on success */
 int menu_loaded(void);
@@ -70,5 +70,11 @@ extern ShopState *menu_shop;             /* set to make the briefing's Customize
 void pause_open(void);
 PauseAction pause_update(unsigned int pressed);
 void pause_draw(void);
+/* Status > Item (CUIDStatusItem) reads what's held from menu_shop. Before pause_update: whether his HP and his
+ * Devil Trigger gauge are full, which the Vital Stars and the Devil Star wait on (FUN_00427450 in SLUS_213.61).
+ * PAUSE_USE_ITEM: main uses pause_used_item() (the shop's numbering: 0 Vital Star S... 3 Holy Water) and takes
+ * one away; Holy Water also closes the menu, as the game's does. */
+void pause_set_gauges(int hp_full, int dt_full);
+int pause_used_item(void);
 
 #endif
