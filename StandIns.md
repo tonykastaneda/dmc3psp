@@ -39,7 +39,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   emitter's angle to the camera aren't ported, nor its +30 id shift for ids 20-49 under one game-state flag.
   Pending sound work includes event-script types 2 and 7, blocks messages.c doesn't keep, other gimmicks,
   sound positioning and distance falloff (FUN_0033d8d0). MUSIC.md. GAME_FLOW.md.
-- **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's save utility, not the game's own save screen. Mission Select's Save / Load and the title's Load Game; no saving from the pause menu yet (its Save Data stays locked). Progress is written only when the player saves.
+- **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's save utility, not the game's own save screen. Mission Select's Save / Load, the pause menu's Save Data and the title's Load Game; a mid-mission save loads into that mission's start [inferred]. Progress is written only when the player saves.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2. The lettering is the port's menu font, not the game's art for these words, and the orb is the item shop's Yellow Orb icon. Rebirth's burst of light rays is the port's explosion. End skips GameOver.sfd (not converted). Gold Orb mode isn't modelled: Yellow Orbs only.
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.

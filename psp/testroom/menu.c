@@ -599,7 +599,7 @@ void pause_open(void) {
     pause_yes = 0;
 }
 
-static int pause_selectable(int row) { return pause_order[row] != PAUSE_STATUS && pause_order[row] != PAUSE_SAVE; }
+static int pause_selectable(int row) { return pause_order[row] != PAUSE_STATUS; }
 
 PauseAction pause_update(unsigned int pressed) {
     menu_sounds(pressed);
@@ -624,6 +624,7 @@ PauseAction pause_update(unsigned int pressed) {
             pause_yes = 0;
             break;
         case PAUSE_OPTIONS_ITEM: return PAUSE_OPTIONS;
+        case PAUSE_SAVE: return PAUSE_SAVE_DATA;
         default: return PAUSE_RESUME;
         }
     }

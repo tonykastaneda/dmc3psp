@@ -24,6 +24,7 @@ typedef struct {
  * player saves. */
 extern SaveGame savegame;
 extern int savegame_last_start, savegame_last_result;   /* the utility's last InitStart / result */
+extern void *savegame_draw_buffer;                     /* the draw buffer after a dialog's last flip */
 extern int savegame_auto;   /* tests: no dialog (AUTOSAVE / AUTOLOAD, slot 0000) */
 void savegame_init(const char *game_dir);   /* where the EBOOT is (its ICON0 is the save's icon) */
 void savegame_clear(void);                  /* a new game */

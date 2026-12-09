@@ -72,6 +72,18 @@ gotoroom 1110 100
 circle 1118 1200 8
 gotoroom 1160 100
 """
+PAUSE_SAVE = """frames 260
+mkey right 30
+mkey cross 50
+mkey cross 110
+mkey cross 160
+mkey cross 220
+gkey start 150
+gkey down 170
+gkey cross 185
+psp_shot 175
+psp_shot 240
+"""
 REPLAY = """frames 120
 mkey right 30
 mkey cross 50
@@ -194,6 +206,15 @@ def main():
     if not re.search(r"^own=0x3c63 melee=1 gun=6 ", result, re.MULTILINE):
         raise RuntimeError("The reloaded campaign could not equip Cerberus and the Shotgun in the Mission 1 replay.")
     print("Saved progress and both earned weapons survived a new emulator process.")
+
+    # Load, start the saved Mission 4, then pause and use Save Data mid-mission.
+    paused = output / "05-pause-save"
+    before = savedata.stat().st_mtime_ns
+    result = run_phase(executable, game, paused, PAUSE_SAVE)
+    require_report(result, 4, 7, 15, 0x3C63, 0)
+    if "savedata start=0x00000000 result=0x00000000" not in result or savedata.stat().st_mtime_ns == before:
+        raise RuntimeError(f"The pause menu's Save Data did not write the save. Evidence is in {paused}.")
+    print("The pause menu's Save Data saved mid-mission.")
 
 
 if __name__ == "__main__":

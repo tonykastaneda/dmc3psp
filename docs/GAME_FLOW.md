@@ -16,7 +16,7 @@ Things measured on the HD Collection that shaped this:
 
 - Choosing Mission 1 plays the opening movie and the Mission 1 intro, 326 s in all, and they can't be skipped. Only then comes the briefing, with Customize highlighted. The port lets you skip.
 - Mission 2 opens with about a minute of "you guys wrecked my shop", then Now Loading. No movie on the disc shows it, so it's taken to be a real-time scripted event (GDATA has 22 `EVT` entries, not read yet). The port has no intro for Mission 2 until those run.
-- The pause menu is Status, Save Data, Quit the Mission, Restart the Mission, Options, Exit. Restart goes back to the briefing on the real game. In the port it restarts straight away, without the movie. Status and Save Data are locked, and the debug toggles live under Options.
+- The pause menu is Status, Save Data, Quit the Mission, Restart the Mission, Options, Exit. Restart goes back to the briefing on the real game. In the port it restarts straight away, without the movie. Status is locked. Save Data opens the save dialog mid-mission (orbs, items and arms held now; loading starts this mission from its beginning) and the pause menu stays up after it. The debug toggles live under Options.
 
 ## Purpose-built for 16:9
 
@@ -752,7 +752,7 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
   Mission 3's blue one is drawn), fading out when it's done. The game seals only the doors its script locks.
 - **Real-time cutscenes** aren't in, Mission 2's intro among them.
 - **Sound** is only in movies. There's no music or effects in menus or the game.
-- **Saves** (`savegame.c`): Mission Select's Save and Load rows, and the title's Load Game, open the PSP's save utility.
+- **Saves** (`savegame.c`): Mission Select's Save and Load rows, the pause menu's Save Data, and the title's Load Game, open the PSP's save utility. It asks for a plain save (secure version 1): with the default 0 and no key, real PSPs and PPSSPP 2.0 refuse it with 0x80110388.
   - The slot list shows the port's icon (the EBOOT's ICON0), "Devil May Cry 3 Portable", "Mission N Easy/Normal", and a detail of missions cleared, Red Orbs and the Palace best. Up to eight slots in `PSP/SAVEDATA/DMC3PORTABLE000n`.
   - The save keeps cleared missions by difficulty, Red Orbs, shop purchases and inventory, Blue Orb fragments, earned weapons and styles, Bloody Palace best, selected mission, difficulty and Turbo.
   - New Game starts with Mission 1 on each difficulty. Mission Clear unlocks and selects the next mission on the current difficulty. Cleared missions stay available for replay, including clears from existing saves. Progress is written to the memory stick when the player uses Save.

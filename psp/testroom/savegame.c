@@ -12,7 +12,8 @@
 
 SaveGame savegame;
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
-int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
+int savegame_last_start, savegame_last_result;
+void *savegame_draw_buffer;   /* the draw buffer after the dialog's last flip, for callers that track it */   /* the utility's last InitStart and result, for the test report */
 
 #define GAME_NAME "DMC3PORTABLE"   /* the utility's gameName: 12 characters, the folder prefix in PSP/SAVEDATA */
 #define DATA_FILE "DATA.BIN"
@@ -124,7 +125,7 @@ static int run_dialog(SceUtilitySavedataParam *p) {
         default: break;
         }
         sceDisplayWaitVblankStart();
-        sceGuSwapBuffers();
+        savegame_draw_buffer = sceGuSwapBuffers();
     }
     savegame_last_result = p->base.result;
     return p->base.result;

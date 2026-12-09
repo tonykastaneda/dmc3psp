@@ -14,7 +14,7 @@ typedef struct {
     int turbo;
 } MenuChoice;
 
-typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS } PauseAction;
+typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA } PauseAction;
 
 int menu_load(const char *path);      /* 1 on success */
 int menu_loaded(void);

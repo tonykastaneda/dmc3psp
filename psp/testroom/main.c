@@ -5123,6 +5123,15 @@ int main(int argc, char *argv[]) {
                 PauseAction action = pause_update(debug_pressed);
                 if (action == PAUSE_RESUME) pause_active = 0;
                 else if (action == PAUSE_OPTIONS) { pause_active = 0; debug_open = 1; debug_cursor = 0; }
+                else if (action == PAUSE_SAVE_DATA) {
+                    /* Save Data mid-mission: the orbs, items and arms he has now, and this mission as the one to
+                     * load into (from its start). The pause menu stays up after the dialog. */
+                    savegame_capture(&mission_choice);
+                    if (player_owned != OWN_EVERYTHING) savegame.got |= player_owned;   /* not a test's ownall */
+                    savegame_save_dialog();
+                    if (savegame_draw_buffer) { draw_buffer = savegame_draw_buffer; frame_draw_buffer = draw_buffer; }
+                    last_time = sceKernelGetSystemTimeLow();
+                }
                 else if (action == PAUSE_RESTART) { pause_active = 0; start_mission(&mission_choice, &player, &camera); }
                 else if (action == PAUSE_QUIT) {
                     pause_active = 0;
