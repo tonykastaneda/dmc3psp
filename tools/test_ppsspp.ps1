@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Emulator = "E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe",
+    [string]$Emulator = "E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe",
     [int]$TimeoutSeconds = 45,
     [switch]$CaptureScreenshot
 )

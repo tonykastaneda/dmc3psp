@@ -12,6 +12,7 @@
 
 SaveGame savegame;
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
+int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
 
 #define GAME_NAME "DMC3PORTABLE"   /* the utility's gameName: 12 characters, the folder prefix in PSP/SAVEDATA */
 #define DATA_FILE "DATA.BIN"
@@ -97,12 +98,19 @@ static void dialog_common(SceUtilitySavedataParam *p, PspUtilitySavedataMode mod
     p->dataBufSize = sizeof io_buffer;
     p->dataSize = sizeof io_buffer;
     strcpy(p->key, "");
+    /* No key, so say so: this struct is the 1536-byte kind, where secure version 0 (the memset's) asks for an
+     * encrypted save and a real PSP refuses a keyless one with SAVE_PARAM (0x80110388). PPSSPP 2.0 does too;
+     * 1.17 let it through. 1 is the plain save. */
+    p->secureVersion = 1;
 }
 
 /* Pump the dialog to the end; returns its result (0: done). */
 static int run_dialog(SceUtilitySavedataParam *p) {
     int done = 0;
-    if (sceUtilitySavedataInitStart(p) < 0) return -1;
+    int start = sceUtilitySavedataInitStart(p);
+    savegame_last_start = start;
+    savegame_last_result = 0x7fffffff;
+    if (start < 0) return -1;
     while (!done) {
         sceGuStart(GU_DIRECT, list);
         sceGuClearColor(0xff000000u);
@@ -118,6 +126,7 @@ static int run_dialog(SceUtilitySavedataParam *p) {
         sceDisplayWaitVblankStart();
         sceGuSwapBuffers();
     }
+    savegame_last_result = p->base.result;
     return p->base.result;
 }
 

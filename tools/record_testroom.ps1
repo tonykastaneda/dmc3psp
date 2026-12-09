@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Emulator = "E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe",
+    [string]$Emulator = "E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe",
     [string]$Ffmpeg = "C:\ffmpeg\bin\ffmpeg.exe",
     [string]$Output = "analysis\testroom\testroom.mp4",
     [int]$TimeoutSeconds = 600,

@@ -18,7 +18,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build" / "testroom"
-EMU = Path(r"E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe")
+EMU = Path(r"E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe")
 GAME = EMU.parent / "memstick" / "PSP" / "GAME" / ("DMC3TESTROOM" + (("_" + os.environ["DMC3_SLOT"]) if os.environ.get("DMC3_SLOT") else ""))
 OUT = ROOT / "analysis" / "testroom"
 FFMPEG = Path(r"C:\ffmpeg\bin\ffmpeg.exe")

@@ -23,6 +23,7 @@ typedef struct {
 /* The save in memory, kept up to date by the game (mission clears, purchases, the Palace) and written when the
  * player saves. */
 extern SaveGame savegame;
+extern int savegame_last_start, savegame_last_result;   /* the utility's last InitStart / result */
 extern int savegame_auto;   /* tests: no dialog (AUTOSAVE / AUTOLOAD, slot 0000) */
 void savegame_init(const char *game_dir);   /* where the EBOOT is (its ICON0 is the save's icon) */
 void savegame_clear(void);                  /* a new game */

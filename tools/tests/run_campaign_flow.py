@@ -11,7 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build" / "testroom"
-DEFAULT_EMULATOR = Path(r"E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe")
+DEFAULT_EMULATOR = Path(r"E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe")
 COMMON = "fps 30\nturbo 0\nmenu 1\ncampaign 1\nautosave 1\nnodemo\n"
 LOAD_AND_SAVE = """mkey right 30
 mkey cross 50

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Out,
     [int]$TimeoutSeconds = 180,
     [switch]$MissionClear,
-    [string]$Emulator = "E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe"
+    [string]$Emulator = "E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe"
 )
 
 # Capture only the game's framebuffer. Own a separate game directory and stop only our process.

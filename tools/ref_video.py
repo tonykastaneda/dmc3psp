@@ -16,7 +16,7 @@ import ref_compare as cmp
 ROOT = cmp.ROOT
 OUT = cmp.OUT
 GAME_DIR = cmp.GAME_DIR
-PPSSPP = r"E:\SYSTEMS\PPSSPP\PPSSPPWindows64.exe"
+PPSSPP = r"E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe"
 ARIAL = "C\\:/Windows/Fonts/arialbd.ttf"
 
 # The street behind the camera at the test spot is open: both games run the same way.

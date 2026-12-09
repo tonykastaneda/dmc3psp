@@ -210,9 +210,13 @@ static char game_dir[256] = "ms0:/PSP/GAME/DMC3TESTROOM/";
 
 /* ---- HOME button exit --------------------------------------------------- */
 
+/* HOME > Quit Game. Exit from here, as the SDK's samples do: the menus, movies, loads and the save dialog run their
+ * own loops that never look at `running`, so a real PSP sat on "Please wait..." when HOME came during one of them
+ * (PPSSPP closes the game regardless). */
 static int exit_callback(int arg1, int arg2, void *common) {
     (void)arg1; (void)arg2; (void)common;
     running = 0;
+    sceKernelExitGame();
     return 0;
 }
 
@@ -6012,6 +6016,7 @@ int main(int argc, char *argv[]) {
                     if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",
                               mission_choice.mission, mission_choice.difficulty, savegame.cleared[0], savegame.cleared[1],
                               savegame_available_missions(0), savegame_available_missions(1), savegame.got, room_entry_previous, room_entry_start, cmp_continues);
+                    if (cmp_campaign) fprintf(report, "savedata start=0x%08x result=0x%08x\n", (unsigned int)savegame_last_start, (unsigned int)savegame_last_result);
                     { char nl[160]; needles_status(nl, sizeof nl); fprintf(report, "%s\n", nl); if (mission_choice.mission == 7) { m7_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } if (mission_choice.mission == 11) { m11_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } }
                     { char ml[128]; msg_status(ml, sizeof ml); fprintf(report, "%s\n", ml); }
                     { char bl[96]; blocks_status(bl, sizeof bl); fprintf(report, "%s\n", bl); }
