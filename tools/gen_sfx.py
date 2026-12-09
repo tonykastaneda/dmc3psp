@@ -44,6 +44,9 @@ BANKS = (("SYS", (170, 169, 171)), ("DANTE", 173)) + tuple((f"W{w}", ("weapon", 
 EVENT_TYPES = {0: 0, 1: 1}   # the game's sound type -> the port's bank
 WEAPON_TABLE, WEAPON_FILE, WEAPON_BANK = 209, 179, 2   # the port's bank of weapon w: WEAPON_BANK + w
 ENEMY_BASE_TABLE = 0x5AF430
+# A sound's volume by its distance from the listener (FUN_0033d8d0): per curve 8 points of u16 distance (cm),
+# u16 volume (of 100), the record's +0x1c picking the curve.
+CURVES, CURVE_COUNT = 0x5AE910, 34
 # The populated program slots in each enemy audio PAC. Chess royals use the same minor-piece slots as pack 151.
 ENEMY_PACKS = {
     141: (0, 1, 2, 3, 4), 142: (6,), 143: (7,), 144: (8,),
@@ -177,7 +180,7 @@ def parse_head(head):
 
 
 def resolve(table, programs, smpl, vagi, first=0, count=None, program_offset=0):
-    """Per id: (vagi index or None, volume, pan, step, next). first / count: a run of the table's ids (renumbered from
+    """Per id: (vagi index or None, volume, pan, step, next, distance curve). first / count: a run of the table's ids (renumbered from
     0, their chains too); program_offset: added to each record's program."""
     total = struct.unpack_from("<I", table, 12)[0]
     count = total - first if count is None else min(count, total - first)
@@ -186,7 +189,8 @@ def resolve(table, programs, smpl, vagi, first=0, count=None, program_offset=0):
         r = table[16 + 32 * k: 48 + 32 * k]
         nxt = struct.unpack_from("<h", r, 22)[0]
         nxt = nxt - first if first <= nxt < first + count else -1
-        entry = (None, 0, 0x40, 0.0, nxt)
+        curve = struct.unpack_from("<H", r, 0x1C)[0]   # its distance curve (FUN_0033d8d0)
+        entry = (None, 0, 0x40, 0.0, nxt, curve)
         program = r[6] + program_offset
         if r[0] == 1 and program < len(programs):
             note, cents = r[7], struct.unpack_from("<h", r, 14)[0]
@@ -201,7 +205,7 @@ def resolve(table, programs, smpl, vagi, first=0, count=None, program_offset=0):
                     rate = vagi[v][3] or 22050
                     step = rate * 2.0 ** ((note - root) / 12.0 + cents / 1200.0) / OUT_RATE
                     volume = r[12] * tone[8] * smpl[s][6] // (127 * 127)
-                    entry = (v, max(0, min(127, volume)), r[13], step, nxt)
+                    entry = (v, max(0, min(127, volume)), r[13], step, nxt, curve)
                     break
         out.append(entry)
     return out
@@ -256,8 +260,8 @@ def room_footsteps(iso, read, output):
                 off, size = vagi[v][0], vagi[v][1]
                 samples.append((len(blob), size))
                 blob += body[off:off + size] + bytes((-size) % 16)
-            id_rows = b"".join(struct.pack("<HBBfh2x", 0xFFFF if v is None else remap[v], vol, pan, step, nxt)
-                               for v, vol, pan, step, nxt in ids)
+            id_rows = b"".join(struct.pack("<HBBfhBx", 0xFFFF if v is None else remap[v], vol, pan, step, nxt, curve)
+                               for v, vol, pan, step, nxt, curve in ids)
             sample_rows = b"".join(struct.pack("<2I", off, size) for off, size in samples)
             at = 16 + ROOM_PROGRAMS + len(id_rows) + len(sample_rows)
             done[slot] = (struct.pack("<4s3I", b"SFX2", len(ids), len(samples), at) + bytes(mapping) + id_rows
@@ -268,8 +272,8 @@ def room_footsteps(iso, read, output):
 
 
 def write_bank(path, ids, vagi, body):
-    id_rows = b"".join(struct.pack("<HBBfh2x", 0xFFFF if v is None else v, vol, pan, step, nxt)
-                       for v, vol, pan, step, nxt in ids)
+    id_rows = b"".join(struct.pack("<HBBfhBx", 0xFFFF if v is None else v, vol, pan, step, nxt, curve)
+                       for v, vol, pan, step, nxt, curve in ids)
     sample_rows = b"".join(struct.pack("<2I", off, size) for off, size, _, _ in vagi)
     at = 16 + len(id_rows) + len(sample_rows)
     header = struct.pack("<4s3I", b"SFX1", len(ids), len(vagi), at)
@@ -338,7 +342,9 @@ def main():
             programs, smpl, vagi = parse_head(head)
             ids = resolve(table, programs, smpl, vagi, first, count, offset)
             write_bank(args.output / f"SFX_{name}.BIN", ids, vagi, body)
-        enemy_ids = enemy_banks(iso.read_file("SLUS_213.61"), read, args.output)
+        exe = iso.read_file("SLUS_213.61")
+        curves = [struct.unpack_from("<16H", exe, CURVES - EXE_BASE + 32 * k) for k in range(CURVE_COUNT)]
+        enemy_ids = enemy_banks(exe, read, args.output)
         enemy_events = [(track * ENEMY_MOTION_COUNT + m, f, b, i)
                         for track, (slot, chunk) in sorted(ENEMY_MOTIONS.items())
                         for m, f, b, i in enemy_motion_events(pac_list(read(slot))[chunk])]
@@ -361,6 +367,10 @@ def main():
     lines += [f"    {{{m}, {f}, {b}, {i}}}," for m, f, b, i in enemy_events]
     lines += ["};", "static const char *const sfx_enemy_clips[] = {"]
     lines += [f'    "{name}",' for name in clip_names]
+    lines.append("};")
+    lines += [f"#define SFX_CURVES {CURVE_COUNT}",
+              "static const unsigned short sfx_curves[SFX_CURVES][16] = {"]
+    lines += ["    {" + ", ".join(map(str, c)) + "}," for c in curves]
     lines.append("};")
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.write_text("\n".join(lines) + "\n", encoding="ascii")

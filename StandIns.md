@@ -35,8 +35,12 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   events, his footsteps and the crest switches' and seals' sounds the room's own bank (type 8); the event scripts'
   se / se_3d play in the blocks messages.c runs when they're the room's (kind 0), the system's (1) or Dante's (4)
   bank. Enemy type-7 banks play their motion and code events; some calls and track definitions remain pending.
-  Enemy sounds play centred at full volume: the game's distance falloff (the record's range) and pan by the
-  emitter's angle to the camera aren't ported, nor its +30 id shift for ids 20-49 under one game-state flag.
+  Enemy sounds are placed as the game's are (the call at 0033eaec): each record's distance curve (+0x1c, the 34 curves
+  of FUN_0033d8d0) sets the volume, none under 1 of 100, and the bearing from the view pans it. The listener is the
+  camera's eye [inferred: the game's vector at 0x5af840]; the emitter is the enemy's position at the start of its
+  update. Sounds played outside an enemy's update (the Gigapede's own paths, Holy Water) stay centred at full volume.
+  Not ported: its +30 id shift for ids 20-49 under one game-state flag, and the -0x4b0 it passes for types 7 / 8
+  under another.
   Pending sound work includes event-script types 2 and 7, blocks messages.c doesn't keep, other gimmicks,
   sound positioning and distance falloff (FUN_0033d8d0). MUSIC.md. GAME_FLOW.md.
 - **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's own save screens, by design (a native PSP game uses them in place of the PS2's memory card screen). Stand-in: a mid-mission save loads into that mission's start [inferred]. Progress is written only when the player saves.

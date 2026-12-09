@@ -8,6 +8,7 @@
 #include "sfx_runtime.h"
 
 #include <malloc.h>
+#include <math.h>
 #include <pspaudio.h>
 #include <pspkernel.h>
 #include <stdio.h>
@@ -20,7 +21,7 @@
 #define FRAME_PHASE (28u << SAMPLE_SHIFT)
 #define MASTER_ONE 4096
 
-typedef struct { unsigned short sample; unsigned char volume, pan; float step; short next; short pad; } SfxId;
+typedef struct { unsigned short sample; unsigned char volume, pan; float step; short next; unsigned char curve, pad; } SfxId;
 typedef struct { unsigned int offset, size; } SfxSample;
 typedef struct {
     int active, bank;
@@ -46,7 +47,8 @@ static const char *const bank_files[SFX_BANKS] = {"SFX_SYS.BIN", "SFX_DANTE.BIN"
 enum { BANK_ROOM = SFX_BANKS, BANK_ENEMY, BANK_COUNT = BANK_ENEMY + SFX_ENEMY_BANKS };
 static Bank banks[BANK_COUNT];
 static signed char enemy_bank_state[SFX_ENEMY_BANKS];   /* 0 unopened, 1 ready, -1 unavailable */
-static int enemy_loaded, enemy_played, enemy_missing;
+static int enemy_loaded, enemy_played, enemy_missing, enemy_quiet;
+static float enemy_volume_sum;
 #define STEP_EVENT 255             /* gen_sfx.py STEP_BANK: an event that's a footstep, its id the foot's kind */
 static char sfx_dir[256];
 static int floor_material, room_open = -1;
@@ -275,15 +277,70 @@ void sfx_enemy_mission(void) {
     for (i = 0; i < VOICES; ++i) if (voices[i].bank >= BANK_ENEMY) voices[i].active = 0;
     for (i = BANK_ENEMY; i < BANK_COUNT; ++i) bank_close(&banks[i]);
     memset(enemy_bank_state, 0, sizeof enemy_bank_state);
-    enemy_loaded = enemy_played = enemy_missing = 0;
+    enemy_loaded = enemy_played = enemy_missing = enemy_quiet = 0;
+    enemy_volume_sum = 0.0f;
     sceKernelSignalSema(lock, 1);
 }
 
+/* Where the listener is (the camera's eye) and which way it looks, and where the enemy sounding now is. */
+static float listen_at[3], listen_right[3], listen_forward[3], emit_at[3];
+static int listening, emitting;
+void sfx_listener(const float eye[3], const float target[3]) {
+    float f[3] = {target[0] - eye[0], 0.0f, target[2] - eye[2]}, l = sqrtf(f[0] * f[0] + f[2] * f[2]);
+    if (l < 1e-3f) return;
+    f[0] /= l; f[2] /= l;
+    memcpy(listen_at, eye, sizeof listen_at);
+    listen_forward[0] = f[0]; listen_forward[1] = 0.0f; listen_forward[2] = f[2];
+    listen_right[0] = -f[2]; listen_right[1] = 0.0f; listen_right[2] = f[0];   /* forward x up, as the view's */
+    listening = 1;
+}
+void sfx_emitter(const float at[3]) {
+    if (at) { memcpy(emit_at, at, sizeof emit_at); emitting = 1; }
+    else emitting = 0;
+}
+
+/* FUN_0033d8d0: the curve's volume (of 100) at a distance, straight between its eight points. */
+static float curve_volume(int curve, float d) {
+    const unsigned short *c;
+    int k;
+    if (curve < 0 || curve >= SFX_CURVES) return 100.0f;
+    c = sfx_curves[curve];
+    if (d <= c[0]) return c[1];
+    if (d >= c[14]) return c[15];
+    for (k = 0; k < 7; ++k)
+        if (c[2 * k] < d && d < c[2 * k + 2])
+            return c[2 * k + 1] - (d - c[2 * k]) / (float)(c[2 * k + 2] - c[2 * k]) * ((float)c[2 * k + 1] - (float)c[2 * k + 3]);
+    return 0.0f;
+}
+
+/* The call at 0033eaec (SLUS_213.61): a positioned sound's volume is its record's curve (+0x1c) at the emitter's
+ * distance from the listener, and it isn't played under 1 of 100; its pan is the emitter's bearing from where the
+ * listener looks, at most 64 off the record's centre at 90 degrees either side, the same behind as in front. */
+static int placed(int bank, int id, float *pan, float *volume) {
+    const Bank *b = &banks[bank];
+    float d[3], dist, x, z, angle, v;
+    *pan = 0.0f; *volume = 1.0f;
+    if (!listening || !emitting || id < 0 || id >= b->id_count) return 1;
+    d[0] = emit_at[0] - listen_at[0]; d[1] = emit_at[1] - listen_at[1]; d[2] = emit_at[2] - listen_at[2];
+    dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    v = curve_volume(b->ids[id].curve, dist);
+    if (v < 1.0f) return 0;
+    *volume = v / 100.0f;
+    x = d[0] * listen_right[0] + d[2] * listen_right[2];
+    z = d[0] * listen_forward[0] + d[2] * listen_forward[2];
+    angle = atan2f(fabsf(x), z) * (180.0f / 3.14159265f);   /* 0 ahead to 180 behind */
+    if (angle > 90.0f) angle = 180.0f - angle;
+    *pan = (x < 0.0f ? -angle : angle) / 90.0f;
+    return 1;
+}
+
 void sfx_enemy(int bank, int id) {
+    float pan, volume;
     if (!ready || bank < 0 || bank >= SFX_ENEMY_BANKS) return;
     sfx_enemy_prepare(bank);
     if (id >= 20) id += sfx_enemy_base[bank] - 20;   /* FUN_0033ee10 */
-    if (play_bank(BANK_ENEMY + bank, id, 0.0f, 1.0f)) ++enemy_played;
+    if (!placed(BANK_ENEMY + bank, id, &pan, &volume)) { ++enemy_quiet; return; }
+    if (play_bank(BANK_ENEMY + bank, id, pan, volume)) { ++enemy_played; enemy_volume_sum += volume; }
     else ++enemy_missing;
 }
 
@@ -321,10 +378,12 @@ void sfx_enemy_clip(const Motion *clip, float from, float to) {
     }
 }
 
-void sfx_enemy_stats(int out[3]) {
+void sfx_enemy_stats(int out[5]) {
     out[0] = enemy_loaded;
     out[1] = enemy_played;
     out[2] = enemy_missing;
+    out[3] = enemy_quiet;
+    out[4] = enemy_played ? (int)(enemy_volume_sum * 100.0f / (float)enemy_played) : 0;
 }
 
 /* FUN_0033ef00: a step of kind 0-3 plays rand(2) + 2 kind, kinds 4 and 5 ids 8 and 9, on the program of the floor's

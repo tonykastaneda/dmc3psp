@@ -1358,6 +1358,10 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         /* The game's camera roll (rail points, pan cameras: FUN_00131990 turns the view about its axis). */
         if (camera->roll != 0.0f) sceGumRotateZ(camera->roll);
         sceGumLookAt(&eye, &target, &up);
+        {   /* The listener for placed sounds (sfx.c): the eye [inferred: the game's is the vector at 0x5af840]. */
+            float at[3] = {eye.x, eye.y, eye.z}, to[3] = {target.x, target.y, target.z};
+            sfx_listener(at, to);
+        }
         {
             /* The camera's own up in the world (the view is Rz(roll) x LookAt: sin(roll) right + cos(roll) up), for
              * the P effects that face it (pfx.c, FUN_001b2dc0 builds them from the camera's eye, target and up). */
@@ -6043,7 +6047,7 @@ int main(int argc, char *argv[]) {
                 report = fopen(path, "w");
                 if (report) {
                     fprintf(report, "cmp done, frames=%d enemy_poses=%d pfx_started=%d pfx_dropped=%d pfx_peak=%d nfx_seqs=%d nfx_elements=%d\narm_fx %s\n", cmp_frames, enemy_poses_done(), pfx_started(), pfx_dropped(), pfx_peak(), nfx_live_seqs(), nfx_live_elements(), arm_fx_log);
-                    { int sx[3]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d\n", sx[0], sx[1], sx[2]); }
+                    { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
                     fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits());
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);

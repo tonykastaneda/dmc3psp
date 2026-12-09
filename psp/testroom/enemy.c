@@ -2943,7 +2943,9 @@ void enemy_update(float dt, float px, float py, float pz) {
         float was_x, was_y, was_z;
         e = &enemies[i];
         was_x = e->pos[0]; was_y = e->pos[1]; was_z = e->pos[2];
+        sfx_emitter(e->pos);   /* its sounds from where it is (the game's +0x50) */
         update_one(dt, px, py, pz);
+        sfx_emitter(NULL);
         e->wall_flags = 0;
         if (e->active && e->kind < ENEMY_KIND_COUNT && enemy_models[e->kind].cloth_count) {
             e->cloth_frames += dt * 60.0f;   /* the chains step at the game's 60 fps (FUN_003b38e0, once a frame) */
