@@ -27,11 +27,17 @@
 #define BRIGHT 0xffffffff
 #define LOCKED 0x60ffffff
 #define MENU_MISSIONS 20
-static unsigned int mission_mask = 0xffffffffu;
-void menu_set_mission_mask(unsigned int mask) { mission_mask = mask | 1u; }
-static int next_mission(int current, int step) {
+static unsigned int mission_masks[2] = {1u, 1u};
+void menu_set_mission_masks(unsigned int easy, unsigned int normal) {
+    mission_masks[0] = easy | 1u;
+    mission_masks[1] = normal | 1u;
+}
+static int mission_available(int mission, int difficulty) {
+    return mission >= 1 && mission <= MENU_MISSIONS && (mission_masks[difficulty] & (1u << (mission - 1)));
+}
+static int next_mission(int current, int step, int difficulty) {
     do { current += step; if(current<1)current=MENU_MISSIONS; if(current>MENU_MISSIONS)current=1; }
-    while (!(mission_mask & (1u << (current-1))));
+    while (!mission_available(current, difficulty));
     return current;
 }
 
@@ -347,6 +353,15 @@ static void draw_title(int cursor) {
  * cursor is on. Kept across visits to the menu. */
 static int row_mission[2];
 
+static void sync_mission_rows(const MenuChoice *choice) {
+    int difficulty;
+    for (difficulty = 0; difficulty < 2; ++difficulty)
+        if (!mission_available(row_mission[difficulty], difficulty))
+            row_mission[difficulty] = mission_available(choice->mission, difficulty) ? choice->mission : 1;
+    difficulty = choice->difficulty & 1;
+    row_mission[difficulty] = mission_available(choice->mission, difficulty) ? choice->mission : 1;
+}
+
 /* Easy and Normal only, for now. Row 0's arrows and digit sit one row-height above row 1's. */
 static void draw_missions(const MenuChoice *c, int row) {
     /* The HD Collection's Mission Select, every row where the disc lays it out (bar, label): Easy and Normal
@@ -422,12 +437,8 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
     unsigned int held = 0xffffffffu;   /* a button down when this starts isn't a press */
     int frame = 0, title_cursor = TITLE_NEW, row = c->difficulty & 1, fade = FADE_FRAMES, leaving = 0, briefing_cursor = 0;
     Screen next = screen;
-    if (c->mission < 1 || c->mission > MENU_MISSIONS || !(mission_mask & (1u << (c->mission-1)))) c->mission = 1;
-    {
-        int k;
-        for (k = 0; k < 2; ++k)
-            if (row_mission[k] < 1 || row_mission[k] > MENU_MISSIONS || !(mission_mask & (1u << (row_mission[k]-1)))) row_mission[k] = c->mission;
-    }
+    if (!mission_available(c->mission, row)) c->mission = 1;
+    sync_mission_rows(c);
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
     while (screen != SCREEN_DONE) {
@@ -454,10 +465,11 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     if (title_cursor == TITLE_NEW) {
                         c->mission = row_mission[0] = row_mission[1] = 1;
                         if (menu_new_hook) menu_new_hook(c);
+                        row = c->difficulty & 1;
                         next = SCREEN_MISSIONS;
                         leaving = 1;
                     } else if (!menu_load_hook || menu_load_hook(c)) {
-                        row_mission[0] = row_mission[1] = c->mission;
+                        sync_mission_rows(c);
                         row = c->difficulty & 1;
                         next = SCREEN_MISSIONS;
                         leaving = 1;
@@ -477,15 +489,16 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 if ((pressed & PSP_CTRL_CROSS) && (row == ROW_SAVE || row == ROW_LOAD)) {
                     MenuSaveHook hook = row == ROW_SAVE ? menu_save_hook : menu_load_hook;
                     if (hook && hook(c) && row == ROW_LOAD) {
-                        row_mission[0] = row_mission[1] = c->mission;
+                        sync_mission_rows(c);
+                        row = c->difficulty & 1;
                     }
                     held = 0xffffffffu;
                     break;
                 }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_DEBUG) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_PALACE) { c->mission = MENU_BLOODY_PALACE; c->difficulty = 1; next = SCREEN_DONE; leaving = 1; break; }
-                if (row < 2 && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row],-1);
-                if (row < 2 && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row],1);
+                if (row < 2 && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
+                if (row < 2 && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);
                 if (pressed & PSP_CTRL_SQUARE) c->turbo = !c->turbo;
                 if (pressed & PSP_CTRL_CROSS) { c->difficulty = row; c->mission = row_mission[row]; next = SCREEN_BRIEFING; leaving = 1; }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }

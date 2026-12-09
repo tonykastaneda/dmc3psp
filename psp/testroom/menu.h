@@ -9,7 +9,7 @@
 #define MENU_DEBUG_ROOM 99
 #define MENU_BLOODY_PALACE 21
 typedef struct {
-    int mission;      /* 1 to 4, or MENU_DEBUG_ROOM */
+    int mission;      /* 1 to 20, Bloody Palace, or MENU_DEBUG_ROOM */
     int difficulty;   /* 0 Easy, 1 Normal */
     int turbo;
 } MenuChoice;
@@ -18,7 +18,7 @@ typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTION
 
 int menu_load(const char *path);      /* 1 on success */
 int menu_loaded(void);
-void menu_set_mission_mask(unsigned int mask); /* only generated mission slots are selectable */
+void menu_set_mission_masks(unsigned int easy, unsigned int normal);
 
 /* Runs the flow from the title to Mission Start, with its own frames. pad returns the buttons held,
  * and after_frame, if set, runs after each frame is shown; tests use both. */

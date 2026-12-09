@@ -59,6 +59,21 @@ int savegame_missions_cleared(void) {
     return n;
 }
 
+unsigned int savegame_available_missions(int difficulty) {
+    unsigned int cleared = savegame.cleared[difficulty & 1];
+    unsigned int story_mask = (1u << SAVEGAME_STORY_MISSIONS) - 1u;
+    /* Keep old clears replayable, including saves made when Mission Select was unrestricted. */
+    return (1u | cleared | (cleared << 1)) & story_mask;
+}
+
+void savegame_record_clear(int mission, int difficulty, unsigned int equipment) {
+    if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS) return;
+    savegame.cleared[difficulty & 1] |= 1u << (mission - 1);
+    savegame.got |= equipment;
+    savegame.last_mission = (unsigned char)(mission < SAVEGAME_STORY_MISSIONS ? mission + 1 : mission);
+    savegame.last_difficulty = (unsigned char)(difficulty & 1);
+}
+
 static void dialog_common(SceUtilitySavedataParam *p, PspUtilitySavedataMode mode) {
     int language = PSP_SYSTEMPARAM_LANGUAGE_ENGLISH, swap = PSP_UTILITY_ACCEPT_CROSS;
     memset(p, 0, sizeof *p);

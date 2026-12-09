@@ -230,6 +230,8 @@ ITEM_USES += [(16, 56, "106", 1), (16, 55, "106", 1)]
 ITEM_GATES += [(16, "106", "107", 56), (16, "106", "107", 55)]
 # Mission 10: Stone Mask at 209, Neo-Generator beyond the lake bridge.
 KEY_ITEMS += [(10, 48, "209", -1), (10, 49, "206", 48)]
+# Spiral is offered at room 206's rifle stand (STAY 500's effect position, inside EVE area 1).
+KEY_ITEMS += [(m, 31, "206", -1, (11603.0, 3899.0, 4575.0)) for m in (9, 10)]
 ITEM_USES += [(10, 48, "206", 0), (10, 49, "201", 1)]
 ITEM_OPENS += [(10, "206", 48, [101])]
 ITEM_GATES += [(10, "201", "211", 49)]

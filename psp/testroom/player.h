@@ -181,7 +181,8 @@ extern int camera_auto_follow;
 extern unsigned int player_owned;
 int player_owns_weapon(int weapon);
 int player_owns_style(int style);
-void player_own_mission(int mission);   /* what he has at the start of mission 1-20 */
+void player_own_mission(int mission, int assume_prior_items);
+void player_award_mission_clear(int mission);
 /* A game item that is a weapon or a style (23 Cerberus ... 35 Doppelganger): its name, and it's his from now on.
  * 0 for any other item. */
 const char *player_own_item(int item);

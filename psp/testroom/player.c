@@ -72,14 +72,15 @@ static const struct { unsigned char item, bit, mission; } own_items[] = {
 };
 #define OWN_ITEM_COUNT ((int)(sizeof own_items / sizeof own_items[0]))
 
-void player_own_mission(int mission) {
+void player_own_mission(int mission, int assume_prior_items) {
     int i;
     /* From the start: Rebellion, Ebony & Ivory and the four styles chosen at a Divinity Statue or the briefing. */
     player_owned = 1u << 0 | 1u << 5;
     for (i = STYLE_TRICKSTER; i <= STYLE_ROYALGUARD; ++i) player_owned |= 1u << (OWN_STYLE_BIT + i);
     for (i = 0; i < OWN_ITEM_COUNT; ++i) {
-        /* Got in an earlier mission; Beowulf is given on arrival in 237, so Mission 14 starts with him. */
-        if (own_items[i].mission < mission || (own_items[i].item == 27 && mission == 14)) player_owned |= 1u << own_items[i].bit;
+        /* Direct scenes and Bloody Palace start with their usual roster. Beowulf is given on arrival in 237. */
+        if ((assume_prior_items && own_items[i].mission < mission) || (own_items[i].item == 27 && mission == 14))
+            player_owned |= 1u << own_items[i].bit;
     }
 }
 
@@ -92,6 +93,15 @@ const char *player_own_item(int item) {
                                                  : player_weapon_name(own_items[i].bit);
     }
     return 0;
+}
+
+void player_award_mission_clear(int mission) {
+    switch (mission) {
+    case 3: player_own_item(23); break;
+    case 5: player_own_item(24); break;
+    case 9: player_own_item(26); break;
+    case 17: player_own_item(35); break;
+    }
 }
 
 /* The next weapon he owns after `from` in its ring (melee 0-4 or guns 5-9); `from` itself if there's no other. */

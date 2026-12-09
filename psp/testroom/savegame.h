@@ -18,6 +18,7 @@ typedef struct {
     unsigned int reserved[8];
 } SaveGame;
 #define SAVEGAME_VERSION 1u
+#define SAVEGAME_STORY_MISSIONS 20
 
 /* The save in memory, kept up to date by the game (mission clears, purchases, the Palace) and written when the
  * player saves. */
@@ -29,5 +30,7 @@ void savegame_clear(void);                  /* a new game */
 int savegame_save_dialog(void);
 int savegame_load_dialog(void);
 int savegame_missions_cleared(void);        /* missions cleared on any difficulty */
+unsigned int savegame_available_missions(int difficulty);
+void savegame_record_clear(int mission, int difficulty, unsigned int equipment);
 
 #endif

@@ -2462,6 +2462,7 @@ static int cmp_goto[16][2], cmp_goto_count;
 static int cmp_onboss_from = -1, cmp_onboss_part = 3, cmp_orb_at[8], cmp_orb_count;   /* "onboss frame part": from that frame, Dante onto that Gigapede segment once it's low and upright */
 #define CMP_MAX_PLACES 32
 static int cmp_place_frame[CMP_MAX_PLACES], cmp_place_count; static float cmp_place[CMP_MAX_PLACES][5];
+static int cmp_campaign, cmp_campaign_menu_time, cmp_continues;
 static unsigned int menu_button(const char *name) {
     static const struct { const char *name; unsigned int button; } names[] = {
         {"cross", PSP_CTRL_CROSS}, {"circle", PSP_CTRL_CIRCLE}, {"square", PSP_CTRL_SQUARE}, {"up", PSP_CTRL_UP},
@@ -2473,6 +2474,7 @@ static unsigned int menu_button(const char *name) {
 static unsigned int menu_script_pad(int frame) {
     unsigned int held = 0;
     int i;
+    if (cmp_campaign) frame = cmp_campaign_menu_time++;
     for (i = 0; i < menu_key_count; ++i) if (frame >= menu_keys[i].frame && frame < menu_keys[i].frame + 3) held |= menu_keys[i].button;
     return held;
 }
@@ -2513,6 +2515,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "death ", 6) == 0) cmp_death = atoi(line + 6);   /* "death 1": Dante can die in this scene */
         else if (strncmp(line, "keepsession ", 12) == 0) keep_session = atoi(line + 12);
         else if (strncmp(line, "autosave ", 9) == 0) savegame_auto = atoi(line + 9);   /* tests: saves without the dialog */
+        else if (strncmp(line, "campaign ", 9) == 0) cmp_campaign = atoi(line + 9);
         else if (strncmp(line, "yelloworbs ", 11) == 0) shop_state.owned[7] = (unsigned char)atoi(line + 11);   /* tests: Yellow Orbs held */
         else if (strncmp(line, "camyaw ", 7) == 0) cmp_camera_yaw = atoi(line + 7);
         else if (strncmp(line, "testcam ", 8) == 0)
@@ -3030,6 +3033,7 @@ static int item_area_inside(const RoomItemUse *u, float x, float y, float z) {
 /* The key items lying in this room that can be taken now. */
 static int key_item_shown(const RoomKeyItem *k) {
     if(k->mission==13 && k->item==51 && !mission13_open())return 0;
+    if (k->item == 31 && player_owns_weapon(8)) return 0;   /* Spiral can be picked up in Mission 9 or 10. */
     if (k->mission == 16 && k->room == mission_room && !spheres_solved(room_number(mission_room))) return 0;
     return k->mission == mission_choice.mission && k->room == mission_room && item_is(k->item, 0)
         && (k->mission != 7 || m7_item_shown(k->item))
@@ -3712,10 +3716,10 @@ static int script_run(float dt, const Player *player) {
 }
 
 /* Into another room: its stage, Dante at the start the door names, and the room's script from the top. */
-static int room_entry_start;   /* the start he came into this room at: the Game Over's Continue puts him back there */
-static void enter_room(int room, int start, Player *player, FollowCamera *camera) {
-    int m10_previous=mission_room>=0?room_number(mission_room):-1;
+static int room_entry_start, room_entry_previous;
+static void enter_room_at(int room, int start, int previous, Player *player, FollowCamera *camera) {
     room_entry_start = start;
+    room_entry_previous = previous;
     gameover_reset();
     char path[320];
     
@@ -3748,11 +3752,11 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
         static const float origin[3] = {2050.0f, 375.0f, 5677.0f}, reset[3] = {2451.0f, 345.0f, 7185.0f};
         sm_crystal_room(203, origin, reset, 0);
     }
-    msg_prev_room = mission_room != ROOM_NONE ? room_number(mission_room) : -1;   /* op 1e */
+    msg_prev_room = previous;   /* op 1e */
     music_room(mission_choice.mission, atoi(rooms[room].file + 5));   /* its on-enter BGM (event op 0x70) */
     msg_room_fought = 0;
     mission_room = room;
-    if (mission_mode && mission_choice.mission == 15) m15_enter(room_number(room), m10_previous);
+    if (mission_mode && mission_choice.mission == 15) m15_enter(room_number(room), previous);
     {
         int difficulty = mission_choice.difficulty & 1;
         active_room_script = (mission_choice.mission == 15 && m15_return_ambush()) ? &m15_return_202[difficulty]
@@ -3797,10 +3801,10 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
             /* An elevator: it waits at the top unless Dante arrives standing on it, when it carries him on. */
             const RoomLift *l = &room_lifts[lift_index];
             lift_y = lift_index < 16 && elevator_left[lift_index] != 0.0f ? elevator_left[lift_index] : l->high;
-            if (l->mission == 15) lift_y = m10_previous == 106 ? l->high : l->low;
+            if (l->mission == 15) lift_y = previous == 106 ? l->high : l->low;
             lift_dir = -1;
             lift_rearm = l->mission == 15;
-            if ((l->mission != 15 || m10_previous == 106)
+            if ((l->mission != 15 || previous == 106)
                 && over_lift(l, s[0], s[2]) && s[1] > l->low - 300.0f && s[1] < l->high + 300.0f) {
                 lift_y = fmaxf(l->low, fminf(l->high, s[1]));
                 lift_dir = l->high - lift_y > lift_y - l->low ? 1 : -1;
@@ -3827,7 +3831,7 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     blocks_enter(mission_mode ? room_number(room) : -1);   /* 611's moving blocks */
     spheres_enter(mission_mode && mission_choice.mission == 16 ? room_number(room) : -1);   /* 109's and 146's spheres */
     m19_enter(mission_mode && mission_choice.mission == 19 ? room_number(room) : -1, room_is_cleared(room) || item_state[57] != 0);   /* 404's hourglass */
-    wagon_enter(mission_mode ? room_number(room) : -1, m10_previous == 240);   /* 216's ride (wagon.c): backward from 240 */
+    wagon_enter(mission_mode ? room_number(room) : -1, previous == 240);   /* 216's ride (wagon.c): backward from 240 */
     if (bp_active()) chess_difficulty_step(0.0f, bp_floor());
     enemy_set_room(mission_mode ? room_number(room) : -1);   /* Agni & Rudra's room places (enemy.c) */
     needles_set_level(mission_difficulty());   /* [inferred] stands in for the value the game picks the level by */
@@ -3843,8 +3847,8 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     player_spawn[1] = s[1];
     player_spawn[2] = s[2];
     player_spawn[3] = s[3];
-    if(mission_choice.mission==10)mission10_enter(room_number(room),m10_previous);
-    if(mission_choice.mission==13)mission13_enter(room_number(room),m10_previous);
+    if(mission_choice.mission==10)mission10_enter(room_number(room),previous);
+    if(mission_choice.mission==13)mission13_enter(room_number(room),previous);
     combat_reset(&combat);
     player->x = s[0];
     player->y = s[1];
@@ -3855,6 +3859,11 @@ static void enter_room(int room, int start, Player *player, FollowCamera *camera
     camera_room(rooms[room].file, start);
     start_camera(player, camera);
 
+}
+
+static void enter_room(int room, int start, Player *player, FollowCamera *camera) {
+    int previous = mission_room != ROOM_NONE ? room_number(mission_room) : -1;
+    enter_room_at(room, start, previous, player, camera);
 }
 
 /* Parts of the room that hurt on touch (room_hazards: 205's and 207's bladed pillars). Touching one hurts once
@@ -4557,13 +4566,26 @@ static void start_debug_room(const MenuChoice *choice, Player *player, FollowCam
 }
 
 /* ---- Saves (savegame.c): what's kept, from and back into the session. */
+static int campaign_progression = 1;
+
+static void sync_mission_unlocks(void) {
+    unsigned int easy = MISSION_PRESENT_MASK, normal = MISSION_PRESENT_MASK;
+    if (campaign_progression) {
+        easy &= savegame_available_missions(0);
+        normal &= savegame_available_missions(1);
+    }
+    menu_set_mission_masks(easy, normal);
+}
+
 static void savegame_capture(const MenuChoice *c) {
     savegame.red_orbs = shop_state.red_orbs;
     memcpy(savegame.owned, shop_state.owned, sizeof savegame.owned);
     memcpy(savegame.bought, shop_state.bought, sizeof savegame.bought);
     savegame.blue_fragments = shop_state.blue_fragments;
-    if (c->mission >= 1 && c->mission <= 20) savegame.last_mission = (unsigned char)c->mission;
-    savegame.last_difficulty = (unsigned char)(c->difficulty & 1);
+    if (c->mission >= 1 && c->mission <= SAVEGAME_STORY_MISSIONS) {
+        savegame.last_mission = (unsigned char)c->mission;
+        savegame.last_difficulty = (unsigned char)(c->difficulty & 1);
+    }
     savegame.turbo = (unsigned char)(c->turbo != 0);
     if (bp_best_floor() > savegame.bp_best) savegame.bp_best = bp_best_floor();
 }
@@ -4574,16 +4596,19 @@ static int load_hook(MenuChoice *c) {
     memcpy(shop_state.owned, savegame.owned, sizeof shop_state.owned);
     memcpy(shop_state.bought, savegame.bought, sizeof shop_state.bought);
     shop_state.blue_fragments = savegame.blue_fragments;
-    c->mission = savegame.last_mission >= 1 && savegame.last_mission <= 20 ? savegame.last_mission : 1;
     c->difficulty = savegame.last_difficulty & 1;
+    c->mission = savegame.last_mission >= 1 && savegame.last_mission <= SAVEGAME_STORY_MISSIONS ? savegame.last_mission : 1;
+    if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
     c->turbo = savegame.turbo;
     bp_set_best(savegame.bp_best);
+    sync_mission_unlocks();
     return 1;
 }
 static int new_hook(MenuChoice *c) {
-    (void)c;
     savegame_clear();
+    if (campaign_progression) c->difficulty = savegame.last_difficulty;
     if (!keep_session) memset(&shop_state, 0, sizeof shop_state);
+    sync_mission_unlocks();
     return 1;
 }
 
@@ -4612,7 +4637,7 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     combat_reset(&combat);
     /* What he'd own by this mission in the real game. A test can add to it: "ownall 1", an "item" that's a weapon
      * or a style, or the weapon it starts with ("melee", "gun"). */
-    player_own_mission(choice->mission);
+    player_own_mission(choice->mission, !campaign_progression || bp_active());
     player_owned |= savegame.got;   /* what a loaded save had got in play */
     if (cmp_ownall) player_owned = OWN_EVERYTHING;
     {
@@ -4673,7 +4698,7 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
             snprintf(want, sizeof(want), "ROOM_%03d.BIN", cmp_start_room);
             if (!strcmp(rooms[i].file, want)) { first = i; start = cmp_start_pos; }
         }
-        enter_room(first, start, player, camera);
+        enter_room_at(first, start, -1, player, camera);
     }
 }
 
@@ -4795,6 +4820,7 @@ int main(int argc, char *argv[]) {
             vanguard_render_test(bench_no_texture,bench_no_lighting);
         }
     }
+    campaign_progression = !focus || cmp_campaign;
     recording = game_file_exists("RECORD.TXT");
     show_bones = game_file_exists("BONES.TXT");
     if (recording) {
@@ -4907,7 +4933,7 @@ int main(int argc, char *argv[]) {
         enemy_died_fn = enemy_died;
         combat_hit_fn = breakable_hit;
         menu_shop = &shop_state;
-        menu_set_mission_mask(MISSION_PRESENT_MASK);
+        sync_mission_unlocks();
         if (menu_loaded() && ((!focus && !autotest && !recording && !tour) || cmp_menu)) {
             mission_mode = 1;
             mission_stage = 2;   /* what's loaded */
@@ -5119,8 +5145,9 @@ int main(int argc, char *argv[]) {
                     combat_revive(&combat, &player);
                     fx_explosion(chest);   /* the game's burst of light rays [stand-in] */
                 } else if (action == GAMEOVER_CONTINUE && mission_room != ROOM_NONE) {
-                    enter_room(mission_room, room_entry_start, &player, &camera);
+                    enter_room_at(mission_room, room_entry_start, room_entry_previous, &player, &camera);
                     combat_revive(&combat, &player);
+                    if (cmp_campaign) ++cmp_continues;
                 } else if (action == GAMEOVER_RESTART) start_mission(&mission_choice, &player, &camera);
                 else if (action == GAMEOVER_END) {
                     menu_draw_buffer = draw_buffer;
@@ -5336,11 +5363,11 @@ int main(int argc, char *argv[]) {
                 if (mission_choice.mission == 13) play_movie("MOVIES/D325.MOV");
                 if (mission_choice.mission == 19) play_movie("MOVIES/D328.MOV");
                 music_menu(130);   /* Result.adx: the results (0x82) */
-                if (mission_choice.mission >= 1 && mission_choice.mission <= 20 && !focus) {
-                    /* Progress for the next save (savegame.c). */
-                    savegame.cleared[mission_choice.difficulty & 1] |= 1u << (mission_choice.mission - 1);
-                    savegame.got |= player_owned;
-                    if (mission_choice.mission < 20) savegame.last_mission = (unsigned char)(mission_choice.mission + 1);
+                if (m >= 1 && m <= SAVEGAME_STORY_MISSIONS && campaign_progression) {
+                    player_award_mission_clear(m);
+                    savegame_record_clear(m, mission_choice.difficulty, player_owned);
+                    sync_mission_unlocks();
+                    mission_choice.mission = savegame.last_mission;
                 }
                 menu_mission_clear(cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_clear_shot : NULL);
                 if(focus_cmp && cmp_stop_on_clear)cmp_frames=frames;
@@ -5982,6 +6009,9 @@ int main(int argc, char *argv[]) {
                     fputs(enemy_giga_log(), report);
                     fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits());
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);
+                    if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",
+                              mission_choice.mission, mission_choice.difficulty, savegame.cleared[0], savegame.cleared[1],
+                              savegame_available_missions(0), savegame_available_missions(1), savegame.got, room_entry_previous, room_entry_start, cmp_continues);
                     { char nl[160]; needles_status(nl, sizeof nl); fprintf(report, "%s\n", nl); if (mission_choice.mission == 7) { m7_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } if (mission_choice.mission == 11) { m11_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } }
                     { char ml[128]; msg_status(ml, sizeof ml); fprintf(report, "%s\n", ml); }
                     { char bl[96]; blocks_status(bl, sizeof bl); fprintf(report, "%s\n", bl); }

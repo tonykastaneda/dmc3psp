@@ -163,7 +163,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   into 114 lands on the ground floor; the rooms' STE effects are read only for 144's rain.
 - **Mission 9**: 203's light beam runs CStageSetCrystal's layout 0 (crystals drawn as glows, the beam a line); 205's / 207's bladed
   pillars' 700 damage [estimate] (their blades turn by their models' own motion);
-  206's item 31; 204 / 205 / 207 run group 0 by the walkthrough [inferred].
+  206's rifle pickup uses the generic item glow; 204 / 205 / 207 run group 0 by the walkthrough [inferred].
 - **Mission 11**: the wagon ride's camera moves (ops 0x7c / 0x7d), clock and lights, the truck's enemy part, and the track's chaining (three baked copies) are the port's (GAME_FLOW); 214's slide blocks (CStageSetSlide decoded: damage x zure a hit at 10 cm a frame; Dante's damage 42 / 84,
   stone boxes, don't stop Dante). `wagon.c`,
   `mission11.c`.

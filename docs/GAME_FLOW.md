@@ -630,22 +630,23 @@ Rooms 4xx are GDATA 736 + 4 x (n - 400).
 
 `psp/testroom/player.c` (`player_own_mission`, `player_own_item`): a melee weapon, gun or style he doesn't own is
 skipped by L and L + square, can't be picked on the weapon wheel (its name shows as `---`), and its d-pad press
-does nothing. Each mission starts with what he'd have by then, from where the event scripts give each one
-(`give_item`; `tools/event_dump.py`). The Debug Room and the test street keep everything.
+does nothing. The campaign starts with Dante's starter equipment and carries forward the equipment earned by the
+player. Pickups and boss rewards follow the event scripts (`give_item` in `tools/event_dump.py`). Direct mission
+test scenes and Bloody Palace start with the equipment available by that point. The Debug Room and test street have everything.
 
 | Item | What | Where it's given | Owned from |
 | --- | --- | --- | --- |
 | - | Rebellion, Ebony & Ivory; Trickster, Swordmaster, Gunslinger, Royalguard | Dante's from the start: no script gives them, and the four basic styles are chosen at the briefing or a Divinity Statue | Mission 1 |
 | 29 | Shotgun | Mission 3, 003 Bullseye | picked up in Mission 3 |
-| 23 | Cerberus | Mission 3, 006, as he falls | Mission 4 |
-| 24 | Agni & Rudra | Mission 5, 121, as they fall | Mission 6 |
+| 23 | Cerberus | Mission 3, 006, as he falls | clearing Mission 3 |
+| 24 | Agni & Rudra | Mission 5, 121, as they fall | clearing Mission 5 |
 | 30 | Artemis | Mission 6, 122, the third Essence | picked up in Mission 6 |
-| 31 | Spiral | Mission 9, 206 Subterranean Lake (Mission 10 offers it again) | Mission 10 (the port's 206 doesn't lay it) |
-| 26 | Nevan | Mission 9, 210, as she falls | Mission 10 |
+| 31 | Spiral | Mission 9 or 10, 206 Subterranean Lake | picked up at the rifle stand |
+| 26 | Nevan | Mission 9, 210, as she falls | clearing Mission 9 |
 | 34 | Quicksilver | Mission 12, 228, after Geryon | picked up in Mission 12 |
 | 27 | Beowulf | Mission 14, 237, where the mission starts | Mission 14 (given on arrival) |
-| 33 | Kalina Ann | Mission 16, 119, from Lady | Mission 17 |
-| 35 | Doppelganger | Mission 17, 139, after him | Mission 18 |
+| 33 | Kalina Ann | Mission 16, 119, from Lady | given on arrival in the High-fly Zone after Lady |
+| 35 | Doppelganger | Mission 17, 139, after him | clearing Mission 17 |
 
 Beowulf is beaten in Mission 11, but EventTbl11 gives nothing; EventTbl14 gives item 27 in 237. A test scene can add
 to what's owned: `ownall 1`, an `item n 1` that's one of these, or its `melee`/`gun`.
@@ -744,7 +745,7 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
 7. The port (`gameover.c`):
    - A second after he lies dead, 90 frames of darkening while the orb rises. The rebirth prompt comes only if he holds a Yellow Orb, else the menu.
    - The world holds while it's up.
-   - Continue: `enter_room` at the start he came in at. Restart: `start_mission`. End: Mission Select (the movie isn't shown).
+   - Continue restores full health and restarts the room from Dante's original entrance with his current mission items and equipment. Restart begins the mission again. End returns to Mission Select.
    - Tests: `yelloworbs N`, plus `death 1` and `hitme`. Stills: `analysis/testroom/go_rebirth_*.png`, `go_menu_*.png`.
    - Not modelled: Gold Orb mode (`0x1d0d740`); End's GameOver movie.
 - **Doors** open once a room's fight is over; while it's on, each door shows a red seal (a tinted board, as
@@ -753,9 +754,10 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
 - **Sound** is only in movies. There's no music or effects in menus or the game.
 - **Saves** (`savegame.c`): Mission Select's Save and Load rows, and the title's Load Game, open the PSP's save utility.
   - The slot list shows the port's icon (the EBOOT's ICON0), "Devil May Cry 3 Portable", "Mission N Easy/Normal", and a detail of missions cleared, Red Orbs and the Palace best. Up to eight slots in `PSP/SAVEDATA/DMC3PORTABLE000n`.
-  - Kept: missions cleared per difficulty (recorded at Mission Clear), Red Orbs, the shop's items held and times bought, Blue Orb fragments, the Devil Arms and styles got in play (added to what each mission starts with), the Bloody Palace best (a higher one also goes to BP_BEST.TXT), and the last mission, difficulty and Turbo.
-  - New Game clears the session.
+  - The save keeps cleared missions by difficulty, Red Orbs, shop purchases and inventory, Blue Orb fragments, earned weapons and styles, Bloody Palace best, selected mission, difficulty and Turbo.
+  - New Game starts with Mission 1 on each difficulty. Mission Clear unlocks and selects the next mission on the current difficulty. Cleared missions stay available for replay, including clears from existing saves. Progress is written to the memory stick when the player uses Save.
   - Tests: `autosave 1` (the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog) and `keepsession 1`.
+  - Run `python tools/tests/run_campaign_flow.py` after building to check Missions 1–3, death and Continue, and persistence across PPSSPP restarts. The test uses scripted inputs and its own memory stick.
   - PPSSPP: a save of 12345 Red Orbs, read back in a fresh run, showed 12345 on the HUD. The dialog is `analysis/testroom/save_dialog.png`.
 
 ## Next steps, in order
