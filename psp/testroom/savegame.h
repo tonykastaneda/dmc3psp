@@ -15,7 +15,8 @@ typedef struct {
     unsigned char blue_fragments, last_mission, last_difficulty, turbo;
     unsigned int got;            /* player_owned bits got in play (player.h OWN_*) */
     int bp_best;
-    unsigned int reserved[8];
+    unsigned int play_seconds;   /* time in missions, for the save's detail (was reserved[0]: old saves read 0) */
+    unsigned int reserved[7];
 } SaveGame;
 #define SAVEGAME_VERSION 1u
 #define SAVEGAME_STORY_MISSIONS 20
@@ -34,5 +35,6 @@ int savegame_load_dialog(void);
 int savegame_missions_cleared(void);        /* missions cleared on any difficulty */
 unsigned int savegame_available_missions(int difficulty);
 void savegame_record_clear(int mission, int difficulty, unsigned int equipment);
+void savegame_play_tick(float seconds);     /* play time, counted while a mission runs unpaused */
 
 #endif

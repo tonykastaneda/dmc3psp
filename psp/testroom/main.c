@@ -5187,6 +5187,7 @@ int main(int argc, char *argv[]) {
             } else if (game_turbo) {
                 dt *= TURBO_SPEED;
             }
+            if (mission_mode && dt > 0.0f) savegame_play_tick(game_turbo ? dt / TURBO_SPEED : dt);   /* real seconds */
             player_step_scale = game_turbo ? TURBO_SPEED : 1.0f;
         }
         time += dt;

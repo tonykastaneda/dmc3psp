@@ -1,5 +1,6 @@
-/* Saves through the PSP's save utility (savegame.h). The dialog draws itself; these loops only clear the screen
- * under it, pump the utility and flip, as the SDK's samples do. */
+/* Saves through the PSP's own save utility (savegame.h), as a retail PSP game does: the system's Save / Load
+ * screens (they cover the whole screen with their own background), with the EBOOT's ICON0 and PIC1 on each save,
+ * so the slots and the XMB's Saved Data Utility show the game's art. */
 #include <pspdisplay.h>
 #include <pspgu.h>
 #include <pspiofilemgr.h>
@@ -12,18 +13,39 @@
 
 SaveGame savegame;
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
-int savegame_last_start, savegame_last_result;
-void *savegame_draw_buffer;   /* the draw buffer after the dialog's last flip, for callers that track it */   /* the utility's last InitStart and result, for the test report */
+int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
+void *savegame_draw_buffer;   /* the draw buffer after the dialog's last flip, for callers that track it */
 
 #define GAME_NAME "DMC3PORTABLE"   /* the utility's gameName: 12 characters, the folder prefix in PSP/SAVEDATA */
 #define DATA_FILE "DATA.BIN"
 static const char *const TITLE = "Devil May Cry 3 Portable";
 static char save_names[][20] = {"0000", "0001", "0002", "0003", "0004", "0005", "0006", "0007", ""};
 
+static char pbp_path[320];
+static unsigned int pic1_offset, pic1_size;   /* the EBOOT's PIC1, read when a dialog opens (not kept in RAM) */
 static void *icon0;
 static int icon0_size;
 static unsigned int __attribute__((aligned(16))) list[1024];
 static SaveGame io_buffer;
+static char new_data_title[] = "New Saved Data";
+static PspUtilitySavedataListSaveNewData new_data;
+
+/* The EBOOT's PIC1 (480 x 272), for the save's own background; NULL if there's none or no memory. */
+static void *pic1_read(void) {
+    void *data;
+    SceUID fd;
+    if (!pic1_size || pic1_size > 512 * 1024) return NULL;
+    data = malloc(pic1_size);
+    if (!data) return NULL;
+    fd = sceIoOpen(pbp_path, PSP_O_RDONLY, 0);
+    if (fd < 0 || sceIoLseek32(fd, (int)pic1_offset, PSP_SEEK_SET) != (int)pic1_offset || sceIoRead(fd, data, (SceSize)pic1_size) != (int)pic1_size) {
+        if (fd >= 0) sceIoClose(fd);
+        free(data);
+        return NULL;
+    }
+    sceIoClose(fd);
+    return data;
+}
 
 void savegame_clear(void) {
     memset(&savegame, 0, sizeof savegame);
@@ -34,22 +56,24 @@ void savegame_clear(void) {
     savegame.turbo = 1;
 }
 
-/* The save's icon: the EBOOT's own ICON0 (PBP header: "\0PBP", version, then the offsets of PARAM.SFO, ICON0,
- * ICON1, ...), read once. */
+/* The save's art: the EBOOT's own ICON0, read once, and where its PIC1 is (PBP header: "\0PBP", version, then the
+ * offsets of PARAM.SFO, ICON0, ICON1, PIC0, PIC1, SND0, DATA.PSP, DATA.PSAR). */
 void savegame_init(const char *game_dir) {
-    char path[320];
     unsigned int header[10];
     SceUID fd;
     savegame_clear();
-    snprintf(path, sizeof path, "%sEBOOT.PBP", game_dir);
-    fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+    snprintf(pbp_path, sizeof pbp_path, "%sEBOOT.PBP", game_dir);
+    fd = sceIoOpen(pbp_path, PSP_O_RDONLY, 0);
     if (fd < 0) return;
-    if (sceIoRead(fd, header, sizeof header) == (int)sizeof header && header[0] == 0x50425000u && header[4] > header[3]) {
-        icon0_size = (int)(header[4] - header[3]);
-        icon0 = icon0_size < 256 * 1024 ? malloc((size_t)icon0_size) : NULL;
-        if (icon0 && (sceIoLseek32(fd, (int)header[3], PSP_SEEK_SET) != (int)header[3] || sceIoRead(fd, icon0, icon0_size) != icon0_size)) {
-            free(icon0); icon0 = NULL;
+    if (sceIoRead(fd, header, sizeof header) == (int)sizeof header && header[0] == 0x50425000u) {
+        if (header[4] > header[3]) {
+            icon0_size = (int)(header[4] - header[3]);
+            icon0 = icon0_size < 256 * 1024 ? malloc((size_t)icon0_size) : NULL;
+            if (icon0 && (sceIoLseek32(fd, (int)header[3], PSP_SEEK_SET) != (int)header[3] || sceIoRead(fd, icon0, icon0_size) != icon0_size)) {
+                free(icon0); icon0 = NULL;
+            }
         }
+        if (header[7] > header[6]) { pic1_offset = header[6]; pic1_size = header[7] - header[6]; }
     }
     sceIoClose(fd);
 }
@@ -74,6 +98,16 @@ void savegame_record_clear(int mission, int difficulty, unsigned int equipment) 
     savegame.got |= equipment;
     savegame.last_mission = (unsigned char)(mission < SAVEGAME_STORY_MISSIONS ? mission + 1 : mission);
     savegame.last_difficulty = (unsigned char)(difficulty & 1);
+}
+
+void savegame_play_tick(float seconds) {
+    static float carry;
+    carry += seconds;
+    if (carry >= 1.0f) {
+        unsigned int whole = (unsigned int)carry;
+        carry -= (float)whole;
+        if (savegame.play_seconds < 0xffffffffu - whole) savegame.play_seconds += whole;
+    }
 }
 
 static void dialog_common(SceUtilitySavedataParam *p, PspUtilitySavedataMode mode) {
@@ -131,18 +165,34 @@ static int run_dialog(SceUtilitySavedataParam *p) {
     return p->base.result;
 }
 
+/* What the slot list and the XMB's Saved Data Utility show for a save: the game's title, a heading and up to four
+ * lines of detail, as retail games fill them (where the player is, play time, progress). */
 int savegame_save_dialog(void) {
     SceUtilitySavedataParam p;
+    void *pic1;
+    int ok;
+    unsigned int t = savegame.play_seconds;
     dialog_common(&p, savegame_auto ? PSP_UTILITY_SAVEDATA_AUTOSAVE : PSP_UTILITY_SAVEDATA_LISTSAVE);
     io_buffer = savegame;
     strncpy(p.sfoParam.title, TITLE, sizeof p.sfoParam.title - 1);
     snprintf(p.sfoParam.savedataTitle, sizeof p.sfoParam.savedataTitle, "Mission %d  %s", savegame.last_mission,
              savegame.last_difficulty ? "Normal" : "Easy");
-    snprintf(p.sfoParam.detail, sizeof p.sfoParam.detail, "Missions cleared: %d\nRed Orbs: %d\nBloody Palace best: %d",
-             savegame_missions_cleared(), savegame.red_orbs, savegame.bp_best);
+    snprintf(p.sfoParam.detail, sizeof p.sfoParam.detail,
+             "Missions cleared: %d / %d\nPlay time: %u:%02u:%02u\nRed Orbs: %d\nBloody Palace: Level %d",
+             savegame_missions_cleared(), SAVEGAME_STORY_MISSIONS, t / 3600u, t / 60u % 60u, t % 60u,
+             savegame.red_orbs, savegame.bp_best);
     p.sfoParam.parentalLevel = 1;
     if (icon0) { p.icon0FileData.buf = icon0; p.icon0FileData.bufSize = (SceSize)icon0_size; p.icon0FileData.size = (SceSize)icon0_size; }
-    return run_dialog(&p) == 0;
+    pic1 = pic1_read();   /* the save's background, in the slot list and the XMB */
+    if (pic1) { p.pic1FileData.buf = pic1; p.pic1FileData.bufSize = (SceSize)pic1_size; p.pic1FileData.size = (SceSize)pic1_size; }
+    /* The list's "New Saved Data" entry, with the game's icon, as retail games show it. */
+    memset(&new_data, 0, sizeof new_data);
+    new_data.title = new_data_title;
+    if (icon0) { new_data.icon0.buf = icon0; new_data.icon0.bufSize = (SceSize)icon0_size; new_data.icon0.size = (SceSize)icon0_size; }
+    p.newData = &new_data;
+    ok = run_dialog(&p) == 0;
+    free(pic1);
+    return ok;
 }
 
 int savegame_load_dialog(void) {
