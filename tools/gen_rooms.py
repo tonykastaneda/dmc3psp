@@ -512,9 +512,11 @@ def parse_doors(text):
                 high = min(high, value)
             if condition[0] in (">=", "=="):
                 low = max(low, value)
+        number = re.match(r"\s*(\d+)", block)
         if box and room:
             doors.append(dict(box=[float(x) for x in box.groups()], next=room[1], start=int(start[1]) if start else 0,
-                              press=bool(kind and kind[1] == "BtnOn"), low=low, high=high))
+                              press=bool(kind and kind[1] == "BtnOn"), low=low, high=high,
+                              id=int(number[1]) if number else -1))
     return doors
 
 
@@ -611,6 +613,29 @@ def parse_groups(data):
     bounds = sorted(set(x for x in table if x) | {table_at})
     return [[ops_between(chunk, table[g * 5 + d], min(b for b in bounds if b > table[g * 5 + d])) if table[g * 5 + d] else []
              for d in range(5)] for g in range(count)]
+
+
+def fight_doors(ops):
+    """A mission's EVT ops -> {room: {door: (seal set, colour) or None}}: in a room whose script spawns enemies, the doors
+    it door_locks (op 0x44) or door_disables (0x47), the ones the fight holds shut. A locked door shows the seal
+    door_attach_seal (0x33: set, door, lock flag, colour) gave it, as it stood at the lock; a disabled one shows nothing.
+    Seals with a lock flag are puzzles (Mission 3's room 3), not fights. The door is the room's # DOOR number."""
+    out, room, seals, shut, spawns = {}, None, {}, {}, False
+    for op in list(ops) + [{"op": 0x07, "args": [None]}]:
+        o, a = op["op"], op["args"]
+        if o == 0x07:
+            if room is not None and spawns and shut:
+                out[room] = shut
+            room, seals, shut, spawns = a[0], {}, {}, False
+        elif o == 0x33 and len(a) == 4 and a[2] == -1:
+            seals[a[1]] = (a[0], a[3])
+        elif o == 0x44 and a:
+            shut[a[0]] = seals.get(a[0])
+        elif o == 0x47 and a:
+            shut.setdefault(a[0], None)
+        elif o == 0x3e:
+            spawns = True
+    return out
 
 
 def compile_script(groups, wanted, difficulty, group_delays=None):
@@ -749,6 +774,13 @@ def main():
             shop = parse_shop_area(data)
             if shop and name not in SHOPS:
                 SHOPS[name] = shop
+        # The doors each story mission's fights hold shut, and their seals (EventTblNN, GDATA slot 238 + NN).
+        import event_dump
+        fights = {}
+        for mission in range(1, 21):
+            entry = afs.entries[238 + mission]
+            _, ops, _ = event_dump.disassemble(iso.read_file("GDATA.AFS", entry["offset"], entry["size"]))
+            fights[mission] = fight_doors(ops)
     # A room's stage is rebuilt when the stage tools are newer than it (they were cached forever: rooms built on
     # 2026-11-04 missed the exact palettes and the SCM object tags cutscenes hide by).
     tools_time = max(Path(__file__).with_name(n).stat().st_mtime for n in ("prepare_stage.py", "scm_ps2.py"))
@@ -952,6 +984,29 @@ def main():
                          f"{{{f(o)}}},{{{f([r[i][k] for i in range(3) for k in range(3)])}}}}}")
     lines.append(f"#define ROOM_GIMMICK_COUNT {len(cells)}")
     lines.append("static const RoomGimmick room_gimmicks[] = {" + (",".join(cells) or "{0}") + "};")
+    # fight_doors: per story mission and room, the doors its fight holds shut (index into the room's doors) and the
+    # seal set drawn in each (-1: none, the door is only disabled) with its colour (0 red, 1 blue, 2 purple).
+    lines.append("/* The doors a story mission's fight holds shut (EventTblNN's door_lock / door_disable in a room that spawns),")
+    lines.append(" * with the seal door_attach_seal put in each (-1: none) and its colour. tools/gen_rooms.py fight_doors. */")
+    lines.append("typedef struct { unsigned char mission, door; short room, seal, colour; } RoomFightDoor;")
+    cells = []
+    for mission, per_room in sorted(fights.items()):
+        for number, doors in sorted(per_room.items()):
+            name = f"{number:03d}"
+            if name not in index:
+                print(f"fight doors: mission {mission} room {name} isn't built")
+                continue
+            for door, seal in sorted(doors.items()):
+                at = next((i for i, d in enumerate(rooms[name]["doors"]) if d.get("id") == door), None)
+                if at is None:
+                    print(f"fight doors: mission {mission} room {name} has no door {door}")
+                    continue
+                gim, colour = seal if seal else (-1, 0)
+                if gim >= 0 and not any(kind == "SEAL" and g["number"] == gim for g, kind, _, _ in rooms[name]["gims"]):
+                    print(f"fight doors: mission {mission} room {name} door {door}: seal {gim} has no board")
+                cells.append(f"{{{mission},{at},{index[name]},{gim},{colour}}}")
+    lines.append(f"#define ROOM_FIGHT_DOOR_COUNT {len(cells)}")
+    lines.append("static const RoomFightDoor room_fight_doors[] = {" + (",".join(cells) or "{0}") + "};")
     lines.append("/* A room's turning prop parts (gimmicks.spin_parts): stage tag, the axis's place, radians a frame about y. */")
     lines.append("typedef struct { short room, tag; float x, z, rate; } RoomSpin;")
     cells = [f"{{{index[name]},{t},{p[0]:.1f}f,{p[2]:.1f}f,{r:.6f}f}}" for name in names for t, p, r in rooms[name]["spins"]]

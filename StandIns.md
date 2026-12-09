@@ -82,9 +82,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   blended, the frame rebuilt round z by FUN_00133890). NATIVE_FX.md "Blade trails".
 - **Devil Trigger** (`update_devil_fx`): the game's V0xdc / E0x140 / V0x3c, and V0xe9 as it ends, on his hips' frame
   (V0xdc's start by his yaw).
-- **Gimmick models**: crest switches and seal boards are their own models (`gimmick_models.c`), but a switch's flames
-  (effect 0x181) and lit effects are glows, the seals' hands (EFM bmodels) and random shimmer (FUN_0031c390) aren't
-  drawn, and a seal is drawn on every door while a fight is on. `main.c`, `gimmicks.py`, `mission6.c`.
+- **Gimmick models**: crest switches and seal boards are their own models (`gimmick_models.c`), and fights seal and
+  lock the doors their event scripts do (`room_fight_doors`), but a switch's flames (effect 0x181) and lit effects are
+  glows, and the seals' hands (EFM bmodels) aren't drawn. The boards' random shimmer (FUN_0031c390) is a sine. Secret
+  Missions and the Bloody Palace hold every door shut in a fight. `main.c`, `gimmicks.py`, `mission6.c`.
 - **Hit shapes** (types 2 / 3 / 4 / 6) are read by their use [inferred]. ENEMY_SPECS.md G.
 
 ## Enemies

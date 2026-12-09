@@ -748,8 +748,12 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
    - Continue restores full health and restarts the room from Dante's original entrance with his current mission items and equipment. Restart begins the mission again. End returns to Mission Select.
    - Tests: `yelloworbs N`, plus `death 1` and `hitme`. Stills: `analysis/testroom/go_rebirth_*.png`, `go_menu_*.png`.
    - Not modelled: Gold Orb mode (`0x1d0d740`); End's GameOver movie.
-- **Doors** open once a room's fight is over; while it's on, each door shows a red seal (a tinted board, as
-  Mission 3's blue one is drawn), fading out when it's done. The game seals only the doors its script locks.
+- **Doors** during a fight follow the mission's event script (`gen_rooms.fight_doors` -> `room_fight_doors`): in a room
+  that spawns, the doors it `door_lock`s are shut and show the seal board `door_attach_seal` gave them (its SEAL set's
+  own model, tinted by the colour, fading in and out with the fight; 37 rooms across the 20 missions), the doors it
+  only `door_disable`s are shut with nothing drawn (boss arenas, Mission 18's rematch rooms), and every other door
+  stays usable mid-fight, as in the game; leaving restarts the room's fight on return. The mission's own exit stays
+  shut until the fight's over. Secret Missions and the Bloody Palace still hold every door shut.
 - **Real-time cutscenes** aren't in, Mission 2's intro among them.
 - **Sound** is only in movies. There's no music or effects in menus or the game.
 - **Saves** (`savegame.c`): Mission Select's Save and Load rows, the pause menu's Save Data, and the title's Load Game, open the PSP's save utility. It asks for a plain save (secure version 1): with the default 0 and no key, real PSPs and PPSSPP 2.0 refuse it with 0x80110388.
@@ -764,7 +768,7 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
 ## Next steps, in order
 
 1. The Greed's coffin flight and summon variants.
-2. The seals' own models (the lifts and their switches are in; the seals are tinted boards).
+2. The seals' hands (EFM bmodel 16 and its motion, FUN_0031d4b0) and the boards' random shimmer (FUN_0031c390).
 3. Boss fidelity improvements, listed in CERBERUS_SPEC.md and VANGUARD_SPEC.md.
 4. Enemy health and Dante's damage from the game, then dying and Game Over.
 5. Result screen values and ranks.

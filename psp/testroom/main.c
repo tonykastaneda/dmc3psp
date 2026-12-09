@@ -3428,10 +3428,24 @@ static void breakable_hit(const Player *player, float reach, int kind) {
 static int shop_closed;   /* the shop had its own frames: the game's clock starts again */
 /* Stand-ins until model 20 and the seal's board are drawn: the switch's hub, 8 blades turning with the charge
  * and its 8 flames on a 108 cm circle (red once lit, FUN_00305dd0); the seal as a blue, shimmering board. */
-/* Red seals on a room's doors while its fight is on (the game's door_attach_seal; here every door, as the port
- * holds them all shut then), fading in over half a second and out once it's over. Drawn as Mission 3's seal is. */
+/* Seals on a room's doors while its fight is on: the doors the mission's event script door_locks there, each with the
+ * board door_attach_seal gave it (room_fight_doors), fading in over half a second and out once it's over. Drawn as
+ * Mission 3's seal is. A door the script only door_disables is shut with nothing drawn; the rest stay usable. */
 static float fight_seal_alpha;
 static int fight_seal_on;
+static int door_seal(int i);
+/* Whether the fight holds door i shut, and the seal set (-1 none) and colour it shows. The story missions follow their
+ * scripts; the Secret Missions and the Bloody Palace hold every door shut, with the board standing in it, if any. */
+static int fight_door_shut(int i, int *seal, int *colour) {
+    int k, m = mission_choice.mission;
+    *seal = -1; *colour = 0;
+    if (m < 1 || m > 20 || sm_active() || bp_active()) { *seal = door_seal(i); return 1; }
+    for (k = 0; k < ROOM_FIGHT_DOOR_COUNT; ++k) {
+        const RoomFightDoor *f = &room_fight_doors[k];
+        if (f->mission == m && f->room == mission_room && f->door == i) { *seal = f->seal; *colour = f->colour; return 1; }
+    }
+    return 0;
+}
 /* The SEAL set standing in door i (or in another door record with the same box: the later missions' copies). */
 static int door_seal(int i) {
     const RoomDoor *d = &rooms[mission_room].doors[i];
@@ -3443,47 +3457,13 @@ static int door_seal(int i) {
     return n;
 }
 static void fight_seals_draw(void) {
-    int i;
+    int i, seal, colour;
     float shimmer = 0.85f + 0.15f * sinf(seal_time * 0.21f);
     if (fight_seal_alpha <= 0.01f || mission_room == ROOM_NONE) return;
-    sceGuDepthMask(GU_TRUE);
-    sceGuEnable(GU_BLEND);
-    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     for (i = 0; i < rooms[mission_room].door_count; ++i) {
         const RoomDoor *d = &rooms[mission_room].doors[i];
-        float x0, z0, x1, z1, y0 = d->box[1] + 10.0f, y1 = d->box[1] + d->box[4];
-        unsigned int alpha = (unsigned int)(50.0f * fight_seal_alpha * shimmer), edge = (unsigned int)(220.0f * fight_seal_alpha);
-        unsigned int col = alpha << 24 | 0x002030ffu, rim = edge << 24 | 0x006070ffu;
-        ColorVertex *o, *e;
-        int k;
-        if (mission_choice.mission < d->low || mission_choice.mission > d->high || d->next == ROOM_NONE) continue;
-        if (d->box[4] > 1000.0f) continue;   /* a fall into another room (112's pit), not a door */
-        if (door_seal(i) >= 0) {
-            /* The door's own seal (its SEAL set's board, red): drawn after the stand-in pass below. */
-            continue;
-        }
-        /* The board spans the box's long side, across its middle. */
-        if (d->box[3] >= d->box[5]) { x0 = d->box[0] - d->box[3] * 0.5f; x1 = d->box[0] + d->box[3] * 0.5f; z0 = z1 = d->box[2]; }
-        else { z0 = d->box[2] - d->box[5] * 0.5f; z1 = d->box[2] + d->box[5] * 0.5f; x0 = x1 = d->box[0]; }
-        o = (ColorVertex *)sceGuGetMemory(sizeof(ColorVertex) * 12);
-        e = (ColorVertex *)sceGuGetMemory(sizeof(ColorVertex) * 8);
-        o[0] = (ColorVertex){col, x0, y0, z0}; o[1] = (ColorVertex){col, x1, y0, z1}; o[2] = (ColorVertex){col, x1, y1, z1};
-        o[3] = (ColorVertex){col, x0, y0, z0}; o[4] = (ColorVertex){col, x1, y1, z1}; o[5] = (ColorVertex){col, x0, y1, z0};
-        for (k = 0; k < 6; ++k) o[6 + k] = o[5 - k];
-        e[0] = (ColorVertex){rim, x0, y0, z0}; e[1] = (ColorVertex){rim, x1, y0, z1};
-        e[2] = (ColorVertex){rim, x1, y0, z1}; e[3] = (ColorVertex){rim, x1, y1, z1};
-        e[4] = (ColorVertex){rim, x1, y1, z1}; e[5] = (ColorVertex){rim, x0, y1, z0};
-        e[6] = (ColorVertex){rim, x0, y1, z0}; e[7] = (ColorVertex){rim, x0, y0, z0};
-        sceGumDrawArray(GU_TRIANGLES, COLOR_VTYPE, 12, 0, o);
-        sceGumDrawArray(GU_LINES, COLOR_VTYPE, 8, 0, e);
-    }
-    sceGuDisable(GU_BLEND);
-    sceGuDepthMask(GU_FALSE);
-    for (i = 0; i < rooms[mission_room].door_count; ++i) {
-        const RoomDoor *d = &rooms[mission_room].doors[i];
-        int n = door_seal(i);
-        if (n < 0 || mission_choice.mission < d->low || mission_choice.mission > d->high || d->next == ROOM_NONE) continue;
-        gim_seal_draw(n, 0, fight_seal_alpha * shimmer);
+        if (mission_choice.mission < d->low || mission_choice.mission > d->high) continue;
+        if (fight_door_shut(i, &seal, &colour) && seal >= 0) gim_seal_draw(seal, colour, fight_seal_alpha * shimmer);
     }
 }
 
@@ -3927,7 +3907,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
     int m6 = mission_choice.mission == 6, held = room_held() || (m6 && m6_script_held(room_number(mission_room)))
         || (mission_choice.mission == 11 && m11_script_held(room_number(mission_room)));
     if (focus_cmp && cmp_enemy_audit > 1) held = 0; /* Audit rooms directly without solving their item puzzles. */
-    int done = held || script_run(dt, player), i, in_a_box = 0;
+    int done = held || script_run(dt, player), i, in_a_box = 0, fighting = 0;
     bp_update(dt*60.0f,done && enemy_alive_count()==0);
     if (bp_active()) {
         float at[3],floor_y;int kind;
@@ -3972,8 +3952,8 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         fight_seal_on = !done || enemy_alive_count() > 0 || (mission_choice.mission==13 && mission13_busy());
         /* FUN_0031d270 / 0031c8b0: a seal fading in plays the system bank's 5, fading out 6 (once for the room's). */
         if (fight_seal_on != was) {
-            int k, any = 0;
-            for (k = 0; k < rooms[mission_room].door_count; ++k) any |= door_seal(k) >= 0;
+            int k, any = 0, seal, colour;
+            for (k = 0; k < rooms[mission_room].door_count; ++k) any |= fight_door_shut(k, &seal, &colour) && seal >= 0;
             if (any) sfx_play(fight_seal_on ? 5 : 6, 0.0f, 1.0f);
         }
     }
@@ -4296,11 +4276,13 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         }
     }
     if (!done || enemy_alive_count() > 0) {
-        /* Shut until the fight's over: push him back out of a door's box. */
+        int seal, colour;
+        /* The fight's doors are shut until it's over: push him back out of their boxes. */
         for (i = 0; doors_armed && i < rooms[mission_room].door_count; ++i) {
             const RoomDoor *d = &rooms[mission_room].doors[i];
             float dx = player->x - d->box[0], dz = player->z - d->box[2];
             float hx = d->box[3] * 0.5f + DOOR_MARGIN, hz = d->box[5] * 0.5f + DOOR_MARGIN;
+            if (!fight_door_shut(i, &seal, &colour)) continue;
             if (fabsf(dx) >= hx || fabsf(dz) >= hz) continue;
             if (player->y < d->box[1] - DOOR_BELOW || player->y > d->box[1] + d->box[4]) continue;
             if (hx - fabsf(dx) < hz - fabsf(dz)) player->x = d->box[0] + (dx < 0.0f ? -hx : hx);
@@ -4314,6 +4296,11 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
                 && player->y > d->box[1] - 400.0f && player->y < d->box[1] + d->box[4]) inside = 1;
             }
             if (!inside) doors_armed = 1;
+        }
+        /* The doors the script leaves alone stay usable mid-fight, as in the game (story missions only). */
+        if (mission_choice.mission >= 1 && mission_choice.mission <= 20 && !sm_active() && !bp_active()) {
+            fighting = 1;
+            goto walk_doors;
         }
         return 0;
     }
@@ -4381,11 +4368,16 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         mission_clear_wait += dt;
         return mission_clear_wait > 2.0f;
     }
+walk_doors:
     for (i = 0; i < rooms[mission_room].door_count; ++i) {
         const RoomDoor *d = &rooms[mission_room].doors[i];
         float mx = d->box[3] * 0.5f + DOOR_MARGIN, mz = d->box[5] * 0.5f + DOOR_MARGIN;
         if (mission_choice.mission < d->low || mission_choice.mission > d->high) continue;
         if (door_gated(d)) continue;
+        if (fighting) {   /* mid-fight: not its shut doors, nor the mission's way out */
+            int seal, colour;
+            if (fight_door_shut(i, &seal, &colour) || d->number == info->end_room) continue;
+        }
         if (player->y < d->box[1] - 400.0f || player->y > d->box[1] + d->box[4]) continue;   /* a door on another floor */
         if (player->x < d->box[0] - mx || player->x > d->box[0] + mx || player->z < d->box[2] - mz || player->z > d->box[2] + mz) continue;
         /* Dante often arrives standing in the door he came through: it waits until he's stepped out
