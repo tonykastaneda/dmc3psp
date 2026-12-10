@@ -130,6 +130,10 @@ def run_phase(executable, game, out, script):
     (game / "CMP_SCRIPT.TXT").write_text(COMMON + script, encoding="ascii")
     proc = subprocess.Popen([str(executable), "--windowed", "--escape-exit", str(game / "EBOOT.PBP")],
                             cwd=executable.parent)
+    # Muted in the Windows volume mixer as its audio starts (tools/mute_ppsspp.ps1), in the background.
+    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                      str(Path(__file__).resolve().parents[1] / "mute_ppsspp.ps1"), "-WaitSeconds", "20"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + 95
     try:
         while proc.poll() is None and not report.exists() and time.monotonic() < deadline:

@@ -76,6 +76,10 @@ def main():
         override.write_text(f"[Graphics]\nTextureFiltering = {({'auto': 1, 'nearest': 2, 'linear': 3})[args.filter]}\n")
         extra = [f"--appendconfig={override}"]
     proc = subprocess.Popen([str(EMU), "--windowed", "--escape-exit", *extra, str(GAME / "EBOOT.PBP")], cwd=str(EMU.parent))
+    # Muted in the Windows volume mixer as its audio starts (tools/mute_ppsspp.ps1), in the background.
+    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                      str(Path(__file__).with_name("mute_ppsspp.ps1")), "-WaitSeconds", "20"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     start = time.time()
     try:
         while not (GAME / "FOCUS_DONE.TXT").exists():
