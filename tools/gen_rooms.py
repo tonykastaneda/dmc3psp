@@ -791,7 +791,7 @@ def main():
             fights[mission] = fight_doors(ops)
     # A room's stage is rebuilt when the stage tools are newer than it (they were cached forever: rooms built on
     # 2026-11-04 missed the exact palettes and the SCM object tags cutscenes hide by).
-    tools_time = max(Path(__file__).with_name(n).stat().st_mtime for n in ("prepare_stage.py", "scm_ps2.py"))
+    tools_time = max(Path(__file__).with_name(n).stat().st_mtime for n in ("prepare_stage.py", "scm_ps2.py", "gimmicks.py"))
     for name, slot in SLOTS.items():
         out = args.output / f"ROOM_{name}.BIN"
         if not out.exists() or out.stat().st_mtime < tools_time:

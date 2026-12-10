@@ -31,6 +31,7 @@
 #include "fx.h"
 #include "sfx.h"
 #include "nfx.h"
+#include "set_models.h"
 #include <stdlib.h>
 #include "crystal_runtime.h"
 #include "secret_orbs_runtime.h"
@@ -68,7 +69,7 @@ static const SecretMission secrets[12] = {
  * cell from the set's place; FUN_0041fbf0 runs the beam from the start crystal: a relay turns it to its own heading,
  * the cover or the grid's edge stops it, the end crystal solves it; FUN_00420450 smashes relays and the cover when
  * struck). 609's set is "no 2": a layout picked at random from 2-7 (FUN_0041f160). Its crest switch, 100, puts the
- * crystals back (the guide's flame panel). Crystals are glows (their models aren't converted); the beam is the game's own (crystal_beam_fx). */
+ * crystals back (the guide's flame panel). The crystals are the room's own models (set_models.c), the beam the game's own effects (crystal_beam_fx). */
 #define GRID 20
 #define CELL 200.0f
 static float crystal_origin[3] = {1700.0f, 164.0f, 299.0f}, crystal_reset[3] = {2102.0f, 150.0f, 1685.0f};
@@ -400,6 +401,8 @@ static void crystal_draw(void) {    int k;
         float at[3];
         if (!present[k]) continue;
         crystal_place(at, k);
+        /* The room's own crystal models (set_models.c), facing dir x 45 degrees (FUN_004206c0); a glow without one. */
+        if (setm_crystal_draw(crystal_seen, r->type, at, r->dir * 0.78539816f)) continue;
         at[1] += 100.0f;
         fx_mote(at, still, r->type == 3 ? 220.0f : r->type == 1 ? 110.0f : 70.0f, 60.0f, 0.04f, colour[r->type & 3]);
     }

@@ -14,8 +14,9 @@ import struct
 from scm_ps2 import parse_scm
 
 # The sets drawn: breakables (BREAK; ORBREAK, the red orb crystals) and the static props (STAY). Lifts,
-# switches and seals have their own stand-ins and aren't drawn from here yet.
-DRAWN = ("BREAK", "ORBREAK", "STAY")
+# switches and seals have their own stand-ins and aren't drawn from here yet. COMBO: the combo statues
+# (CStageSetCombo), static in their rest pose (their effects: prepare_set_models.py).
+DRAWN = ("BREAK", "ORBREAK", "STAY", "COMBO")
 BREAKABLE = ("BREAK", "ORBREAK")
 
 

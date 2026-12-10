@@ -34,6 +34,7 @@
 #include "movie.h"
 #include "rooms_runtime.h"
 #include "room_fx_runtime.h"
+#include "set_models.h"
 #include "combat.h"
 #include "stage.h"
 #include "swizzle.h"
@@ -3920,6 +3921,7 @@ static void mission_gimmicks_draw(void) {
         }
     }
     sm_draw();
+    setm_combo_fx(room_number(mission_room));   /* the combo statues' glow and flames (set_models.c) */
     if (bridge_up()) {
         /* 112's bridge (mission_floor's ramp, 3000 at z 2650 to 3500 at z 4350): drawn as 20 stone steps,
          * alternating shades, each a box down to the step below. A stand-in: the game's own platform gimmick
