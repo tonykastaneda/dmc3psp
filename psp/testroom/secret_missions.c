@@ -118,12 +118,13 @@ static int crystal_trace(void) {
     return 0;
 }
 
-static void crystal_reset_all(void) {
+/* keep_cover: the crest switch (FUN_0041f9e0) puts back every crystal but the cover; the layout's set-up puts all. */
+static void crystal_reset_all(int keep_cover) {
     const CrystalLayout *l = &crystal_layouts[layout];
     int k, x, y;
     for (y = 0; y < GRID; ++y) for (x = 0; x < GRID; ++x) grid[y][x] = -1;
     for (k = 0; k < l->count && k < 24; ++k) {
-        present[k] = 1;
+        if (!(keep_cover && l->recs[k].type == 3)) present[k] = 1;
         if (l->recs[k].x >= 0 && l->recs[k].x < GRID && l->recs[k].y >= 0 && l->recs[k].y < GRID) grid[l->recs[k].y][l->recs[k].x] = (signed char)k;
     }
     solved = crystal_trace();
@@ -137,7 +138,7 @@ static void crystal_start(void) {
     memcpy(crystal_origin, origin, sizeof origin); memcpy(crystal_reset, reset, sizeof reset);
     crystal_room = -1;
     layout = forced_layout >= 0 && forced_layout < 8 ? forced_layout : 2 + rand() % 6;   /* "no 2": one of 2-7 */
-    crystal_reset_all();
+    crystal_reset_all(0);
 }
 
 /* A main mission's beam puzzle: the room's CRYSTAL set at origin, its layout ("no" 0 and 1 are fixed layouts; FUN_0041f160
@@ -147,7 +148,7 @@ void sm_crystal_room(int room, const float origin[3], const float reset[3], int 
     memcpy(crystal_origin, origin, sizeof crystal_origin); memcpy(crystal_reset, reset, sizeof crystal_reset);
     crystal_room = room;
     layout = no;
-    crystal_reset_all();
+    crystal_reset_all(0);
 }
 int sm_crystal_solved(int room) { return crystal_room == room && solved; }
 static int crystal_here(void);
@@ -432,7 +433,7 @@ void sm_hit(float x, float y, float z, float yaw, float reach) {
         if (dx * dx + dz * dz < (reach + 80.0f) * (reach + 80.0f) && fabsf(crystal_reset[1] - y) < 300.0f) {
             float at[3] = {crystal_reset[0], crystal_reset[1], crystal_reset[2]};
             fx_hit_spark(at);
-            crystal_reset_all();
+            crystal_reset_all(1);
             return;
         }
     }
@@ -446,7 +447,9 @@ void sm_hit(float x, float y, float z, float yaw, float reach) {
         if (d > 1.0f && (dx * sinf(yaw) + dz * cosf(yaw)) / d < 0.2f) continue;
         present[k] = 0;
         nfx_crystal_break(at, r->type);   /* the crystal's own effects (FUN_00420450) */
+        sfx_play_room(r->type == 2 ? 0x32 : 0x35, 0x24, 0.0f, 1.0f);   /* its sound: 0x32 a relay, 0x35 the cover */
         solved = crystal_trace();
+        if (solved) sfx_play_room(0x34, 0x24, 0.0f, 1.0f);   /* the beam reaches the end crystal (FUN_0041fbf0) */
         return;   /* one a swing */
     }
 }
