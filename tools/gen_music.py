@@ -31,6 +31,7 @@ import prepare_movies  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 TRACKS = 0x5B14B0
 RATE = 44100
+CODE_BGM = [(20, 411, 0x3C, 0x3C, 7, 1)]   # (mission, room, track 0, track 1, command 0, command 1)
 
 
 def room_settings(iso, elf):
@@ -50,6 +51,10 @@ def room_settings(iso, elf):
                 s0 = elf.word(TRACKS + t0 * 4) if c0 else 0
                 s1 = elf.word(TRACKS + t1 * 4) if c1 else 0
                 rows.append((mission, room, s0, c0, s1, c1))
+    # Music the game sets from code as a room starts (FUN_00210bd0), not from the script: Mission 20's 411, Vergil's
+    # last fight (EventTbl20 has no bgm op), bgm(0x3c, 0x3c, 7, 1) when +0xf0 is 0.
+    for mission, room, t0, t1, c0, c1 in CODE_BGM:
+        rows.append((mission, room, elf.word(TRACKS + t0 * 4), c0, elf.word(TRACKS + t1 * 4), c1))
     return rows
 
 

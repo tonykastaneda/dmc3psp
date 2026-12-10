@@ -14,6 +14,10 @@ own tracks, menus). The port plays the missions' music, the cutscenes' sound and
 - **The scripts' pattern** (each room's first bgm op, 159 rooms): channel 0 holds the room's battle track with command
   12, channel 1 plays its stage music or ambience (15 / 16); boss rooms fade channel 0 (3) and play the boss track on
   channel 1 (10).
+- **Set from code** (`FUN_00210bd0`, as a room starts, when its +0xf0 is 0): Mission 20's 411, Vergil's last fight,
+  `bgm(0x3c, 0x3c, 7, 1)`: Versil_03 (SDATA 152) on channel 0, channel 1 stopped. EventTbl20 has no bgm op, so it's
+  `gen_music.py`'s `CODE_BGM`. The same function sets Mission 2's room 1 and Mission 5's 111 (under a condition,
+  `FUN_00210b80`); those rooms keep their scripts' settings in the port.
 
 ## In the port
 

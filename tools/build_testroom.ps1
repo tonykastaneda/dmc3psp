@@ -171,7 +171,8 @@ if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "lady_wir
 }
 
 # The missions' music (tools/gen_music.py): the rooms' BGM table and BGM_nnn.BIN tracks.
-if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "music_runtime.h"))) {
+if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "music_runtime.h")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\gen_music.py")).LastWriteTime -gt (Get-Item -LiteralPath (Join-Path $Generated "music_runtime.h")).LastWriteTime) {
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_music.py"), $Iso.FullName, "--output", $Build, "--header", (Join-Path $Generated "music_runtime.h"))
 }
