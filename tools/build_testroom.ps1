@@ -126,6 +126,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $RoomFxHeader) -or
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_room_fx.py"), $Iso.FullName, "--output", $Build, "--header", $RoomFxHeader)
 }
 
+# The enemies' SHW shadow hulls (tools/gen_enemy_shadows.py).
+$EnemyShadowHeader = Join-Path $Generated "enemy_shadow_runtime.h"
+if ($Regenerate -or -not (Test-Path -LiteralPath $EnemyShadowHeader) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\gen_enemy_shadows.py")).LastWriteTime -gt (Get-Item -LiteralPath $EnemyShadowHeader).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_enemy_shadows.py"), $Iso.FullName, "--header", $EnemyShadowHeader)
+}
+
 # A seal's hand (tools/prepare_seal_hand.py).
 if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "seal_hand_runtime.h")) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_seal_hand.py")).LastWriteTime -gt

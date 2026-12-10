@@ -132,6 +132,8 @@ void enemy_clamp_player(float *z);
 void enemy_draw(void);
 /* Their soft floor shadows, after the stage and before the characters. */
 void enemy_draw_shadows(void);
+int enemy_hull_shadows(void);          /* tests: SHW shadows drawn so far */
+void enemy_blob_shadows(int on);       /* tests: round shadows for every enemy */
 int enemy_active(void);
 void enemy_position(float out[3]);   /* feet */
 float enemy_height(void);            /* feet height above its floor (air time) */

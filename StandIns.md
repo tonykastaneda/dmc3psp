@@ -66,8 +66,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   shell's (FUN_002ee930) at level 0 only (the gun's level isn't carried), with no tracers. MOVESET_RE.md, `combat.c`.
 - **The held guard** loops from 24:30's start (frame 10), as the guard state replaying the script would [inferred:
   FUN_00224850 isn't decoded]. `combat.c`.
-- **Shadows**: sizes per kind fitted by eye [estimates]; props have none; the game's SHW records aren't decoded.
-  `enemy.c` shadow_radius.
+- **Shadows**: the Jester, Agni & Rudra, the Arachne, Beowulf and Lady cast their own SHW hulls (`gen_enemy_shadows.py`),
+  dropped straight down as Dante's are (the light's direction and the volume draw are estimates). Kinds without SHW
+  data in their files keep the round shadow, sized by eye [estimates]; props have none. `enemy.c` shadow_radius.
 - **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (the Jester's
   trap ring, Geryon's missiles, Cerberus's unported
   particle programs). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.

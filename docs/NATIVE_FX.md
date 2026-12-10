@@ -143,6 +143,14 @@ in the paw's frame and doesn't ride it, as the game's mode 0. Both take the body
   about 0.2 ms with the coat. Tests: `blobshadow 1` brings the disc back. Stills: `analysis/testroom/shw_coat_400.png`
   against `shw_blob_400.png`, the fill shown red in `shw_dbg_400.png` (body only).
   The zone's shadow type isn't decoded.
+- **Enemies' SHW shadows** (`enemy.c` pose_hulls / enemy_draw_shadows, `shadow.c` shadow_fill, data from
+  `tools/gen_enemy_shadows.py`): the first SHW chunk of the Jester (em037 [2], 19 hulls), Agni & Rudra (em026 [8], 17),
+  the Arachne (em010 [19], 18), Beowulf (em030 [18], 27) and Lady (em034 [16], 18), each vertex on its own bone, posed
+  with the skin and filled once as Dante's. The other kinds' files carry no SHW chunk and keep the disc. Later chunks
+  (Agni's swords [9] / [10], Lady's gun [27], Beowulf's [19] / [20]) aren't drawn. Cost in PPSSPP (street, one boss):
+  Beowulf about 0.17 ms of draw and 0.15 ms of GPU a frame over the disc, Agni & Rudra together about 0.14 / 0.16 ms.
+  Tests: `enemyblob 1` brings the discs back; `kind N` / `dummies N` on the street. Stills: `shw_crop_a.png` /
+  `shw_crop_b.png` (Beowulf, SHW / disc).
 - How they're drawn: one untextured draw for all of them (8-sided disc, solid to half the radius, then a ramp to
   nothing, in the vertex colours), on the **drawn** floor (`stage_shown_floor`: the mesh's floor triangles can sit
   centimetres above the collision floor) with a depth bias of 96, a little over the decals' 64. Before this, Dante's

@@ -12,6 +12,37 @@
 
 typedef struct { unsigned int color; float x, y, z; } HullVertex;
 
+/* Fills the triangles once over (the stencil keeps overlaps from darkening twice), over the floors' decals. */
+static void fill_once(const HullVertex *v, int n) {
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+    sceGuDepthMask(GU_TRUE);
+    sceGuDisable(GU_ALPHA_TEST);
+    sceGuDisable(GU_LIGHTING);
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDisable(GU_CULL_FACE);
+    sceGuDepthOffset(96);   /* over the floors' decals, as the round shadow (fx.c) */
+    /* The framebuffer's alpha is the stencil. First zero it wherever the hulls fall (colour masked off), then fill
+     * where it's still zero, marking it, so each pixel darkens once however many hulls cover it. */
+    sceGuEnable(GU_STENCIL_TEST);
+    sceGuPixelMask(0x00ffffffu);
+    sceGuStencilFunc(GU_ALWAYS, 0, 0xff);
+    sceGuStencilOp(GU_REPLACE, GU_REPLACE, GU_REPLACE);
+    sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
+    sceGuPixelMask(0);
+    sceGuStencilFunc(GU_EQUAL, 0, 0xff);
+    sceGuStencilOp(GU_KEEP, GU_KEEP, GU_INCR);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
+    sceGuDisable(GU_STENCIL_TEST);
+    sceGuDepthOffset(0);
+    sceGuDisable(GU_BLEND);
+    sceGuDepthMask(GU_FALSE);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuEnable(GU_TEXTURE_2D);
+}
+
 int dante_shadow_draw(const Player *player, const Pose *pose, const float (*rest)[3], float floor_y, unsigned int alpha) {
     static float points[sizeof dante_hull_points / sizeof dante_hull_points[0]][2];
     const int tri_count = (int)(sizeof dante_hull_tris / sizeof dante_hull_tris[0]);
@@ -48,32 +79,21 @@ int dante_shadow_draw(const Player *player, const Pose *pose, const float (*rest
                 v[n++] = (HullVertex){dark, p[0], y, p[1]};
             }
     }
-    sceGumMatrixMode(GU_MODEL);
-    sceGumLoadIdentity();
-    sceGuDepthMask(GU_TRUE);
-    sceGuDisable(GU_ALPHA_TEST);
-    sceGuDisable(GU_LIGHTING);
-    sceGuDisable(GU_TEXTURE_2D);
-    sceGuDisable(GU_CULL_FACE);
-    sceGuDepthOffset(96);   /* over the floors' decals, as the round shadow (fx.c) */
-    /* The framebuffer's alpha is the stencil. First zero it wherever the hulls fall (colour masked off), then fill
-     * where it's still zero, marking it, so each pixel darkens once however many hulls cover it. */
-    sceGuEnable(GU_STENCIL_TEST);
-    sceGuPixelMask(0x00ffffffu);
-    sceGuStencilFunc(GU_ALWAYS, 0, 0xff);
-    sceGuStencilOp(GU_REPLACE, GU_REPLACE, GU_REPLACE);
-    sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
-    sceGuPixelMask(0);
-    sceGuStencilFunc(GU_EQUAL, 0, 0xff);
-    sceGuStencilOp(GU_KEEP, GU_KEEP, GU_INCR);
-    sceGuEnable(GU_BLEND);
-    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-    sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, n, 0, v);
-    sceGuDisable(GU_STENCIL_TEST);
-    sceGuDepthOffset(0);
-    sceGuDisable(GU_BLEND);
-    sceGuDepthMask(GU_FALSE);
-    sceGuEnable(GU_ALPHA_TEST);
-    sceGuEnable(GU_TEXTURE_2D);
+    fill_once(v, n);
     return 1;
+}
+
+void shadow_fill(const float (*xz)[2], const unsigned short (*tris)[3], int tri_count, float floor_y, unsigned int alpha) {
+    unsigned int dark = (alpha > 255u ? 255u : alpha) << 24;
+    float y = floor_y + 2.0f;
+    HullVertex *v;
+    int i, k, n = 0;
+    if (tri_count <= 0 || !alpha) return;
+    v = sceGuGetMemory(sizeof(HullVertex) * 3 * tri_count);
+    for (i = 0; i < tri_count; ++i)
+        for (k = 0; k < 3; ++k) {
+            const float *p = xz[tris[i][k]];
+            v[n++] = (HullVertex){dark, p[0], y, p[1]};
+        }
+    fill_once(v, n);
 }

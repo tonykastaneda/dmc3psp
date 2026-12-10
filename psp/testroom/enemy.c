@@ -39,6 +39,8 @@ typedef char EnemyModelCountCheck[(ENEMY_KIND_TOTAL==ENEMY_KIND_COUNT)?1:-1];
 #include "chess_knight_runtime.h"
 #include "chess_runtime.h"
 #include "nfx.h"
+#include "shadow.h"
+#include "enemy_shadow_runtime.h"
 #include "beowulf_scripts.h"
 #include "soul_eater_scripts.h"
 #include "arachne_scripts.h"
@@ -160,6 +162,8 @@ typedef struct {
     /* Each its own: the display list reads them after the next dummy is skinned, and they
      * stay as they are on the frames this one's pose isn't updated. */
     Vertex *vertices;
+    float (*hull)[2];   /* its SHW hulls' points as last posed, model space x / z (enemy_shadow_runtime.h); 0: none */
+    int hull_kind;      /* the kind they were posed for, -1 none */
     float hand_rot[3][3], hand_pos[3];
     float anim_wait, posed_frame;
     int posed_motion;
@@ -630,6 +634,7 @@ static void spawn_one_body(int kind, float x, float z) {
         if (!e->vertices) return;
     }
     e->kind = kind;
+    e->hull_kind = -1;   /* posed again before its shadow is drawn */
     for (i = 0; i < m->vertex_count; ++i) { e->vertices[i].u = m->uvs[i].u; e->vertices[i].v = m->uvs[i].v; }
     e->pos[0] = x; e->pos[2] = z;
     e->pos[1] = 0.0f;
@@ -3173,6 +3178,28 @@ static void skin(void) {
 
 #define VTYPE (GU_TEXTURE_32BITF | GU_NORMAL_32BITF | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D)
 
+/* Its SHW hulls' points (enemy_shadow_runtime.h) on their bones as just posed, as skin() does a rigid vertex; kept in
+ * model space (x, z), placed and dropped to the floor when the shadows are drawn. Kinds without hulls: none. */
+static int test_blob_shadows;   /* tests ("enemyblob 1"): every enemy keeps the round shadow */
+static void pose_hulls(void) {
+    const EnemyShadowKind *k;
+    const EnemyModel *m = &enemy_models[e->kind];
+    int i;
+    if (e->kind < 0 || e->kind >= ENEMY_SHADOW_KINDS || test_blob_shadows) return;
+    k = &enemy_shadow_kinds[e->kind];
+    if (!k->count) return;
+    if (!e->hull && !(e->hull = malloc(sizeof(*e->hull) * ENEMY_SHADOW_POINT_MAX))) return;
+    for (i = 0; i < k->count; ++i) {
+        const EnemyShadowPoint *p = &enemy_shadow_points[k->first + i];
+        int b = p->bone < m->body_bone_count ? p->bone : 0;
+        const float (*r)[3] = world_rot[b].m;
+        float dx = p->x - m->bone_rest[b].x, dy = p->y - m->bone_rest[b].y, dz = p->z - m->bone_rest[b].z;
+        e->hull[i][0] = r[0][0] * dx + r[0][1] * dy + r[0][2] * dz + world_pos[b][0];
+        e->hull[i][1] = r[2][0] * dx + r[2][1] * dy + r[2][2] * dz + world_pos[b][2];
+    }
+    e->hull_kind = e->kind;
+}
+
 /* Each dummy's bones update on its own turn, spread out over the frames so they don't all
  * cost the same frame. A new motion (a hit, say) always shows at once. */
 static void update_pose(float elapsed, float interval, int index, int count) {
@@ -3186,6 +3213,7 @@ static void update_pose(float elapsed, float interval, int index, int count) {
     e->posed_frame = e->frame;
     evaluate_pose();
     skin();
+    pose_hulls();
     memcpy(e->hand_rot, world_rot[kind_hand[e->kind]].m, sizeof(e->hand_rot));
     memcpy(e->hand_pos, world_pos[kind_hand[e->kind]], sizeof(e->hand_pos));
     if (e->kind == ENEMY_AGNI || e->kind == ENEMY_RUDRA) {
@@ -3379,6 +3407,7 @@ static float shadow_radius(int kind) {
     }
 }
 #define SHADOW_MAX 48
+static int hull_shadows;   /* tests: how many SHW shadows have been drawn */
 void enemy_draw_shadows(void) {
     float s[SHADOW_MAX][5], p[3], g;
     int i, n = 0;
@@ -3405,11 +3434,29 @@ void enemy_draw_shadows(void) {
         k = 1.0f - h / (500.0f + 2.0f * r);
         if (h < -30.0f || k <= 0.0f) continue;
         if (k > 1.0f) k = 1.0f;
+        /* A kind with SHW hulls (enemy_shadow_runtime.h) gets them, dropped flat onto the floor under it: its points
+         * as last posed (pose_hulls), turned by its yaw and placed at it, as draw_one does the model. Tilted (on a
+         * wall), or not posed yet: the round shadow. */
+        if (a->hull && a->hull_kind == a->kind && a->tilt == 0.0f && a->kind < ENEMY_SHADOW_KINDS) {
+            static float xz[ENEMY_SHADOW_POINT_MAX][2];
+            const EnemyShadowKind *hk = &enemy_shadow_kinds[a->kind];
+            float c = cosf(a->yaw), sn = sinf(a->yaw);
+            int j;
+            for (j = 0; j < hk->count; ++j) {
+                xz[j][0] = p[0] + c * a->hull[j][0] + sn * a->hull[j][1];
+                xz[j][1] = p[2] - sn * a->hull[j][0] + c * a->hull[j][1];
+            }
+            shadow_fill((const float (*)[2])xz, &enemy_shadow_tris[hk->first_tri], hk->tris, g, (unsigned int)(128.0f * k));
+            ++hull_shadows;
+            continue;
+        }
         s[n][0] = p[0]; s[n][1] = g; s[n][2] = p[2]; s[n][3] = r; s[n][4] = 170.0f * k;
         ++n;
     }
     fx_draw_shadows(&s[0][0], n);
 }
+int enemy_hull_shadows(void) { return hull_shadows; }
+void enemy_blob_shadows(int on) { test_blob_shadows = on; }
 
 /* ---- The Enigma (CEm013): the archer on the walls (build/hdref/enemy_specs.md, rank 0). It never walks:
  * it turns in place to face Dante, and each of its three pairs of bow arms (bones 5-15, 16-26, 27-37) has
