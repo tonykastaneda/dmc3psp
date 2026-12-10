@@ -16,6 +16,9 @@ from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hidden_desktop
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build" / "testroom"
 EMU = Path(r"E:\SYSTEMS\PPSSPP-2.0\PPSSPPWindows64.exe")
@@ -75,7 +78,8 @@ def main():
         override = GAME / "FILTER_OVERRIDE.ini"
         override.write_text(f"[Graphics]\nTextureFiltering = {({'auto': 1, 'nearest': 2, 'linear': 3})[args.filter]}\n")
         extra = [f"--appendconfig={override}"]
-    proc = subprocess.Popen([str(EMU), "--windowed", "--escape-exit", *extra, str(GAME / "EBOOT.PBP")], cwd=str(EMU.parent))
+    # On a hidden desktop, so the run never shows a window or takes focus (tools/hidden_desktop.py).
+    proc = hidden_desktop.launch([str(EMU), "--windowed", "--escape-exit", *extra, str(GAME / "EBOOT.PBP")], cwd=str(EMU.parent))
     # Muted in the Windows volume mixer as its audio starts (tools/mute_ppsspp.ps1), in the background.
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                       str(Path(__file__).with_name("mute_ppsspp.ps1")), "-WaitSeconds", "20"],

@@ -28,7 +28,10 @@ Get-ChildItem -LiteralPath $GameDir -Filter "REC*.BMP" | Remove-Item -Force
 Remove-Item -LiteralPath $Done, (Join-Path $GameDir "AUTOEXIT.TXT") -Force -ErrorAction SilentlyContinue
 Set-Content -LiteralPath (Join-Path $GameDir "RECORD.TXT") -Value $Mode -Encoding ascii
 
-$process = Start-Process -FilePath $Emulator -ArgumentList ('--escape-exit --appendconfig="{1}" "{0}"' -f (Join-Path $GameDir "EBOOT.PBP"), (Join-Path $PSScriptRoot "ppsspp_filter_auto.ini")) -WorkingDirectory $EmuDir -PassThru
+# On a hidden desktop, so the run never shows a window or takes focus (tools/hidden_desktop.py).
+$arguments = '--escape-exit --appendconfig="{1}" "{0}"' -f (Join-Path $GameDir "EBOOT.PBP"), (Join-Path $PSScriptRoot "ppsspp_filter_auto.ini")
+$env:DMC3PSP_ARGS = $arguments
+$process = Get-Process -Id ([int](& python (Join-Path $PSScriptRoot "hidden_desktop.py") $EmuDir $Emulator))
 $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
 try {
     while (-not (Test-Path -LiteralPath $Done) -and -not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {

@@ -2282,6 +2282,7 @@ int combat_selftest_inputs(int *total, int *first_failed_action) {
         }
         p.on_ground = cmd->posture != POSTURE_AIR;
         p.y = p.on_ground ? 0.0f : 400.0f;
+        p.air_stars = 1;   /* a fresh airtime's one Sky Star (player.c) */
         memset(&in, 0, sizeof(in));
         in.style = -1;
         if (release) {

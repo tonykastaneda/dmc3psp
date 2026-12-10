@@ -37,7 +37,9 @@ foreach ($name in $Outputs) {
 $log = Join-Path $Evidence "ppsspp.log"
 $arguments = '--log="{0}" --loglevel=3 --escape-exit --appendconfig="{2}" "{1}"' -f $log, (Join-Path $GameDir "EBOOT.PBP"), (Join-Path $PSScriptRoot "ppsspp_filter_auto.ini")
 Write-Log "Launching PPSSPP test-room autotest."
-$process = Start-Process -FilePath $Emulator -ArgumentList $arguments -WorkingDirectory $EmuDir -PassThru
+# On a hidden desktop, so the run never shows a window or takes focus (tools/hidden_desktop.py).
+$env:DMC3PSP_ARGS = $arguments
+$process = Get-Process -Id ([int](& python (Join-Path $PSScriptRoot "hidden_desktop.py") $EmuDir $Emulator))
 $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
 $report = $null
 try {

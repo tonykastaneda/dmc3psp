@@ -7,6 +7,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import hidden_desktop
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,8 +132,9 @@ def run_phase(executable, game, out, script):
     report.unlink(missing_ok=True)
     (game / "FOCUS.TXT").write_text("cmp\n", encoding="ascii")
     (game / "CMP_SCRIPT.TXT").write_text(COMMON + script, encoding="ascii")
-    proc = subprocess.Popen([str(executable), "--windowed", "--escape-exit", str(game / "EBOOT.PBP")],
-                            cwd=executable.parent)
+    # On a hidden desktop, so the run never shows a window or takes focus (tools/hidden_desktop.py).
+    proc = hidden_desktop.launch([str(executable), "--windowed", "--escape-exit", str(game / "EBOOT.PBP")],
+                                 cwd=executable.parent)
     # Muted in the Windows volume mixer as its audio starts (tools/mute_ppsspp.ps1), in the background.
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                       str(Path(__file__).resolve().parents[1] / "mute_ppsspp.ps1"), "-WaitSeconds", "20"],
