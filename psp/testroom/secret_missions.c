@@ -68,7 +68,7 @@ static const SecretMission secrets[12] = {
  * cell from the set's place; FUN_0041fbf0 runs the beam from the start crystal: a relay turns it to its own heading,
  * the cover or the grid's edge stops it, the end crystal solves it; FUN_00420450 smashes relays and the cover when
  * struck). 609's set is "no 2": a layout picked at random from 2-7 (FUN_0041f160). Its crest switch, 100, puts the
- * crystals back (the guide's flame panel). Crystals are glows, the beam a line: their models aren't converted. */
+ * crystals back (the guide's flame panel). Crystals are glows (their models aren't converted); the beam is the game's own (crystal_beam_fx). */
 #define GRID 20
 #define CELL 200.0f
 static float crystal_origin[3] = {1700.0f, 164.0f, 299.0f}, crystal_reset[3] = {2102.0f, 150.0f, 1685.0f};
@@ -77,6 +77,8 @@ static int crystal_room = -1;   /* a main mission's puzzle (Mission 9's 203, "no
 static unsigned char present[24];
 static signed char grid[GRID][GRID];   /* [y][x]: the crystal there, or -1 */
 static short beam[32][2], beam_count;
+static int beam_out;           /* the beam left the grid (its last cell is past the edge): FUN_0041ff40's V0x17e */
+static int beam_fx[32], beam_fx_count, beam_fx_key = -1;
 static int crystal_seen = -1;
 
 static void crystal_place(float out[3], int k) {
@@ -92,6 +94,7 @@ static int crystal_trace(void) {
     unsigned char lit[24] = {0};
     for (k = 0; k < l->count; ++k) if (l->recs[k].type == 0) { x = l->recs[k].x; y = l->recs[k].y; dir = l->recs[k].dir; }
     beam_count = 0;
+    beam_out = 0;
     if (x < 0) return 0;
     beam[beam_count][0] = (short)x; beam[beam_count][1] = (short)y; ++beam_count;
     for (guard = 0; guard < 400; ++guard) {
@@ -110,6 +113,7 @@ static int crystal_trace(void) {
         }
     }
     if (beam_count < 32) { beam[beam_count][0] = (short)x; beam[beam_count][1] = (short)y; ++beam_count; }
+    beam_out = 1;
     return 0;
 }
 
@@ -357,8 +361,38 @@ static int crystal_here(void) {
     return crystal_room >= 0 && crystal_seen == crystal_room;
 }
 
-static void crystal_draw(void) {
-    int k;
+/* The beam, the game's own effects from the room's pack (NFX_ROOM): each crystal it leaves holds V0x17d (FUN_00420060)
+ * on its matrix, 60 cm out along its heading and scaled (2, 2, (L - 60) / 400) so the 400 cm model reaches the next
+ * crystal L away; a beam that leaves the grid ends in V0x17e (FUN_0041ff40), 60 out and scaled (2, 2, 1). Both loop
+ * (+0x3a). Respawned when the path changes. Their height is the crystals' place [estimate: the models aren't drawn]. */
+static void crystal_beam_fx(void) {
+    int k, key = beam_count * 977 + beam_out * 31 + layout;
+    for (k = 0; k < beam_count; ++k) key = key * 131 + beam[k][0] * 20 + beam[k][1];
+    if (key == beam_fx_key && (!beam_fx_count || nfx_alive(beam_fx[0]))) return;
+    for (k = 0; k < beam_fx_count; ++k) nfx_kill(beam_fx[k]);
+    beam_fx_count = 0;
+    beam_fx_key = key;
+    for (k = 1; k < beam_count; ++k) {
+        float a[3] = {crystal_origin[0] + beam[k - 1][0] * CELL, crystal_origin[1], crystal_origin[2] + beam[k - 1][1] * CELL};
+        float dx = (beam[k][0] - beam[k - 1][0]) * CELL, dz = (beam[k][1] - beam[k - 1][1]) * CELL;
+        float len = sqrtf(dx * dx + dz * dz), s, p[3];
+        int out = beam_out && k == beam_count - 1, h;
+        if (len < 1.0f) continue;
+        dx /= len; dz /= len;
+        s = out ? 1.0f : (len - 60.0f) / 400.0f;
+        {
+            /* m[world][local]: x = y cross z, y up, z the heading. */
+            float m[3][3] = {{2.0f * dz, 0.0f, s * dx}, {0.0f, 2.0f, 0.0f}, {-2.0f * dx, 0.0f, s * dz}};
+            p[0] = a[0] + dx * 60.0f; p[1] = a[1]; p[2] = a[2] + dz * 60.0f;
+            h = out ? nfx_spawn(NFX_ROOM, 0x17e, p, 0.0f, 1) : nfx_spawn(NFX_ROOM, 0x17d, p, 0.0f, 1);
+            if (!h) continue;
+            nfx_move_frame(h, m, p);
+            beam_fx[beam_fx_count++] = h;
+        }
+    }
+}
+
+static void crystal_draw(void) {    int k;
     float still[3] = {0.0f, 0.0f, 0.0f};
     for (k = 0; k < crystal_layouts[layout].count; ++k) {
         const CrystalRecord *r = &crystal_layouts[layout].recs[k];
@@ -369,11 +403,7 @@ static void crystal_draw(void) {
         at[1] += 100.0f;
         fx_mote(at, still, r->type == 3 ? 220.0f : r->type == 1 ? 110.0f : 70.0f, 60.0f, 0.04f, colour[r->type & 3]);
     }
-    for (k = 1; k < beam_count; ++k) {
-        float a[3] = {crystal_origin[0] + beam[k - 1][0] * CELL, crystal_origin[1] + 100.0f, crystal_origin[2] + beam[k - 1][1] * CELL};
-        float b[3] = {crystal_origin[0] + beam[k][0] * CELL, crystal_origin[1] + 100.0f, crystal_origin[2] + beam[k][1] * CELL};
-        fx_tracer(a, b, solved ? 0xffffffffu : 0xffc0f0ffu, 12.0f);
-    }
+    crystal_beam_fx();
 }
 
 void sm_draw(void) {

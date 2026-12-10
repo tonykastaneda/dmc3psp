@@ -176,7 +176,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Mission 7**: 114's jump pads' arc; 105's hanging ball (CStageSetHang decoded: its drop, 1320-frame clock, 1200 HP and five shell stages; stand-ins: its
   EFM model as blocks, its swing a damped pendulum, the switch lit again to restart it [inferred]); 127's door
   into 114 lands on the ground floor; the rooms' STE effects are read only for 144's rain.
-- **Mission 9**: 203's light beam runs CStageSetCrystal's layout 0 (crystals drawn as glows, the beam a line); 205's / 207's bladed
+- **Mission 9**: 203's light beam runs CStageSetCrystal's layout 0 (crystals drawn as glows: their models aren't converted; the beam is the game's V0x17d / V0x17e at the crystals' set height [estimate]); 205's / 207's bladed
   pillars' 700 damage [estimate] (their blades turn by their models' own motion);
   206's rifle pickup uses the generic item glow; 204 / 205 / 207 run group 0 by the walkthrough [inferred].
 - **Mission 11**: the wagon ride's camera moves (ops 0x7c / 0x7d), clock and lights, the truck's enemy part, and the track's chaining (three baked copies) are the port's (GAME_FLOW); 214's slide blocks (CStageSetSlide decoded: damage x zure a hit at 10 cm a frame; Dante's damage 42 / 84,
