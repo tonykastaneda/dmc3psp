@@ -586,7 +586,7 @@ int doppelganger_boss_hit(int kind, float from_x, float from_z, int mortal) {
     /* In the dark the blade goes through him (the walkthrough; his hit test follows the light) */
     if (!in_light() && db.state != S_STAGGER) { trace("through"); return 0; }
     fx_hit_spark(at);
-    damage = kind == HIT_PISTOL ? 2.0f : (kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f) * 1.1f;
+    damage = kind == HIT_PISTOL ? 2.0f : enemy_blow_damage(kind) * 1.1f;
     damage = enemy_scale_gun_hit(damage);
     if (boss_difficulty == 0) damage *= 2.0f;
     if (!mortal) damage = 0.0f;

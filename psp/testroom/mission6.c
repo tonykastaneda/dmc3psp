@@ -284,7 +284,7 @@ int m6_update(float dt, unsigned int pressed, float x, float y, float z, int on_
     return 0;
 }
 
-void m6_hit(float x, float y, float z, float yaw, float reach, int heavy) {
+void m6_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage) {
     int i;
     if (room_now != 124 || warrior_done) return;
     for (i = 0; i < 2; ++i) {
@@ -293,7 +293,7 @@ void m6_hit(float x, float y, float z, float yaw, float reach, int heavy) {
         if (s->lit) continue;
         if (d > reach + SW_RADIUS || dy < -SW_RADIUS || dy > SW_RADIUS + 200.0f) continue;
         if (d > 1.0f && (dx * sinf(yaw) + dz * cosf(yaw)) / d < 0.2f) continue;
-        amount = heavy ? 84.0f : 42.0f;   /* main.c's switch_hit: Dante's real damage isn't read */
+        amount = damage;   /* the blow's own damage (main.c blow_damage) */
         if (s->charge < SW_CHARGE) {
             s->charge = fminf(s->charge + amount, SW_CHARGE + 1.0f);
             if (s->charge > 100.0f) s->wing = fminf(s->wing + amount, 201.0f);

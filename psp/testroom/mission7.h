@@ -12,7 +12,7 @@ void m7_update(float dt);
 /* Leaving a room by one of its doors: returns 1 if Mission 7 sends it elsewhere. */
 int m7_door_route(int room, int door, int *next_room, int *start);
 /* A melee hit's frame. heavy: 1 for a heavy hit. */
-void m7_hit(float x, float y, float z, float yaw, float reach, int heavy);
+void m7_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage);
 int m7_item_shown(int item);   /* 0 while the script still hides it */
 void m7_push_out(float *x, float *z, float y, float r);   /* the hanging ball is solid */
 void m7_draw(void);            /* world space, no texture or lighting */

@@ -55,7 +55,7 @@ The pick of section 3 and the light of section 2, at rank 0. Approximations:
 - **Region selection:** now decoded as the seven-disc selector below. The choice/placement of a dark escape region still uses the port's heuristic.
 - **Damage** only lands while his sixth is lit or he's reeling; otherwise the blade goes through him (the
   walkthrough). A crest opening on him stuns him for 150 frames (reaction motions 26-28) [the stun's form and length
-  are the port's]. Damage taken as Vergil's (42 light, 84 heavy, × 1.1; Easy × 2).
+  are the port's]. Damage taken as Vergil's (each blow's record damage, × 1.1; Easy × 2).
 - **His attacks:** the combo's records on frames 13, 37, 63; Stinger's on 30 with a 28-a-frame lunge; the blast hurts
   within 400. The damage values are estimates (the records aren't read).
 - **The meteor:** a 40-frame arc onto the crest, which shuts as he lands. The pick to go shut a crest is taken a third

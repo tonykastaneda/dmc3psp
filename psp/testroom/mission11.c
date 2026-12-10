@@ -8,7 +8,7 @@
  * The blocks are CStageSetSlide (vtable 0x6103e0): a melee hit from behind them (the side against their dir,
  * FUN_004822c0) adds the hit's damage x zure to how far they're to go, which they work off at 10 cm a frame
  * (FUN_00481fd0) until their dist is used up; then the room bank's 0x94 (bank 0x12) and the flag (FUN_004824f0).
- * Every hit plays 0x93. Stand-ins: Dante's damage (42 a light hit, 84 heavy), the 0.3 slowdown the update takes when
+ * Every hit plays 0x93. Stand-ins: the 0.3 slowdown the update takes when
  * FUN_001fa170(0x1e53720, 0x40) is under 0.95 isn't read (always 10), the blocks are drawn as stone boxes (model 4
  * isn't converted) and don't block Dante. */
 #include <math.h>
@@ -81,7 +81,7 @@ void m11_update(float dt) {
     }
 }
 
-void m11_hit(float x, float y, float z, float yaw, float reach, int heavy) {
+void m11_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage) {
     int i;
     if (room_now != 214) return;
     for (i = 0; i < 2; ++i) {
@@ -90,7 +90,7 @@ void m11_hit(float x, float y, float z, float yaw, float reach, int heavy) {
         if (b->fitted || d > reach + 80.0f || fabsf(b->y - y) > 300.0f) continue;
         if (z < b->z) continue;                                   /* from behind: the +z side */
         if (d > 1.0f && (dx * sinf(yaw) + dz * cosf(yaw)) / d < 0.2f) continue;
-        b->push += (heavy ? 84.0f : 42.0f) * b->zure;   /* the hit's damage x zure */
+        b->push += damage * b->zure;   /* the hit's damage x zure */
         sfx_play_room(0x93, 0x12, 0.0f, 1.0f);
         {
             float at[3] = {b->x, b->y + 100.0f, b->z + 50.0f};

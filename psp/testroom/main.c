@@ -3516,6 +3516,12 @@ static void seal_enter(int room) {
 }
 /* FUN_00306000: a melee hit adds its damage (the port's 42 a light hit, 84 a heavy one: Dante's real damage
  * isn't read), to the charge until it's spun up, then to the flames. */
+/* A blow's damage: its attack record's (combat.c), or the port's 42 / 84 where it has none. */
+static float blow_damage(int kind) {
+    float d = combat_blow_damage(&combat, 0);
+    return d >= 0.0f ? d : (kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f);
+}
+
 static void switch_hit(const Player *player, float reach, int kind) {
     const RoomSwitchSeal *w = room_seal();
     float dx, dz, dy, d, amount;
@@ -3525,7 +3531,7 @@ static void switch_hit(const Player *player, float reach, int kind) {
     d = sqrtf(dx * dx + dz * dz);
     if (d > reach + w->hit[3] || dy < -w->hit[3] || dy > w->hit[3] + 200.0f) return;
     if (d > 1.0f && (dx * sinf(player->yaw) + dz * cosf(player->yaw)) / d < 0.2f) return;
-    amount = kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f;
+    amount = blow_damage(kind);
     if (sw_charge < SWITCH_CHARGE) {
         sw_charge = fminf(sw_charge + amount, SWITCH_CHARGE + 1.0f);
         if (sw_charge > 100.0f) sw_wing = fminf(sw_wing + amount, 201.0f);
@@ -3721,13 +3727,13 @@ static void breakable_hit(const Player *player, float reach, int kind) {
         spheres_hit(player->x, player->y, player->z, player->yaw, reach, damage, shot);
     }
     if (mission_choice.mission == 14) m14_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
-    if (mission_choice.mission == 11) m11_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
-    if (mission_choice.mission == 6) m6_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
-    if (mission_choice.mission == 7) m7_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
+    if (mission_choice.mission == 11) m11_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR), blow_damage(kind));
+    if (mission_choice.mission == 6) m6_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR), blow_damage(kind));
+    if (mission_choice.mission == 7) m7_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR), blow_damage(kind));
     if (mission_choice.mission == 15) m15_hit(player->x, player->y, player->z, player->yaw, reach);   /* mission15.c: the portals */
     if (mission_choice.mission == 17 || bp_active()) doppelganger_boss_strike(player->x, player->y, player->z, player->yaw, reach);   /* 139/439's crests */
     if (mission_choice.mission == 19 || bp_active()) arkham_boss_strike(player->x, player->y, player->z, player->yaw, reach);   /* his Legions */
-    if (mission_choice.mission == 19) m19_mirror_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));   /* 405's mirrors */
+    if (mission_choice.mission == 19) m19_mirror_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR), blow_damage(kind));   /* 405's mirrors */
     for (i = 0; i < ROOM_BREAKABLE_COUNT; ++i) {
         const RoomBreakable *b = &room_breakables[i];
         float dx = b->x - player->x, dz = b->z - player->z, d = sqrtf(dx * dx + dz * dz), dy = b->y - player->y;
@@ -3742,7 +3748,7 @@ static void breakable_hit(const Player *player, float reach, int kind) {
             static const float pay[7] = {1.0f, 1.5f, 2.0f, 3.0f, 5.0f, 5.0f, 8.0f};
             int band;
             if (crystal_clock[i] < 0.0f) crystal_clock[i] = 0.0f;
-            crystal_total[i] += kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f;
+            crystal_total[i] += blow_damage(kind);
             band = (int)(crystal_total[i] / 750.0f);
             if (band > 6) band = 6;
             if (crystal_cool[i] <= 0.0f) {

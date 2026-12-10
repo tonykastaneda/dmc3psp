@@ -16,7 +16,7 @@ int m6_script_held(int room);           /* the room's fight isn't to start (yet)
 int m6_update(float dt, unsigned int pressed, float x, float y, float z, int on_ground, int fight_on, int *prompt);
 int m6_skill_rearm(void);                /* 125's spike trap (needles.c) may run again */
 /* A melee hit's frame: the crest switches. heavy: 2 for a heavy hit. */
-void m6_hit(float x, float y, float z, float yaw, float reach, int heavy);
+void m6_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage);
 void m6_draw(void);                     /* world space, no texture or lighting */
 const char *m6_caption(float *alpha);
 int m6_artemis_shown(void);

@@ -21,7 +21,7 @@
  * five stages by what's left (over 1000 / 800 / 600 / 400 / 200, 0x5b62a0); under 0 it breaks (FUN_00396740: flag 37,
  * 0x3e) and rises away; risen, its switch must be struck again (as spheres.c's, Mission 16's decoded CStageSetHang).
  * Stand-ins: the ball's EFM model (blocks), its swing a plain pendulum (spheres.c holds the chain's length as the
- * game does), Dante's damage (42 a light hit, 84 heavy); the switch lights after SWITCH_HITS hits. */
+ * game does), the blow's own damage; the switch lights after SWITCH_HITS hits. */
 #include "sfx.h"
 #define SWITCH_HITS 8
 #define BALL_R 110.0f
@@ -87,7 +87,7 @@ static int in_reach(const float at[3], float r, float x, float y, float z, float
     if (d > reach + r || dy < -150.0f || dy > 300.0f + (r > 100.0f ? r : 0.0f)) return 0;   /* the ball: its bottom in reach */
     return d < 1.0f || (dx * sinf(yaw) + dz * cosf(yaw)) / d > 0.2f;
 }
-void m7_hit(float x, float y, float z, float yaw, float reach, int heavy) {
+void m7_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage) {
     int n = heavy ? 2 : 1;
     if (room_now != 105) return;
     if (!switch_lit && in_reach(sw_at, 60.0f, x, y, z, yaw, reach)) {
@@ -97,7 +97,7 @@ void m7_hit(float x, float y, float z, float yaw, float reach, int heavy) {
         if (switch_hits >= SWITCH_HITS) switch_lit = 1;   /* flag 35: the ball comes down */
     }
     if (switch_lit && ball_out()) {
-        float at[3], damage = heavy ? 84.0f : 42.0f, dx, dz, d;
+        float at[3], dx, dz, d;
         ball_where(at);
         if (!in_reach(at, BALL_R, x, y, z, yaw, reach)) return;
         fx_hit_spark(at);

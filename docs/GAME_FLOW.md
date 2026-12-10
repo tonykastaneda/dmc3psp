@@ -227,7 +227,7 @@ Normal 4 Lusts and 3 Greeds) -> back up -> 138 Moonlight Mile -> 142 (demo 17) -
 - 105: the crest switch brings the ball down (CStageSetHang, HANG 200: 20 cm a frame to 1200 below its root, then
   1320 frames before it rises at 10 a frame and the switch must be struck again); its shell takes 1200 of damage in
   five stages and breaks below 0, and the Skull shows. Stand-ins: the ball's EFM model drawn as blocks, its swing a
-  plain pendulum, Dante's damage 42 / 84 (`psp/testroom/mission7.c`).
+  plain pendulum, a blow's own damage (`psp/testroom/mission7.c`).
 - 142's area 0 (demo 17) leads to 144. 144's rain is its STE record (its data's STE chunk: type 2, id 0x71, at
   (3555, 4300, 3545)): G113 of the room's own effect pack (GDATA 502, native bank 28) with its particles P201 / P202.
   Other rooms' STE effects aren't read.
@@ -640,7 +640,7 @@ Rooms 4xx are GDATA 736 + 4 x (n - 400).
   another every 420 frames; only the lit one takes blows (1000 health), each throwing every enemy; two broken and the
   set kills the Abyss, whose spawn records' op 8 (1, 1) bind them to it (no other blow kills them). Stand-ins: the
   mirrors' effect (0x2e0) and the lit tint are a green glow, the shatter is the port's burst, the blows' damage is the
-  port's 42 / 84, and the throw is the port's heavy hit.
+  blow's own damage (its record's), and the throw is the port's heavy hit.
 - 404's hourglass (`psp/testroom/mission19.c`): EventTbl19 starts a 5400-frame timer (op 7f [5400, 1], 90 s) as he
   comes in before the Samsara is taken; when it runs out (switch 0x22) the glass turns, group 1 (3 Abyss) and group 0
   (5) are spawned and the timer starts again; clearing the room stops it. The parts play their own motions from the

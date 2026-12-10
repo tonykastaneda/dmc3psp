@@ -54,7 +54,7 @@ collision sphere; full mesh collision is not implemented.
 
 Health uses the decoded base value **3000** at parameter block `0x5cd590 + 0x2c`. Ordinary E&I shots now use
 the native base damage 10 (20 on Easy) and the separate pistol strain/reaction route described below.
-Sword and other weapon damage still use the port's 42/84 light/heavy convention; outgoing damage uses the existing heavy-hit route (800), not a
+Sword and other weapon damage is each blow's record damage (`enemy_blow_damage`); outgoing damage uses the existing heavy-hit route (800), not a
 fully translated Vanguard attack-damage table. Protected attacks retain their motion; grounded flinches
 lead into teleport recovery. Full launch/juggle reactions are not implemented. Death plays script 29 and
 removes the boss before the existing two-second mission-clear delay finishes.

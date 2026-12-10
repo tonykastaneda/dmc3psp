@@ -12,6 +12,6 @@ int m19_clock_text(char *out, int size);   /* the timer, while it runs */
 void m19_status(char *out, int size);
 /* 405's mirrors: one of Dante's blows (mission19.c). */
 void m19_test_mirror(int k);   /* tests: light mirror k and hold it */
-void m19_mirror_hit(float x, float y, float z, float yaw, float reach, int heavy);
+void m19_mirror_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage);
 
 #endif

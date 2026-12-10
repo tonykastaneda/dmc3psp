@@ -81,7 +81,7 @@ Sections 1-3 at variant 0. Approximations:
   in every Legion. The port settles it once (600 steps) and draws them all in that pose. Not shown: the settling as
   one appears, and `3ed840`'s pull on a bone (−70 y, −20 z) in its states 4 / 5. Their contact uses native radius 40 and record 0 (300); the combined
   horizontal/height collision test remains simpler than the native collision engine.
-- **Damage taken:** as Vergil's (42 light, 84 heavy, × 1.1; Easy × 2).
+- **Damage taken:** as Vergil's (each blow's record damage, × 1.1; Easy × 2).
 - **The second round:** at 9000 he pauses 120 frames, demo 53 plays (`main.c`, queued as the partner joins), and he
   fights on at 9000; Vergil joins
   as above.

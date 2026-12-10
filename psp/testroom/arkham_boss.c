@@ -493,7 +493,7 @@ int arkham_boss_hit(int kind, float from_x, float from_z, int mortal) {
     if (!ak.active || ak.dying || ak.state == S_ROUND) return 0;
     arkham_boss_target_position(at);
     fx_hit_spark(at);
-    damage = kind == HIT_PISTOL ? 2.0f : (kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f) * 1.1f;
+    damage = kind == HIT_PISTOL ? 2.0f : enemy_blow_damage(kind) * 1.1f;
     damage = enemy_scale_gun_hit(damage);
     if (boss_difficulty == 0) damage *= 2.0f;
     if (!mortal) damage = 0.0f;

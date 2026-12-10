@@ -105,7 +105,7 @@ Sections 3-5 at rank 0. Approximations:
   frame; the spheres drift at Dante at 7 a frame and hurt (they don't stop time).
 - **Damage he deals** (the attack records aren't decoded): running into Dante 600, heavy; a missile 300, heavy; a
   sphere 150; the shockwave 500, heavy.
-- **Damage he takes:** as Vergil's (42 light, 84 heavy, × 1.1; Easy × 2; guns 20%). Swords hit the point of his body
+- **Damage he takes:** as Vergil's (each blow's record damage, × 1.1; Easy × 2; guns 20%). Swords hit the point of his body
   (the horse's spine, then the carriage) nearest Dante.
 - **The fall:** at 7200 he runs off the bridge's far end, vanishes, and phase 1 starts with Dante at 228's start 2
   (1438, 0, 2004). Demo 33 and the bridge falling aren't shown.

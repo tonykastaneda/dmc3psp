@@ -104,7 +104,7 @@ void m19_test_mirror(int k) {   /* tests: "mirrorlit frame k" lights mirror k; k
     if (mr_on && k >= 0 && k < 8 && !mr_broken[k]) { mr_lit = k; mr_clock = 1e9f; }
 }
 
-void m19_mirror_hit(float x, float y, float z, float yaw, float reach, int heavy) {
+void m19_mirror_hit(float x, float y, float z, float yaw, float reach, int heavy, float damage) {
     const float *m;
     float a, s, c, lx, lz, ly, dx, dz, nx, nz;
     if (!mr_on || mr_state != 1 || mr_broken[mr_lit]) return;
@@ -121,7 +121,7 @@ void m19_mirror_hit(float x, float y, float z, float yaw, float reach, int heavy
         float cx = m[0] + s * 60.0f - x, cz = m[2] + c * 60.0f - z, l = sqrtf(cx * cx + cz * cz);
         if (l > 1.0f && (cx * sinf(yaw) + cz * cosf(yaw)) / l < 0.0f) return;
     }
-    mr_health[mr_lit] -= heavy ? 84.0f : 42.0f;   /* the port's hit values */
+    mr_health[mr_lit] -= damage;   /* the blow's own damage (main.c blow_damage) */
     ++mr_blows;
     mr_struck = 1; mr_from[0] = x; mr_from[1] = z;
 }

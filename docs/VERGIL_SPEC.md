@@ -105,7 +105,7 @@ Turning (`4e5140`, table `0x5df650`): toward Dante at 10° a frame over the firs
 All of section 4 at rank 0, variant 0. Approximations:
 - **Hit reactions:** decoded below ("Hit reactions"); Dante's per-blow gauge values are estimates. Hits from the
   front during the guard are blocked.
-- **Damage taken:** Cerberus's per-hit values (42 light, 84 heavy, × 1.1; Easy × 2), guns 20%.
+- **Damage taken:** each blow's record damage (as ordinary enemies take it; 42 light / 84 heavy where it has none), × 1.1; Easy × 2), guns 20%.
 - **Air movement:** vertical root motion and the fixed downward Helm Breaker vector now follow the decoded update below; floor collision still uses the port's room-floor query.
 - **Cloth:** the coat (pl001_02.clt, [4]: two chains on its 39-bone rig hung from body bone 3) and the scabbard's
   cord (wp005.clt, [30]: bones 3-6, axis X) run as the game's chains through `demo_cloth.c` (the cutscene cloth,
