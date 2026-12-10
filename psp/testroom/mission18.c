@@ -5,20 +5,26 @@
  * ("the next trial shall be revealed to the one who unites the light") opens the mirror, GATE 501 at (4150, 4125,
  * 1225), to 406, where demo 50 ends the mission.
  *
- * The board's rule is CStageSetBingo's (bingo() below). The mirror is a glow. */
+ * The board's rule is CStageSetBingo's (bingo() below). The gates (GATE sets, CStageSetGate) are their own models,
+ * baked into the stage (tools/gimmicks.py gate_parts): frame and back as they stand, the surface under GATE_TAG + k,
+ * shown while the gate is open: 401's GATE 500 once its fight is won (flag 13), 403's GATE 501 once a line is lit. */
 #include <math.h>
 #include <stdio.h>
 #include "mission18.h"
 #include "fx.h"
 #include "enemy.h"
 #include "geryon_boss.h"
+#include "stage.h"
+
+#define GATE_TAG 312   /* tools/gimmicks.py GATE_TAG: + the gate's place among the room's GATE sets */
 
 static const float mirror_at[3] = {4150.0f, 4125.0f, 1225.0f};
 static int room_now = -1;
 static unsigned int beaten;   /* bit k: the boss behind 403's door k */
 static float glow;
 
-void m18_reset(void) { room_now = -1; beaten = 0; glow = 0.0f; }
+static unsigned int test_beaten;   /* tests: applied as the mission starts */
+void m18_reset(void) { room_now = -1; beaten = test_beaten; glow = 0.0f; }
 
 void m18_enter(int room) {
     room_now = room;
@@ -28,6 +34,8 @@ void m18_enter(int room) {
     /* 417 is 228's ground (its start 0 is 228's start 2): Geryon starts in his second phase there. */
     geryon_boss_start_on_ground(room == 417);
 }
+
+void m18_test_beaten(unsigned int bits) { test_beaten = beaten = bits; }
 
 void m18_cleared(int room) {
     if (room >= 412 && room <= 420) beaten |= 1u << (room - 412);
@@ -54,17 +62,16 @@ static int bingo(void) {
 
 int m18_door_shut(int room, int door) { return room == 403 && door >= 0 && door < 9 && (beaten >> door & 1); }
 
-int m18_update(float x, float y, float z) {
+int m18_update(float x, float y, float z, int fight_done) {
     float dx = x - mirror_at[0], dz = z - mirror_at[2];
     glow += 1.0f;
+    /* The second gate of 401 and of 403 is shut until its rule is met: its surface isn't there (mode 2). */
+    if (room_now == 401) stage_set_group_mode(GATE_TAG + 1, fight_done ? 0 : 2);
+    if (room_now == 403) stage_set_group_mode(GATE_TAG + 1, bingo() ? 0 : 2);
     if (room_now != 403 || !bingo()) return 0;
     return dx * dx + dz * dz < 300.0f * 300.0f && fabsf(y - mirror_at[1]) < 500.0f;
 }
 
-void m18_draw(void) {
-    float still[3] = {0.0f, 0.0f, 0.0f}, at[3] = {mirror_at[0], mirror_at[1] + 150.0f, mirror_at[2]};
-    if (room_now != 403 || !bingo()) return;
-    fx_mote(at, still, 260.0f + 30.0f * sinf(glow * 0.08f), 240.0f, 0.05f, 0xc0ffd0a0u);
-}
+void m18_draw(void) {}
 
 void m18_status(char *out, int size) { snprintf(out, size, "beaten=%03x bingo=%d", beaten, bingo()); }

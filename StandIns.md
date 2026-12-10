@@ -198,8 +198,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   with a wider airborne trigger at the first pod. Lady (above).
 - **Mission 17**: 128's God-cubes move by their models' motions and carry Dante as Secret Mission 12's blocks do
   (`blocks.c`): their top collision stays flat as they tilt, and their sides don't stop him.
-- **Mission 18**: gates are doors; the mirror is a glow (the bingo board's rule is CStageSetBingo's, its board model
-  isn't drawn lit); all of 401's chessmen (EST 35-40) have their own logic.
+- **Mission 18**: the gates (GATE sets) are their own models, the shut ones showing only their dark backing and the open ones the view of where they lead; they're entered as doors (a box 400 across, 800 high), their lens is baked on the front (the model has it behind its backing) [inferred] and its `uv` animation and CStageSetGate's code aren't decoded. The bingo board's rule is CStageSetBingo's, its board model isn't drawn lit; all of 401's chessmen (EST 35-40) have their own logic.
 - **Mission 19**: 405's mirrors run (mission19.c) with a green glow for their effect (E0x2e0's model texture isn't decoded) and tint, the port's 42 / 84 a blow and its heavy hit for the throw. The return mirrors use trigger boxes and glows. The hourglass's HUD is a countdown,
   group 0 respawns in place of groups 1 and 0, the glass's turn isn't played. `mission19.c`, PortJobs.
 - **Mission 20**: see MISSION20_SPEC.md.

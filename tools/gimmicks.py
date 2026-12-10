@@ -78,6 +78,8 @@ def parse_game(text):
             if key in ("model", "bmodel"):
                 n = _numbers(rest)
                 s[key] = int(n[0]) if n else None
+                if key == "model":
+                    s["models"] = [int(v) for v in n]   # a GATE names four
             elif key in ("pos", "rot", "scale"):
                 n = _numbers(rest)
                 if len(n) >= 3:
@@ -182,6 +184,36 @@ def placed(game_text, pnst, extra=(), static_efm=False):
         out.append((s, s["kind"], tris))
     return out
 
+
+# The Netherworld's mirrors (CStageSetGate, "# SET n GATE": model frame, surface, surface, back; pos; rot; uv; next00
+# room, start). The frame and back are baked as they stand; the surface under GATE_TAG + k (k: the gate's place among
+# the room's GATE sets) for the runtime to show while the gate is open (psp/testroom/mission18.c).
+GATE_TAG = 312
+GATES_MAX = 3
+
+
+def gate_parts(game_text, pnst):
+    """[(set, "GATE", tag, [(tri, texture)])]: each GATE's models placed at its pos and rot."""
+    found = models(pnst)
+    out, k = [], 0
+    for s in parse_game(game_text):
+        if s["kind"] != "GATE" or len(s.get("models", [])) < 4:
+            continue
+        r, p = _rotation(s["rot"]), s["pos"]
+        def place(number, flip=1.0):
+            tris = []
+            for tri, texture in model_triangles(found.get(number, b"")):
+                tris.append((tuple((p[0] + r[0][0] * v[0] + r[0][1] * v[1] + r[0][2] * v[2] * flip,
+                                    p[1] + r[1][0] * v[0] + r[1][1] * v[1] + r[1][2] * v[2] * flip,
+                                    p[2] + r[2][0] * v[0] + r[2][1] * v[1] + r[2][2] * v[2] * flip) + tuple(v[3:]) for v in tri), texture))
+            return tris
+        m = s["models"]
+        if k < GATES_MAX:
+            out.append((s, "GATE", 0, place(m[0]) + place(m[3])))
+            # the lens bulges to the model's -z, behind its backing; it's put on the front [inferred]
+            out.append((s, "GATE", GATE_TAG + k, place(m[1], -1.0) + (place(m[2], -1.0) if m[2] != m[1] else [])))
+        k += 1
+    return out
 
 def breakables(game_text, pnst):
     """The breakables in order: [(number from 1, set, centre (x, y, z), radius, height)] from the placed model's

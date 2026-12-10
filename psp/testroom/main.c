@@ -2883,6 +2883,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "dummies ", 8) == 0) { dummy_count = atoi(line + 8); if (dummy_count < 0 || dummy_count > ENEMY_MAX) dummy_count = 1; }
         else if (strncmp(line, "killuntil ", 10) == 0) cmp_kill_until = atoi(line + 10);   /* killevery stops at this frame */
         else if (strncmp(line, "royalcmd ", 9) == 0) { if (cmp_royal_count < 8 && sscanf(line + 9, "%d %d", &cmp_royal_at[cmp_royal_count][0], &cmp_royal_at[cmp_royal_count][1]) == 2) ++cmp_royal_count; }
+        else if (strncmp(line, "m18beaten ", 10) == 0) m18_test_beaten((unsigned int)strtoul(line + 10, 0, 16));   /* tests: 403's bosses beaten (hex bits) */
         else if (strncmp(line, "smlayout ", 9) == 0) sm_test_layout(atoi(line + 9));   /* tests: Secret Mission 10's crystals */
         else if (strncmp(line, "breakall ", 9) == 0) cmp_breakall_at = atoi(line + 9);   /* tests: every prop in the room breaks */
         else if (strncmp(line, "nopfx ", 6) == 0) pfx_enable(!atoi(line + 6));   /* tests: no P effects, for comparisons */
@@ -4397,7 +4398,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         }
     }
     if (mission_choice.mission == 14 && m14_update(dt, player->x, player->y, player->z)) return 1;
-    if (mission_choice.mission == 18 && m18_update(player->x, player->y, player->z)) return 1;   /* 403's mirror: demo 50 */
+    if (mission_choice.mission == 18 && m18_update(player->x, player->y, player->z, done)) return 1;   /* 403's mirror: demo 50 */
     {
         /* The Secret Missions (secret_missions.c): their entries in this mission's rooms, and the one being played. */
         SmView v;
