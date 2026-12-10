@@ -344,7 +344,7 @@ static void draw_title(int cursor) {
         float w = (q->x1 - q->x0) * UNIT;
         bind_atlas(q->atlas);
         sprite(q->u0, q->v0, q->u1, q->v1, x, SCR_H / 2.0f - q->y1 * UNIT, x + w, SCR_H / 2.0f - q->y0 * UNIT,
-               i == TITLE_OPTIONS ? LOCKED : i == cursor ? BRIGHT : DIM);
+               i == TITLE_OPTIONS && !menu_options ? LOCKED : i == cursor ? BRIGHT : DIM);
         x += w + gap * UNIT;
     }
 }
@@ -457,12 +457,17 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
         if (!leaving && fade == 0) {
             switch (screen) {
             case SCREEN_TITLE:
-                if (pressed & PSP_CTRL_LEFT) title_cursor = title_cursor == TITLE_NEW ? TITLE_LOAD : TITLE_NEW;
-                if (pressed & PSP_CTRL_RIGHT) title_cursor = title_cursor == TITLE_LOAD ? TITLE_NEW : TITLE_LOAD;
+                {
+                    int items = menu_options ? TITLE_ITEMS : TITLE_OPTIONS;
+                    if (pressed & PSP_CTRL_LEFT) title_cursor = (title_cursor + items - 1) % items;
+                    if (pressed & PSP_CTRL_RIGHT) title_cursor = (title_cursor + 1) % items;
+                }
                 if (pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
                     /* New Game starts at the first mission; Load Game opens the save utility (savegame.c) and goes on
                      * only with a save read. */
-                    if (title_cursor == TITLE_NEW) {
+                    if (title_cursor == TITLE_OPTIONS) {
+                        frame = menu_options(c, pad, after_frame, frame);
+                    } else if (title_cursor == TITLE_NEW) {
                         c->mission = row_mission[0] = row_mission[1] = 1;
                         if (menu_new_hook) menu_new_hook(c);
                         row = c->difficulty & 1;
@@ -696,6 +701,7 @@ enum { ROW_STYLE, ROW_EQUIP, ROW_ITEM, ROW_ACTION, ROW_GUNS, ROW_EXIT, INDEX_ROW
 #define ITEM_ROWS 7
 MenuText menu_text;
 MenuDebug menu_debug;
+MenuOptions menu_options;
 #define DEBUG_COMBO (PSP_CTRL_START | PSP_CTRL_SELECT)
 /* Both held, one of them just now: the debug menu, then the screen goes on. Returns 1 if it ran. */
 static int debug_combo(unsigned int now, unsigned int pressed) {
@@ -793,9 +799,9 @@ int shop_update(unsigned int pressed) {
                 int item = shop_cursor, price = (int)shop_item_prices[item][shop->bought[item] < 7 ? shop->bought[item] : 7];
                 shop_confirm = 0;
                 if (shop_yes) {
-                    if (shop->red_orbs < price) shop_note = 20102;
+                    if (!shop->infinite_orbs && shop->red_orbs < price) shop_note = 20102;
                     else {
-                        shop->red_orbs -= price;
+                        if (!shop->infinite_orbs) shop->red_orbs -= price;
                         ++shop->owned[item];
                         if (shop->bought[item] < 255) ++shop->bought[item];
                         shop_note = 0;

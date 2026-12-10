@@ -264,7 +264,7 @@ int vanguard_hit(int kind,int mortal) {
         (kind==HIT_LIGHT || kind==HIT_AIR?42:84);
     if(!vg.active || vg.dying)return 0;
     if(vg.hidden) {trace("immune");return 0;}
-    if(mortal)vg.hp=fmaxf(0,vg.hp-damage);
+    if(mortal)vg.hp=fmaxf(0,vg.hp-enemy_scale_gun_hit(damage));
     if(pistol) {
         /* 002f17a0: tertiary strain, not a sword flinch for each bullet.
          * 0046c0f0 adds half the unscaled record damage on ordinary hits. */

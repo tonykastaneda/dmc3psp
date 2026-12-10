@@ -30,6 +30,7 @@
 #include "motion.h"
 #include "coat.h"
 #include "menu.h"
+#include "options.h"
 #include "movie.h"
 #include "rooms_runtime.h"
 #include "room_fx_runtime.h"
@@ -596,11 +597,28 @@ static void menu_text_hook(int x, int y, const char *text, unsigned int color) {
 /* START: the debug menu. The game stops while it's open. Turbo is the real game's mode:
  * everything runs 1.2x as fast. It's the default in play; test scenes run at normal speed. */
 #define TURBO_SPEED 1.2f
-enum { DEBUG_SPEED, DEBUG_DUMMIES, DEBUG_KIND, DEBUG_ACTION, DEBUG_ANIM, DEBUG_ORBS, DEBUG_QUIT, DEBUG_VIEWER, DEBUG_RESUME, DEBUG_ITEMS };
+enum { DEBUG_SPEED, DEBUG_DUMMIES, DEBUG_KIND, DEBUG_ACTION, DEBUG_ANIM, DEBUG_ORBS, DEBUG_QUIT, DEBUG_VIEWER, DEBUG_CHEATS, DEBUG_RESUME, DEBUG_ITEMS };
+typedef enum { PAGE_DEBUG, PAGE_OPTIONS, PAGE_GAME, PAGE_CONTROL, PAGE_CHEATS, PAGE_VALUE } OptionsPage;
+enum { OPT_GAME, OPT_LANGUAGE, OPT_SUBTITLES, OPT_VOLUME, OPT_CONTROL, OPT_DEFAULT, OPT_DEBUG, OPT_EXIT, OPT_ROWS };
+enum { GAME_TURBO, GAME_RETICLE, GAME_EXIT, GAME_ROWS };
+enum { CONTROL_DEFAULT = OPTIONS_BINDINGS, CONTROL_EXIT, CONTROL_ROWS };
+enum { CHEAT_HEALTH, CHEAT_FUNDS, CHEAT_ORBS, CHEAT_XP, CHEAT_STYLE, CHEAT_GUN, CHEAT_EXIT, CHEAT_ROWS };
+static const char *const option_labels[] = {"Game Options", "Language", "Subtitles", "Volume", "Control", "Default", "Debug", "Exit"};
+static const char *const game_labels[] = {"Turbo", "Lock-on Display", "Exit"};
+static const char *const cheat_labels[] = {
+    "Infinite Health", "Infinite Orbs", "Edit Orbs", "Add Style XP", "Edit Style Level", "Edit Gun Level", "Exit",
+};
+#define ORB_EDIT_MAX 999999999
+static OptionsPage options_page;
+static int options_row, options_from_pause, debug_from_options, options_changed;
+static int cheat_style, cheat_gun, cheat_row, edit_value, edit_digit;
+static char options_path[320];
 static int dummy_anim_auto = 1;
 static void mission_gimmicks_draw(void);
 static ShopState shop_state;   /* the Red Orbs and what's been bought, for this session */
 static int keep_session;   /* tests ("keepsession 1"): New Game keeps the script's orbs, to save them */
+static int mission_mode;
+static Style style_earning_xp;
 /* Each kind's max health, from the class parameter blocks (docs/ENEMY_SPECS.md, docs/SHOP.md): what its red
  * orbs are worked out from. Lust, Wrath and Greed are inferred. */
 static int kind_max_health(int kind) {
@@ -629,13 +647,25 @@ static int kind_max_health(int kind) {
 }
 static int mission_difficulty(void);
 static void enemy_died(int kind, float x, float y, float z) {
+    /* Style EXP rewards for the enemy classes that report a defeat here. */
+    static const unsigned short experience[] = {
+        [ENEMY_PRIDE] = 70, [ENEMY_GLUTTONY] = 112, [ENEMY_LUST] = 140, [ENEMY_SLOTH] = 168,
+        [ENEMY_WRATH] = 70, [ENEMY_GREED] = 210, [ENEMY_ENIGMA] = 98, [ENEMY_GOYLE] = 140,
+        [ENEMY_JESTER] = 5000, [ENEMY_VANGUARD] = 1260, [ENEMY_AGNI] = 3500, [ENEMY_RUDRA] = 3500,
+        [ENEMY_ENVY] = 70, [ENEMY_ARACHNE] = 420, [ENEMY_NEVAN] = 7000, [ENEMY_PAWN] = 112,
+        [ENEMY_DULLAHAN] = 140, [ENEMY_BEOWULF] = 7000, [ENEMY_FALLEN] = 840, [ENEMY_LADY] = 7000,
+        [ENEMY_BISHOP] = 168, [ENEMY_ABYSS] = 280, [ENEMY_SOUL] = 140, [ENEMY_KNIGHT] = 210,
+        [ENEMY_QUEEN] = 2100, [ENEMY_KING] = 2800, [ENEMY_ROOK] = 280, [ENEMY_CERBERUS] = 7000,
+        [ENEMY_GIGAPEDE] = 7000, [ENEMY_GERYON] = 7000, [ENEMY_DOPPELGANGER] = 7000,
+    };
     /* FUN_00366f10: from the body's root + 70, with the floor at the root - 100: 170 cm over his feet. */
-
+    if (mission_mode && (unsigned int)kind < sizeof(experience) / sizeof(experience[0]))
+        player_add_style_xp(style_earning_xp, experience[kind]);
     orbs_burst(x, y + 170.0f, z, orbs_for_enemy(kind_max_health(kind), mission_difficulty()));
     credits_fight_kill(kind);   /* M20's ending street counts them (credits_fight.c) */
 }
 static int debug_open, debug_cursor, game_turbo = 1;
-static int pause_active, mission_mode;
+static int pause_active;
 static int dummy_count = 1, dummy_attacks, dummy_kind;
 static const char *const kind_names[] = {"PRIDE", "GLUTTONY", "LUST", "SLOTH", "WRATH", "GREED", "ENIGMA", "BLOOD-GOYLE", "JESTER", "AGNI", "RUDRA", "ENVY", "ARACHNE", "NEVAN", "PAWN", "DULLAHAN", "BEOWULF", "FALLEN", "LADY", "BISHOP", "ABYSS", "SOUL", "KNIGHT", "QUEEN", "KING", "ROOK"};
 static unsigned int debug_pressed;   /* buttons pressed this frame */
@@ -643,17 +673,155 @@ static int debug_quit;               /* the debug menu's Quit to menu was chosen
 static unsigned int debug_held;      /* buttons down this frame */
 #define DEBUG_COMBO (PSP_CTRL_START | PSP_CTRL_SELECT)
 
+static void open_options_page(OptionsPage page, int row) {
+    debug_open = 1;
+    options_page = page;
+    options_row = row;
+}
+
+static void close_options(int return_to_pause) {
+    if (return_to_pause && options_from_pause) pause_active = 1;
+    debug_open = 0;
+    options_from_pause = debug_from_options = 0;
+    if (options_changed && options_save(options_path, game_turbo)) options_changed = 0;
+}
+
+static int value_minimum(void) { return cheat_row == CHEAT_STYLE || cheat_row == CHEAT_GUN ? 1 : 0; }
+static int value_maximum(void) {
+    if (cheat_row == CHEAT_ORBS) return ORB_EDIT_MAX;
+    if (cheat_row == CHEAT_XP) return STYLE_XP_MAX;
+    return 3;
+}
+
+static void edit_cheat_value(unsigned int pressed) {
+    static const int powers[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000};
+    int minimum = value_minimum(), maximum = value_maximum();
+    if ((pressed & PSP_CTRL_LEFT) && edit_digit < 8 && powers[edit_digit + 1] <= maximum) ++edit_digit;
+    if ((pressed & PSP_CTRL_RIGHT) && edit_digit > 0) --edit_digit;
+    if (pressed & PSP_CTRL_UP) edit_value += powers[edit_digit];
+    if (pressed & PSP_CTRL_DOWN) edit_value -= powers[edit_digit];
+    if (edit_value < minimum) edit_value = minimum;
+    if (edit_value > maximum) edit_value = maximum;
+    if (pressed & PSP_CTRL_CROSS) {
+        switch (cheat_row) {
+        case CHEAT_ORBS: shop_state.red_orbs = edit_value; break;
+        case CHEAT_XP: player_add_style_xp((Style)cheat_style, (unsigned int)edit_value); break;
+        case CHEAT_STYLE:
+            player_set_style_level((Style)cheat_style, edit_value);
+            if (cheat_style == STYLE_ROYALGUARD && combat.rg_gauge > 3000.0f * edit_value)
+                combat.rg_gauge = 3000.0f * edit_value;
+            break;
+        case CHEAT_GUN: bullets_set_level(cheat_gun, edit_value); break;
+        }
+        open_options_page(PAGE_CHEATS, cheat_row);
+    }
+}
+
+static void update_options_page(unsigned int pressed) {
+    int back = (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_START)) != 0;
+    int select = (pressed & PSP_CTRL_CROSS) != 0;
+    int direction = (pressed & PSP_CTRL_RIGHT ? 1 : 0) - (pressed & PSP_CTRL_LEFT ? 1 : 0);
+    int rows = 0;
+    switch (options_page) {
+    case PAGE_OPTIONS: rows = OPT_ROWS; break;
+    case PAGE_GAME: rows = GAME_ROWS; break;
+    case PAGE_CONTROL: rows = CONTROL_ROWS; break;
+    case PAGE_CHEATS: rows = CHEAT_ROWS; break;
+    case PAGE_VALUE:
+        if (back) open_options_page(PAGE_CHEATS, cheat_row);
+        else edit_cheat_value(pressed);
+        return;
+    default: return;
+    }
+    if (!back) {
+        if (pressed & PSP_CTRL_UP) options_row = (options_row + rows - 1) % rows;
+        if (pressed & PSP_CTRL_DOWN) options_row = (options_row + 1) % rows;
+    }
+    switch (options_page) {
+    case PAGE_OPTIONS:
+        if (back || (select && options_row == OPT_EXIT)) { close_options(1); break; }
+        switch (options_row) {
+        case OPT_GAME: if (select) open_options_page(PAGE_GAME, 0); break;
+        case OPT_SUBTITLES:
+            if (select || direction) { options_subtitles = !options_subtitles; options_changed = 1; }
+            break;
+        case OPT_VOLUME:
+            if (direction && options_volume + direction >= 0 && options_volume + direction <= OPTIONS_VOLUME_MAX) {
+                options_volume += direction;
+                options_changed = 1;
+            }
+            break;
+        case OPT_CONTROL: if (select) open_options_page(PAGE_CONTROL, 0); break;
+        case OPT_DEFAULT:
+            if (select) { options_reset(); game_turbo = 1; options_changed = 1; }
+            break;
+        case OPT_DEBUG:
+            if (select) { debug_from_options = 1; debug_cursor = 0; open_options_page(PAGE_DEBUG, 0); }
+            break;
+        }
+        break;
+    case PAGE_GAME:
+        if (back || (select && options_row == GAME_EXIT)) open_options_page(PAGE_OPTIONS, OPT_GAME);
+        else if (select || direction) {
+            if (options_row == GAME_TURBO) { game_turbo = !game_turbo; options_changed = 1; }
+            if (options_row == GAME_RETICLE) { options_lock_on_display = !options_lock_on_display; options_changed = 1; }
+        }
+        break;
+    case PAGE_CONTROL:
+        if (back || (select && options_row == CONTROL_EXIT)) open_options_page(PAGE_OPTIONS, OPT_CONTROL);
+        else if (options_row < OPTIONS_BINDINGS && direction) {
+            options_cycle_button(options_row, direction);
+            options_changed = 1;
+        } else if (select && options_row == CONTROL_DEFAULT) {
+            options_reset_buttons();
+            options_changed = 1;
+        }
+        break;
+    case PAGE_CHEATS:
+        if (back || (select && options_row == CHEAT_EXIT)) { open_options_page(PAGE_DEBUG, 0); break; }
+        if (options_row == CHEAT_XP || options_row == CHEAT_STYLE)
+            cheat_style = (cheat_style + direction + STYLE_PROGRESS_COUNT) % STYLE_PROGRESS_COUNT;
+        if (options_row == CHEAT_GUN) cheat_gun = (cheat_gun + direction + BULLET_KIND_COUNT) % BULLET_KIND_COUNT;
+        if (!select) break;
+        if (options_row == CHEAT_HEALTH) player_infinite_health = !player_infinite_health;
+        if (options_row == CHEAT_FUNDS) shop_state.infinite_orbs = !shop_state.infinite_orbs;
+        if (options_row >= CHEAT_ORBS && options_row <= CHEAT_GUN) {
+            cheat_row = options_row;
+            edit_digit = 0;
+            switch (cheat_row) {
+            case CHEAT_ORBS: edit_value = shop_state.red_orbs; break;
+            case CHEAT_XP: edit_value = 0; break;
+            case CHEAT_STYLE: edit_value = player_style_level((Style)cheat_style); break;
+            case CHEAT_GUN: edit_value = bullets_level(cheat_gun); break;
+            }
+            if (edit_value < 0) edit_value = 0;
+            if (edit_value > value_maximum()) edit_value = value_maximum();
+            open_options_page(PAGE_VALUE, 0);
+        }
+        break;
+    default: break;
+    }
+}
+
 /* Returns 1 when the animation viewer should toggle. */
 static int debug_menu_update(unsigned int pressed) {
     int toggle_viewer = 0;
     if (!debug_open) {
-        if (pressed & PSP_CTRL_START) { debug_open = 1; debug_cursor = 0; }
+        if (pressed & PSP_CTRL_START) { open_options_page(PAGE_DEBUG, 0); debug_cursor = 0; }
         return 0;
     }
-    if (pressed & (PSP_CTRL_START | PSP_CTRL_CIRCLE)) debug_open = 0;
+    if (options_page != PAGE_DEBUG) { update_options_page(pressed); return 0; }
+    if (pressed & (PSP_CTRL_START | PSP_CTRL_CIRCLE)) {
+        if (debug_from_options && !(pressed & PSP_CTRL_START)) open_options_page(PAGE_OPTIONS, OPT_DEBUG);
+        else close_options(0);
+        return 0;
+    }
     if (pressed & PSP_CTRL_UP) debug_cursor = (debug_cursor + DEBUG_ITEMS - 1) % DEBUG_ITEMS;
     if (pressed & PSP_CTRL_DOWN) debug_cursor = (debug_cursor + 1) % DEBUG_ITEMS;
-    if (debug_cursor == DEBUG_SPEED && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) game_turbo = !game_turbo;
+    if (debug_cursor == DEBUG_SPEED && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) {
+        game_turbo = !game_turbo;
+        options_changed = 1;
+    }
     if (debug_cursor == DEBUG_DUMMIES) {
         if (pressed & (PSP_CTRL_CROSS | PSP_CTRL_RIGHT)) dummy_count = (dummy_count + 1) % (ENEMY_MAX + 1);
         if (pressed & PSP_CTRL_LEFT) dummy_count = (dummy_count + ENEMY_MAX) % (ENEMY_MAX + 1);
@@ -665,12 +833,14 @@ static int debug_menu_update(unsigned int pressed) {
         if (!mission_mode) { enemy_set_count(0, 0.0f, 0.0f); }
     }
     if (debug_cursor == DEBUG_ACTION && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) dummy_attacks = !dummy_attacks;
-    if (debug_cursor == DEBUG_ORBS && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_RIGHT))) shop_state.red_orbs += 10000;   /* for testing the shop */
+    if (debug_cursor == DEBUG_ORBS && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_RIGHT)) && shop_state.red_orbs <= ORB_EDIT_MAX - 10000)
+        shop_state.red_orbs += 10000;   /* for testing the shop */
     if (debug_cursor == DEBUG_ORBS && (pressed & PSP_CTRL_LEFT)) shop_state.red_orbs = 0;
     if (debug_cursor == DEBUG_ANIM && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) dummy_anim_auto = !dummy_anim_auto;
     if (debug_cursor == DEBUG_VIEWER && (pressed & PSP_CTRL_CROSS)) toggle_viewer = 1;
-    if (debug_cursor == DEBUG_RESUME && (pressed & PSP_CTRL_CROSS)) debug_open = 0;
-    if (debug_cursor == DEBUG_QUIT && (pressed & PSP_CTRL_CROSS)) { debug_open = 0; debug_quit = 1; }
+    if (debug_cursor == DEBUG_CHEATS && (pressed & PSP_CTRL_CROSS)) open_options_page(PAGE_CHEATS, 0);
+    if (debug_cursor == DEBUG_RESUME && (pressed & PSP_CTRL_CROSS)) close_options(0);
+    if (debug_cursor == DEBUG_QUIT && (pressed & PSP_CTRL_CROSS)) { close_options(0); debug_quit = 1; }
     return toggle_viewer;
 }
 
@@ -1185,28 +1355,150 @@ static void caption_draw(void) {
 }
 
 static void draw_debug_menu(int viewer);
-/* The debug menu on its own frames, for the menus (menu.h's MenuDebug): until it's closed. */
-static void debug_modal(void) {
+/* Title and shop menus give the overlay its own display frames. */
+static int options_modal_run(MenuPad get_buttons, MenuAfterFrame after_frame, int frame) {
     unsigned int previous = 0xffffffffu;
-    debug_open = 1;
-    debug_cursor = 0;
     while (debug_open) {
         SceCtrlData pad;
-        unsigned int pressed;
-        sceCtrlPeekBufferPositive(&pad, 1);
-        pressed = pad.Buttons & ~previous;
-        previous = pad.Buttons;
+        unsigned int buttons, pressed;
+        if (get_buttons) buttons = get_buttons(frame);
+        else { sceCtrlPeekBufferPositive(&pad, 1); buttons = pad.Buttons; }
+        pressed = buttons & ~previous;
+        previous = buttons;
         debug_menu_update(pressed);
-        if (debug_quit) { debug_quit = 0; debug_open = 0; }   /* already in the menus */
+        if (debug_quit) debug_quit = 0;   /* already in the menus */
+        if (!debug_open) break;
         sceGuStart(GU_DIRECT, display_list);
         sceGuClearColor(0xff000000u);
         sceGuClear(GU_COLOR_BUFFER_BIT);
         draw_debug_menu(0);
         sceGuFinish();
         sceGuSync(0, 0);
+        if (after_frame) after_frame(frame);
         sceDisplayWaitVblankStart();
         menu_draw_buffer = sceGuSwapBuffers();
+        ++frame;
     }
+    return frame;
+}
+
+static void debug_modal(void) {
+    debug_cursor = 0;
+    open_options_page(PAGE_DEBUG, 0);
+    options_modal_run(NULL, NULL, 0);
+}
+
+static int title_options(MenuChoice *choice, MenuPad get_buttons, MenuAfterFrame after_frame, int frame) {
+    game_turbo = choice->turbo;
+    open_options_page(PAGE_OPTIONS, 0);
+    frame = options_modal_run(get_buttons, after_frame, frame);
+    choice->turbo = game_turbo;
+    return frame;
+}
+
+static const char *on_off(int on) { return on ? "ON" : "OFF"; }
+
+static void draw_volume_bar(int y) {
+    typedef struct { unsigned int color; float x, y, z; } VolumeVertex;
+    VolumeVertex *vertices = sceGuGetMemory(2 * OPTIONS_VOLUME_MAX * sizeof(*vertices));
+    int i;
+    for (i = 0; i < OPTIONS_VOLUME_MAX; ++i) {
+        float x = 256.0f + 13.0f * i;
+        unsigned int color = i < options_volume ? 0xff60c8ffu : 0xff49413du;
+        vertices[i * 2] = (VolumeVertex){color, x, y + 1.0f, 0.0f};
+        vertices[i * 2 + 1] = (VolumeVertex){color, x + 10.0f, y + 9.0f, 0.0f};
+    }
+    sceGuDisable(GU_TEXTURE_2D);
+    sceGuDisable(GU_ALPHA_TEST);
+    sceGuDrawArray(GU_SPRITES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
+                   2 * OPTIONS_VOLUME_MAX, NULL, vertices);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuEnable(GU_TEXTURE_2D);
+}
+
+static void draw_options_page(void) {
+    static const char *const titles[] = {"DEBUG", "OPTIONS", "GAME OPTIONS", "CONTROL", "CHEATS", "CHEATS"};
+    const char *hint = "X Select    O Back";
+    int i, rows = 0, step = 20;
+    sceGuColor(0xff60c8ffu);
+    draw_text(32, 28, titles[options_page]);
+    switch (options_page) {
+    case PAGE_OPTIONS:
+        rows = OPT_ROWS;
+        if (options_row == OPT_LANGUAGE)
+            hint = options_from_pause ? "Language is set outside a mission." : "English is available in this build.";
+        if (options_row == OPT_VOLUME) hint = "Left / Right  Game volume    O Back";
+        if (options_row == OPT_SUBTITLES) hint = "Left / Right  Subtitle language    O Back";
+        break;
+    case PAGE_GAME: rows = GAME_ROWS; break;
+    case PAGE_CONTROL:
+        rows = CONTROL_ROWS;
+        step = 13;
+        hint = "Left / Right  Swap buttons    X Select    O Back";
+        break;
+    case PAGE_CHEATS:
+        rows = CHEAT_ROWS;
+        if (options_row >= CHEAT_XP && options_row <= CHEAT_GUN)
+            hint = "Left / Right  Choose    X Edit    O Back";
+        break;
+    case PAGE_VALUE: {
+        char value[16];
+        int digits = cheat_row == CHEAT_ORBS ? 9 : cheat_row == CHEAT_XP ? 6 : 1;
+        const char *target = cheat_row == CHEAT_GUN ? player_weapon_name(cheat_gun + 5) :
+                             cheat_row == CHEAT_ORBS ? "Red Orbs" : player_style_name((Style)cheat_style);
+        int digit_x = 32 + (digits - edit_digit - 1) * 8;
+        snprintf(value, sizeof(value), "%0*d", digits, edit_value);
+        sceGuColor(0xffffffffu);
+        draw_text(32, 63, cheat_labels[cheat_row]);
+        draw_text(32, 84, target);
+        draw_text(32, 116, value);
+        sceGuColor(0xff60c8ffu);
+        draw_text(digit_x, 127, "^");
+        hint = digits == 1 ? "Up / Down  Level    X Apply    O Cancel" :
+                            "Left / Right  Digit    Up / Down  Change";
+        if (digits != 1) draw_text(32, 199, "X Apply    O Cancel");
+        break;
+    }
+    default: return;
+    }
+    for (i = 0; i < rows; ++i) {
+        char value[36] = {0};
+        const char *label = NULL;
+        int y = 55 + step * i;
+        switch (options_page) {
+        case PAGE_OPTIONS:
+            label = option_labels[i];
+            if (i == OPT_LANGUAGE) snprintf(value, sizeof(value), "English");
+            if (i == OPT_SUBTITLES) snprintf(value, sizeof(value), "%s", options_subtitles ? "English" : "Off");
+            break;
+        case PAGE_GAME:
+            label = game_labels[i];
+            if (i == GAME_TURBO) snprintf(value, sizeof(value), "%s", on_off(game_turbo));
+            if (i == GAME_RETICLE) snprintf(value, sizeof(value), "%s", on_off(options_lock_on_display));
+            break;
+        case PAGE_CONTROL:
+            label = i == CONTROL_DEFAULT ? "Default Controls" : i == CONTROL_EXIT ? "Exit" : options_action_names[i];
+            if (i < OPTIONS_BINDINGS) snprintf(value, sizeof(value), "%s", options_button_name(i));
+            break;
+        case PAGE_CHEATS:
+            label = cheat_labels[i];
+            if (i == CHEAT_HEALTH) snprintf(value, sizeof(value), "%s", on_off(player_infinite_health));
+            if (i == CHEAT_FUNDS) snprintf(value, sizeof(value), "%s", on_off(shop_state.infinite_orbs));
+            if (i == CHEAT_ORBS) snprintf(value, sizeof(value), "%d", shop_state.red_orbs);
+            if (i == CHEAT_XP) snprintf(value, sizeof(value), "%s  %u", player_style_name((Style)cheat_style), player_style_xp[cheat_style]);
+            if (i == CHEAT_STYLE) snprintf(value, sizeof(value), "%s  Lv %d", player_style_name((Style)cheat_style), player_style_level((Style)cheat_style));
+            if (i == CHEAT_GUN) snprintf(value, sizeof(value), "%s  Lv %d", player_weapon_name(cheat_gun + 5), bullets_level(cheat_gun));
+            break;
+        default: break;
+        }
+        sceGuColor(i == options_row ? 0xff60c8ffu : 0xffedededu);
+        if (i == options_row) draw_text(16, y, ">");
+        draw_text(32, y, label);
+        if (options_page == PAGE_OPTIONS && i == OPT_VOLUME) draw_volume_bar(y);
+        else draw_text(256, y, value);
+    }
+    sceGuColor(0xffbbbbbb);
+    draw_text(32, 227, hint);
 }
 
 static void draw_debug_menu(int viewer) {
@@ -1221,24 +1513,29 @@ static void draw_debug_menu(int viewer) {
     if (dummy_anim_auto) snprintf(lines[DEBUG_ANIM], sizeof(lines[0]), "Dummy anim     AUTO %d", enemy_anim_rate());
     else snprintf(lines[DEBUG_ANIM], sizeof(lines[0]), "Dummy anim     FULL");
     snprintf(lines[DEBUG_VIEWER], sizeof(lines[0]), "Anim viewer    %s", viewer ? "ON" : "OFF");
+    snprintf(lines[DEBUG_CHEATS], sizeof(lines[0]), "Cheats");
     snprintf(lines[DEBUG_RESUME], sizeof(lines[0]), "Resume");
-    fx_screen_tint(0xa0000000u);
+    fx_screen_tint(options_page == PAGE_DEBUG ? 0xa0000000u : 0xcb000000u);
     sceGuDisable(GU_DEPTH_TEST);
     sceGuDisable(GU_LIGHTING);
     sceGuEnable(GU_ALPHA_TEST);
     sceGuTexImage(0, FONT_TEX_SIZE, FONT_TEX_SIZE, FONT_TEX_SIZE, font_texture);
     sceGuTexFilter(GU_NEAREST, GU_NEAREST);
     sceGuTexFlush();
-    sceGuColor(0xffffffffu);
-    draw_text(x, y, "DEBUG");
-    if (bp_active()) draw_text(8, 8, "PALACE PORTALS +1 / +10 / +100");
-    for (i = 0; i < DEBUG_ITEMS; ++i) {
-        sceGuColor(i == debug_cursor ? 0xff40e0ffu : 0xffffffffu);
-        if (i == debug_cursor) draw_text(x - 12, y + 16 + i * 12, ">");
-        draw_text(x, y + 16 + i * 12, lines[i]);
+    if (options_page == PAGE_DEBUG) {
+        sceGuColor(0xffffffffu);
+        draw_text(x, y, "DEBUG");
+        if (bp_active()) draw_text(8, 8, "PALACE PORTALS +1 / +10 / +100");
+        for (i = 0; i < DEBUG_ITEMS; ++i) {
+            sceGuColor(i == debug_cursor ? 0xff40e0ffu : 0xffffffffu);
+            if (i == debug_cursor) draw_text(x - 12, y + 16 + i * 12, ">");
+            draw_text(x, y + 16 + i * 12, lines[i]);
+        }
+        sceGuColor(0xffa0a0a0u);
+        draw_text(x, y + 16 + DEBUG_ITEMS * 12 + 8, "X change  O close");
+    } else {
+        draw_options_page();
     }
-    sceGuColor(0xffa0a0a0u);
-    draw_text(x, y + 16 + DEBUG_ITEMS * 12 + 8, "X change  O close");
     /* DO NOT REMOVE, EDIT OR MOVE: the owner's credit (psp/testroom/credit.h, CLAUDE.md / AGENTS.md). */
     sceGuColor(0xff909090u);
     draw_text(8, SCR_HEIGHT - 26, CREDIT_LINE_1);
@@ -1564,7 +1861,7 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
             menu_font_draw(SCR_WIDTH - 10 - menu_font_width(20.0f, text), 24.0f, 20.0f, text, alpha << 24 | 0x3c3cffu);
             sceGuDisable(GU_BLEND);
         }
-        draw_lock_on_reticle(player, camera);
+        if (options_lock_on_display) draw_lock_on_reticle(player, camera);
     }
 scene_done:
     if (!demo_active()) draw_hud(hud);
@@ -1572,7 +1869,7 @@ scene_done:
         sceGuDisable(GU_FOG);   /* bars, fade and subtitles are 2D; the demo path skips the disable above */
         /* The cutscene's subtitle: its height from the PS2's 448 lines, centred (the PS2's x was set for its own font). */
         int sx, sy, size;
-        const char *line = demo_subtitle(&sx, &sy, &size);
+        const char *line = options_subtitles ? demo_subtitle(&sx, &sy, &size) : NULL;
         unsigned int fade = demo_fade();
         {   /* ScrEfc blur and glow over the 3D (post_fx.c) */
             PostFx fx;
@@ -1672,6 +1969,10 @@ static void read_pad(PlayerInput *input, unsigned int *previous_buttons, int *pr
     sceCtrlPeekBufferPositive(&pad, 1);
     pressed = pad.Buttons & ~*previous_buttons;
     *previous_buttons = pad.Buttons;
+    debug_pressed = pressed;
+    debug_held = pad.Buttons;
+    pressed = options_gameplay_buttons(pressed);
+    pad.Buttons = options_gameplay_buttons(pad.Buttons);
     memset(input, 0, sizeof(*input));
     input->stick_x = stick_axis(pad.Lx);
     input->stick_y = -stick_axis(pad.Ly);
@@ -1710,8 +2011,6 @@ static void read_pad(PlayerInput *input, unsigned int *previous_buttons, int *pr
     input->jump = (pressed & PSP_CTRL_CROSS) != 0;
     input->jump_held = (pad.Buttons & PSP_CTRL_CROSS) != 0;
     input->taunt = (pressed & PSP_CTRL_SELECT) != 0;
-    debug_pressed = pressed;
-    debug_held = pad.Buttons;
 }
 
 /* Scripted input for the automated test (240 frames). */
@@ -2340,15 +2639,17 @@ static int focus_cmp;
 static int ei_count, ei_burst;
 static float ei_timer;
 static int ei_shot_kind(const Combat *c, const Player *p) {
+    static const int burst[] = {3, 5, 7}, rapid[] = {8, 6, 4};
+    int level = player_style_level(STYLE_GUNSLINGER) - 1;
     int kind;
     if (ei_burst == 0) {
-        if (c->action != 130) { kind = 5; ei_burst = 7; }
+        if (c->action != 130) { kind = 5; ei_burst = burst[level]; }
         else kind = p->style == STYLE_GUNSLINGER ? 1 : 0;
     } else kind = 5;
     if (ei_burst) --ei_burst;
     if (ei_count < 50) ++ei_count;
     ei_timer = 25.0f;
-    if (kind == 1 && ei_count >= 4) kind = 9;
+    if (kind == 1 && ei_count >= rapid[level]) kind = 7 + level;
     return kind;
 }
 
@@ -3945,7 +4246,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
     if(mission_choice.mission==8) {
         int number=atoi(rooms[mission_room].file+5);
         float acid=mission8_acid(dt*60,player->x,player->y,player->z,player->on_ground);
-        player->health=fmaxf(1,player->health-acid);
+        player_take_damage(player, acid, 1.0f);
         if(number==305 && !item_is(46,0))stage_hide_group(228); /* native set 200 mouth */
         if(number==302 && item_is(46,2) && !m8_boss_started) {
             enemy_add_kind(ENEMY_LEVIATHAN,4978,2651);m8_boss_started=1;
@@ -4626,10 +4927,14 @@ static void sync_mission_unlocks(void) {
 }
 
 static void savegame_capture(const MenuChoice *c) {
+    int i;
     savegame.red_orbs = shop_state.red_orbs;
     memcpy(savegame.owned, shop_state.owned, sizeof savegame.owned);
     memcpy(savegame.bought, shop_state.bought, sizeof savegame.bought);
     savegame.blue_fragments = shop_state.blue_fragments;
+    memcpy(savegame.style_xp, player_style_xp, sizeof savegame.style_xp);
+    for (i = 0; i < BULLET_KIND_COUNT; ++i) savegame.gun_upgrades[i] = (unsigned char)(bullets_level(i) - 1);
+    savegame.has_progress = 1;
     if (c->mission >= 1 && c->mission <= SAVEGAME_STORY_MISSIONS) {
         savegame.last_mission = (unsigned char)c->mission;
         savegame.last_difficulty = (unsigned char)(c->difficulty & 1);
@@ -4639,11 +4944,20 @@ static void savegame_capture(const MenuChoice *c) {
 }
 static int save_hook(MenuChoice *c) { savegame_capture(c); return savegame_save_dialog(); }
 static int load_hook(MenuChoice *c) {
+    int i;
     if (!savegame_load_dialog()) return 0;
     shop_state.red_orbs = savegame.red_orbs;
     memcpy(shop_state.owned, savegame.owned, sizeof shop_state.owned);
     memcpy(shop_state.bought, savegame.bought, sizeof shop_state.bought);
     shop_state.blue_fragments = savegame.blue_fragments;
+    for (i = 0; i < STYLE_PROGRESS_COUNT; ++i) {
+        unsigned int xp = savegame.has_progress == 1 ? savegame.style_xp[i] : STYLE_XP_MAX;
+        player_style_xp[i] = xp <= STYLE_XP_MAX ? xp : STYLE_XP_MAX;
+    }
+    for (i = 0; i < BULLET_KIND_COUNT; ++i) {
+        int upgrade = savegame.has_progress == 1 ? savegame.gun_upgrades[i] : 0;
+        bullets_set_level(i, upgrade <= 2 ? upgrade + 1 : 1);
+    }
     c->difficulty = savegame.last_difficulty & 1;
     c->mission = savegame.last_mission >= 1 && savegame.last_mission <= SAVEGAME_STORY_MISSIONS ? savegame.last_mission : 1;
     if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
@@ -4653,9 +4967,15 @@ static int load_hook(MenuChoice *c) {
     return 1;
 }
 static int new_hook(MenuChoice *c) {
+    int i;
     savegame_clear();
     if (campaign_progression) c->difficulty = savegame.last_difficulty;
-    if (!keep_session) memset(&shop_state, 0, sizeof shop_state);
+    if (!keep_session) {
+        memset(&shop_state, 0, sizeof shop_state);
+        player_infinite_health = 0;
+        for (i = 0; i < BULLET_KIND_COUNT; ++i) bullets_set_level(i, 1);
+        for (i = 0; i < STYLE_PROGRESS_COUNT; ++i) player_set_style_level((Style)i, focus_cmp ? 3 : 1);
+    }
     sync_mission_unlocks();
     return 1;
 }
@@ -4795,6 +5115,8 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    path_in_game_dir(options_path, sizeof(options_path), "OPTIONS.BIN");
+    game_turbo = options_load(options_path, game_turbo);
     boot_start = sceKernelGetSystemTimeLow();
     setup_callbacks();
     scePowerSetClockFrequency(333, 333, 166);  /* full speed (homebrew starts at 222 MHz) */
@@ -4977,6 +5299,7 @@ int main(int argc, char *argv[]) {
         path_in_game_dir(path, sizeof(path), "MENU.BIN");
         menu_text = menu_text_hook;
         menu_debug = debug_modal;
+        menu_options = title_options;
         orbs_set_counter(&shop_state.red_orbs);
         enemy_died_fn = enemy_died;
         combat_hit_fn = breakable_hit;
@@ -4986,7 +5309,7 @@ int main(int argc, char *argv[]) {
             mission_mode = 1;
             mission_stage = 2;   /* what's loaded */
             mission_choice.mission = 1;
-            mission_choice.turbo = 1;
+            mission_choice.turbo = game_turbo;
             menu_draw_buffer = draw_buffer;
             {
                 /* BOOT_MISSION.TXT next to the EBOOT ("3", or "3 1" for Normal): straight into that mission. For testing. */
@@ -5161,10 +5484,12 @@ int main(int argc, char *argv[]) {
                 if (frames == cmp_hurt_frame) player.health = fmaxf(1.0f, player.health - cmp_hurt);
             }
             int toggle_viewer = 0;
-            if ((debug_held & DEBUG_COMBO) == DEBUG_COMBO && (debug_pressed & DEBUG_COMBO) && !debug_open) {
+            if ((debug_held & DEBUG_COMBO) == DEBUG_COMBO && (debug_pressed & DEBUG_COMBO) &&
+                (!debug_open || options_page == PAGE_OPTIONS || options_page == PAGE_GAME || options_page == PAGE_CONTROL)) {
                 /* START and SELECT together: the debug menu, whatever's open. */
+                debug_from_options = debug_open;
                 pause_active = 0;
-                debug_open = 1;
+                open_options_page(PAGE_DEBUG, 0);
                 debug_cursor = 0;
             } else if (pause_active) {
                 PauseAction action;
@@ -5186,7 +5511,11 @@ int main(int argc, char *argv[]) {
                         pause_active = 0;
                     }
                 }
-                else if (action == PAUSE_OPTIONS) { pause_active = 0; debug_open = 1; debug_cursor = 0; }
+                else if (action == PAUSE_OPTIONS) {
+                    pause_active = 0;
+                    options_from_pause = 1;
+                    open_options_page(PAGE_OPTIONS, 0);
+                }
                 else if (action == PAUSE_SAVE_DATA) {
                     /* Save Data mid-mission: the orbs, items and arms he has now, and this mission as the one to
                      * load into (from its start). The pause menu stays up after the dialog. */
@@ -5247,6 +5576,7 @@ int main(int argc, char *argv[]) {
                 memset(&input, 0, sizeof(input));
                 input.style = -1;
                 input.toggle_viewer = toggle_viewer;
+                mission_choice.turbo = game_turbo;
                 dt = 0.0f;
             } else if (game_turbo) {
                 dt *= TURBO_SPEED;
@@ -5398,7 +5728,8 @@ int main(int argc, char *argv[]) {
             if (shop_closed) { shop_closed = 0; last_time = sceKernelGetSystemTimeLow(); }
             {
                 PROF_MARK();
-                int cleared = demo_clear_due || mission_update(dt, debug_pressed, &player, &camera) || (cmp_force_clear && frames == cmp_force_clear);
+                int cleared = demo_clear_due || mission_update(dt, options_gameplay_buttons(debug_pressed), &player, &camera) ||
+                              (cmp_force_clear && frames == cmp_force_clear);
                 PROF_END(0);
                 int m = mission_choice.mission;
                 demo_clear_due = 0;
@@ -5460,7 +5791,7 @@ int main(int argc, char *argv[]) {
             }
             }
         }
-        if (dummy_ready && debug_open && !pause_active) {
+        if (dummy_ready && debug_open && options_page == PAGE_DEBUG && !pause_active) {
             if (!mission_mode) enemy_set_count(dummy_count, player.x, player.z);
             enemy_set_attacks(dummy_attacks);
             enemy_set_anim_auto(dummy_anim_auto);
@@ -5627,10 +5958,8 @@ int main(int argc, char *argv[]) {
                     float holder_yaw;
                     if (combat_held(&combat) && enemy_hold_yaw(&holder_yaw)) combat_hold_face(&combat, &player, holder_yaw);
                 }
-                if (combat_held(&combat) && drained > 0.0f) {
-                    player.health -= drained;
-                    if (player.health < 1.0f) player.health = combat_dante_can_die ? 0.0f : 1.0f;
-                }
+                if (combat_held(&combat) && drained > 0.0f)
+                    player_take_damage(&player, drained, combat_dante_can_die ? 0.0f : 1.0f);
                 if(combat_held(&combat)) {
                     float held[3],yaw;
                     if(arkham_boss_held_position(held,&yaw)) {
@@ -5833,6 +6162,7 @@ int main(int argc, char *argv[]) {
         PROF_MARK();
         nfx_update(player.quicksilver ? dt * 6.0f : dt * 60.0f);
         PROF_END(4);
+        style_earning_xp = player.style;
         fire_pending_shots(&combat, &player, dt);
         if (player.devil && player.melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player.melee_weapon)) {
             const DevilModel *dm = &dmc3_devils[player.melee_weapon];

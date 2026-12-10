@@ -12,6 +12,7 @@
 #include "savegame.h"
 
 SaveGame savegame;
+_Static_assert(sizeof(SaveGame) == 80, "The save format must retain its original size");
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
 int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
 void *savegame_draw_buffer;   /* the draw buffer after the dialog's last flip, for callers that track it */

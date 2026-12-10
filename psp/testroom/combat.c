@@ -24,13 +24,11 @@
 #define SHORT_MASH_PRESSES 2
 #define MASH_KEEP_SECONDS 0.30f                   /* a press this recent keeps a mash loop going */
 #define DANCE_STAB_PLAYS 2   /* action 207's handler (0x267000) replays 3:52 twice, then 3:53 */
-#define MAX_DASHES 3          /* FUN_00245f10: dashes in a row < 3 at the top style level */
 #define STARTUP_FRAMES 1.0f
 /* The script's waits and the motion's end are seen a frame after the frame they name (FUN_00255160 resumes a
  * script once the motion has passed it). PS2, PS2_INPUT_LAG=1: the root moves from the frame after the request,
  * gates and the end come a frame later than that clock. */
 #define SCRIPT_LAG 1.0f
-#define TRICKSTER_LEVEL 2     /* player+0x3c75, 0 = Lv1: the full moveset is Lv3 */
 #define SNAP_DASH 0.349f      /* 0xe39 = 20 deg: a dash this close to the target aims at it */
 #define SNAP_SKY_STAR 0.175f  /* 0x71c = 10 deg (Sky Star) */
 /* Air Trick (FUN_00226550, player config chunk 9): the warp lasts +0x290 = 10
@@ -396,15 +394,16 @@ static void seek_events(Combat *c) {
  * 11, in Devil Trigger 12-16 by melee weapon (0x61a448: 3 3 2 3 2); a guard break 0x11 = 33 (0x12 = 11 in it). */
 static float chip_share(const Player *player, int lighter) {
     static const float dt_share[5] = {3.0f, 3.0f, 2.0f, 3.0f, 2.0f};
+    static const float guard_share[2][3] = {{25.0f, 20.0f, 16.0f}, {16.0f, 13.0f, 11.0f}};
     if (player->devil) return dt_share[player->melee_weapon >= 0 && player->melee_weapon < 5 ? player->melee_weapon : 0] / 33.0f;
-    return (lighter ? 11.0f : 16.0f) / 33.0f;   /* style level 2 */
+    return guard_share[lighter != 0][player_style_level(STYLE_ROYALGUARD) - 1] / 33.0f;
 }
 extern int combat_dante_can_die;
 /* Takes a chip off his health; 0 if it would empty it (FUN_004421f0 returns 0: the blow lands instead). */
 static int take_chip(Player *player, float damage, float share) {
+    if (player_infinite_health) return 1;
     if (player->health - damage * share < 1.0f && combat_dante_can_die) return 0;
-    player->health -= damage * share;
-    if (player->health < 1.0f) player->health = 1.0f;
+    player_take_damage(player, damage * share, 1.0f);
     return 1;
 }
 
@@ -751,7 +750,17 @@ static int is_reaction(MoveId move) {
 /* The command walker (FUN_002458f0 / FUN_00245f10) for Rebellion,
  * Swordmaster and Trickster: returns the action to start, or 0. */
 static int walk_commands(Combat *c, const Player *player, const PlayerInput *input, unsigned int inputs) {
+    /* Minimum style level for the advanced actions already in the command table. */
+    static const unsigned char required_level[] = {
+        [15] = 2, [44] = 2, [45] = 2, [46] = 3, [66] = 2, [67] = 3,
+        [92] = 2, [93] = 2, [94] = 3, [124] = 2, [125] = 2, [126] = 3, [128] = 3,
+        [146] = 3, [147] = 3, [154] = 2, [155] = 2, [161] = 3, [172] = 2,
+        [181] = 2, [182] = 3, [194] = 2, [195] = 2, [196] = 2, [197] = 2,
+        [200] = 3, [201] = 3, [202] = 3, [203] = 3, [204] = 3, [205] = 3,
+        [206] = 3, [207] = 3, [208] = 3,
+    };
     const CommandData *cur = c->move != MOVE_NONE ? command_for(c->action) : NULL;
+    int level = player_style_level(player->style);
     int posture = player->on_ground ? POSTURE_GROUND : POSTURE_AIR, i;
     for (i = 0; i < COMMAND_DATA_COUNT; ++i) {
         const CommandData *cmd = &command_data[i];
@@ -762,7 +771,8 @@ static int walk_commands(Combat *c, const Player *player, const PlayerInput *inp
         if (!pressed && c->pending != cmd->action) continue;
         if (action_move(cmd->action) == MOVE_NONE) continue;
         if ((cmd->flags & 0x400) && !extra_check(cmd, player, input)) continue;
-        if (cmd->action == 180 && c->dashes >= MAX_DASHES) continue;
+        if (cmd->action < sizeof(required_level) && level < required_level[cmd->action]) continue;
+        if (cmd->action == 180 && c->dashes >= level) continue;
         if (c->move == MOVE_NONE) {
             if (cmd->flags & 0x100) return cmd->action;
             continue;
@@ -1157,7 +1167,7 @@ static void start_trickster(Combat *c, Player *player, const PlayerInput *input,
         /* FUN_00254180: with R1 held the stick picks fwd / back / left /
          * right against Dante's facing (45 deg sectors, config +0xbc);
          * otherwise (or neutral) he dashes the way the stick points. */
-        int sector = 0;   /* 0 fwd, 1 back, 2 left, 3 right */
+        int sector = 0, level = player_style_level(STYLE_TRICKSTER);   /* 0 fwd, 1 back, 2 left, 3 right */
         MoveId base;
         ++c->dashes;
         if (input->lock_on && pushed) {
@@ -1169,8 +1179,8 @@ static void start_trickster(Combat *c, Player *player, const PlayerInput *input,
         /* FUN_00225c90: the script is table 0x5911d0 {0,1,2,3, 24,25,26,27}[4 * (style level >= Lv3) + way];
          * at Lv3 a forward dash begun while a forward dash plays (motion 0x1700) is 23:17 instead. The style
          * level is player+0x3c75 (0 = Lv1); the full moveset is Lv3. */
-        base = TRICKSTER_LEVEL >= 2 ? MOVE_TR_DASH2 : MOVE_TR_DASH;
-        if (sector == 0 && TRICKSTER_LEVEL == 2 && (prev == MOVE_TR_DASH || prev == MOVE_TR_DASH2 || prev == MOVE_TR_DASH_CHAIN))
+        base = level >= 3 ? MOVE_TR_DASH2 : MOVE_TR_DASH;
+        if (sector == 0 && level >= 3 && (prev == MOVE_TR_DASH || prev == MOVE_TR_DASH2 || prev == MOVE_TR_DASH_CHAIN))
             base = MOVE_TR_DASH_CHAIN;
         else base = (MoveId)(base + sector);
         if (sector == 0) {
@@ -1254,7 +1264,8 @@ static int air_trick_update(Combat *c, Player *player, float dt) {
 
 /* Moves whose data isn't decoded: Royalguard, lock-on rolls. */
 static void start_handmade(Combat *c, Player *player, const PlayerInput *input) {
-    int guard = input->style_action && player->style == STYLE_ROYALGUARD;
+    int guard = input->style_action && player->style == STYLE_ROYALGUARD &&
+                (player->on_ground || player_style_level(STYLE_ROYALGUARD) >= 2);
     if (input->taunt && player->on_ground) {
         start_move(c, MOVE_TAUNT, 0);
     } else if (input->devil && !player->devil && player->dt_energy >= 3.0f && player->on_ground) {
@@ -2098,7 +2109,7 @@ int combat_player_hit_kind(Combat *c, Player *player, float from_x, float from_z
     int front, down;
     if (c->held) {
         /* Held: the blow's damage lands, he stays in the holder's grip [inferred: his reaction isn't read]. */
-        if (!c->held_leaving && damage > 0.0f) { player->health -= damage; if (player->health < 1.0f) player->health = combat_dante_can_die ? 0.0f : 1.0f; }
+        if (!c->held_leaving && damage > 0.0f) player_take_damage(player, damage, combat_dante_can_die ? 0.0f : 1.0f);
         return 1;
     }
     if (c->move == MOVE_HIT || c->move == MOVE_HIT_HEAVY || c->move == MOVE_HIT_AIR ||
@@ -2127,7 +2138,9 @@ int combat_player_hit_kind(Combat *c, Player *player, float from_x, float from_z
     }
     if (c->move == MOVE_RG_BLOCK || c->move == MOVE_RG_HOLD || c->move == MOVE_RG_AIR_BLOCK) {
         static const unsigned char table[5][4] = {{0, 4, 3, 5}, {2, 2, 3, 5}, {2, 2, 3, 2}, {6, 6, 3, 5}, {6, 6, 3, 6}};
-        int grade = c->guard_frames <= 5.0f ? 2 : c->guard_frames <= 10.0f ? 1 : 0;   /* columns: 0, 4, 3, 5 */
+        static const float light_window[] = {0.0f, 8.0f, 10.0f};
+        int level = player_style_level(STYLE_ROYALGUARD);
+        int grade = c->guard_frames <= 5.0f ? 2 : c->guard_frames <= light_window[level - 1] ? 1 : 0;
         int cls = kind >= 2 && kind <= 7 ? 1 : 0;
         c->guard_type = table[cls][grade];
         /* FUN_004416f0: a plain block (0) of a blow whose kind (record +0x18) is set in 0x61a438 (kinds 4-7) is
@@ -2142,7 +2155,7 @@ int combat_player_hit_kind(Combat *c, Player *player, float from_x, float from_z
              * isn't blocked. */
             if (c->guard_type == 3 || take_chip(player, d, chip_share(player, c->guard_type == 4))) {
                 c->rg_gauge += d * factor[c->guard_type];
-                if (c->rg_gauge > 9000.0f) c->rg_gauge = 9000.0f;
+                if (c->rg_gauge > 3000.0f * level) c->rg_gauge = 3000.0f * level;
                 if (c->guard_type == 3) c->rg_invuln = 10.0f;
                 return 0;
             }
@@ -2153,8 +2166,7 @@ int combat_player_hit_kind(Combat *c, Player *player, float from_x, float from_z
              * own (so its damage whole), 0x12 (11) in Devil Trigger; then the stagger facing the attacker. */
             if (damage < 0.0f) damage = kind >= 1 ? 800.0f : 700.0f;
             if (player->devil) damage *= 11.0f / 33.0f;   /* profile 0x12 in Devil Trigger; 0x11's 33 is his own */
-            player->health -= damage;
-            if (player->health < 1.0f) player->health = combat_dante_can_die ? 0.0f : 1.0f;
+            player_take_damage(player, damage, combat_dante_can_die ? 0.0f : 1.0f);
             if (player->health > 0.0f) {
                 player->yaw = atan2f(from_x - player->x, from_z - player->z);
                 c->action = 0;
@@ -2166,8 +2178,7 @@ int combat_player_hit_kind(Combat *c, Player *player, float from_x, float from_z
         }
     }
     if (damage < 0.0f) damage = kind >= 1 ? 800.0f : 700.0f; /* the Seven Hells' fallback records */
-    player->health -= damage;
-    if (player->health < 1.0f) player->health = combat_dante_can_die ? 0.0f : 1.0f;
+    player_take_damage(player, damage, combat_dante_can_die ? 0.0f : 1.0f);
     to_attacker = atan2f(from_x - player->x, from_z - player->z);
     front = fabsf(wrap_pi(to_attacker - player->yaw)) <= (float)M_PI * 0.5f;
     player->air_kind = AIR_NONE;

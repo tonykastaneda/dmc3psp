@@ -155,6 +155,8 @@ void enemy_test_orb(float x, float y, float z, float yaw);   /* tests: a Gigaped
 const char *enemy_boss_name(void);
 /* Apply a hit from a point (Dante's position) -- knock-back direction. */
 void enemy_hit(HitKind kind, float from_x, float from_z);
+void enemy_hit_gun(HitKind kind, float from_x, float from_z, float pistol_damage, int upgrade);
+float enemy_scale_gun_hit(float damage);
 /* Keep Dante (cylinder radius r at x,z) out of the dummy. */
 void enemy_push_out(float *x, float *z, float y, float r);
 

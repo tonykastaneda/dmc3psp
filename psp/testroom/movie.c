@@ -1,4 +1,5 @@
 #include "movie.h"
+#include "options.h"
 
 #include <pspaudio.h>
 #include <pspctrl.h>
@@ -82,7 +83,7 @@ static int audio_thread(SceSize args, void *argp) {
             }
         }
         {
-            int r = sceAudioSRCOutputBlocking(PSP_AUDIO_VOLUME_MAX, out);
+            int r = sceAudioSRCOutputBlocking(options_mix_volume(PSP_AUDIO_VOLUME_MAX), out);
             if (r < 0) { stat_audio_error = r; sceKernelDelayThread(AUDIO_CHUNK * 22); }
         }
         audio_played += AUDIO_CHUNK;

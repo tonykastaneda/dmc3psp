@@ -28,6 +28,8 @@ typedef void (*MenuAfterFrame)(int frame);
  * frames and returns 1 if it did something (a load fills in the choice's mission, difficulty and turbo). NULL: locked. */
 typedef int (*MenuSaveHook)(MenuChoice *choice);
 extern MenuSaveHook menu_save_hook, menu_load_hook, menu_new_hook;
+typedef int (*MenuOptions)(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame, int frame);
+extern MenuOptions menu_options;
 void menu_run(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 /* From Quit the Mission: back to Mission Select, skipping the title. */
 void menu_run_from_mission_select(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
@@ -44,6 +46,7 @@ typedef struct {
     int red_orbs;
     unsigned char owned[SHOP_ITEMS], bought[SHOP_ITEMS];
     unsigned char blue_fragments;
+    int infinite_orbs;
 } ShopState;
 /* Text for the screens' messages: the game's font isn't on the disc, so main draws it with its own. */
 typedef void (*MenuText)(int x, int y, const char *text, unsigned int color);

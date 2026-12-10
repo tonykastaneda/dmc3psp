@@ -97,6 +97,8 @@ enum { OP_PLAY, OP_WAIT, OP_HIT, OP_GOTO };
  * docs/VANGUARD_SPEC.md. */
 #define DANTE_BULLET_DAMAGE 10.0f
 float enemy_bullet_damage = DANTE_BULLET_DAMAGE;   /* bullets.c sets the shot's record's damage (its kind) */
+static float gun_hit_scale = 1.0f;
+float enemy_scale_gun_hit(float damage) { return damage * gun_hit_scale; }
 float enemy_melee_damage = -1.0f;   /* combat.c: the sword's attack record's damage (-1: the port's 1 / 2 units) */
 float enemy_melee_critical;
 int enemy_melee_element, enemy_melee_projectile;
@@ -1979,13 +1981,33 @@ static int is_lying(void) {
            ((e->action == A_AIR_HIT || e->action == A_AIR_HIT_HEAVY || e->action == A_LAUNCH_UP) && e->step >= 2);
 }
 
+static void apply_default_hit_damage(HitKind kind) {
+    int base = kind == HIT_LIGHT ? 1 : 2;
+    e->health -= base;
+    if (gun_hit_scale > 1.0f) {
+        const float unit = 250.0f / ENEMY_HEALTH;
+        e->bullet_hp += base * (gun_hit_scale - 1.0f) * unit;
+        while (e->bullet_hp >= unit) { e->bullet_hp -= unit; --e->health; }
+    }
+}
+
+void enemy_hit_gun(HitKind kind, float from_x, float from_z, float pistol_damage, int upgrade) {
+    /* Upgraded damage uses the port's existing gun hit reactions. The exact upgrade
+     * multipliers are not decoded, so each level adds 20% of base damage. */
+    gun_hit_scale = 1.0f + 0.2f * upgrade;
+    if (kind == HIT_PISTOL) enemy_bullet_damage = pistol_damage * gun_hit_scale;
+    enemy_hit(kind, from_x, from_z);
+    enemy_bullet_damage = DANTE_BULLET_DAMAGE;
+    gun_hit_scale = 1.0f;
+}
+
 void enemy_hit(HitKind kind, float from_x, float from_z) {
     float toward;
     int behind;
     if (!e->active) return;
     if (e->kind == ENEMY_VANGUARD) vanguard_select((int)(e-enemies));
     if (e->kind == ENEMY_LEVIATHAN) {
-        float damage=kind==HIT_PISTOL ? enemy_bullet_damage : (kind==HIT_LIGHT || kind==HIT_AIR ? 42.0f : 84.0f);
+        float damage=kind==HIT_PISTOL ? enemy_bullet_damage : (kind==HIT_LIGHT || kind==HIT_AIR ? 42.0f : 84.0f) * gun_hit_scale;
         if (leviathan_boss_dying()) return;
         ++hits;
         if(leviathan_boss_hit(leviathan_boss_target(),damage,mortal)) {e->plan=P_DEATH;died();}
@@ -2052,12 +2074,14 @@ void enemy_hit(HitKind kind, float from_x, float from_z) {
             /* A bullet does its record's damage (0x5a5a30 +4: 10), a quarter of a unit of health (a Pride's 250 is
              * ENEMY_HEALTH): kept until it makes a whole one. It still flinches it as a light hit. */
             e->bullet_hp += enemy_bullet_damage;
-            if (e->bullet_hp >= 250.0f / ENEMY_HEALTH) { e->bullet_hp -= 250.0f / ENEMY_HEALTH; --e->health; }
+            if (gun_hit_scale == 1.0f) {
+                if (e->bullet_hp >= 250.0f / ENEMY_HEALTH) { e->bullet_hp -= 250.0f / ENEMY_HEALTH; --e->health; }
+            } else while (e->bullet_hp >= 250.0f / ENEMY_HEALTH) { e->bullet_hp -= 250.0f / ENEMY_HEALTH; --e->health; }
         } else if (enemy_melee_damage >= 0.0f) {
             /* Dante's attack record's damage (combat.c), carried as a bullet's is (250 a Pride's ENEMY_HEALTH). */
             e->bullet_hp += enemy_melee_damage;
             while (e->bullet_hp >= 250.0f / ENEMY_HEALTH) { e->bullet_hp -= 250.0f / ENEMY_HEALTH; --e->health; }
-        } else e->health = (short)(e->health - (kind == HIT_LIGHT ? 1 : 2));
+        } else apply_default_hit_damage(kind);
         if (e->health <= 0) {
             e->air = 0;
             plan_set(P_DEATH);
@@ -3776,7 +3800,7 @@ static void enigma_hit(HitKind kind, float from_x, float from_z) {
     }
     if (e->plan == P_DEATH) return;
     if (mortal && !e->mirror_bound) {
-        e->health = (short)(e->health - (kind == HIT_LIGHT ? 1 : 2));
+        apply_default_hit_damage(kind);
         if (e->health <= 0) {
             e->plan = P_DEATH;
             died();
@@ -4590,7 +4614,7 @@ static void jester_hit(HitKind kind) {
     fx_hit_spark(at);
     if (mortal) {
         /* The port's hit values (as the Vanguard's: 42 light, 84 heavy; a bullet its record's 10), scaled as the row says. */
-        float dmg = gun ? enemy_bullet_damage : (kind == HIT_LIGHT || kind == HIT_AIR) ? 42.0f : 84.0f;
+        float dmg = gun ? enemy_bullet_damage : enemy_scale_gun_hit(kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f);
         dmg *= stunned ? 1.0f : 0.01f;
         e->ar_health -= dmg;
         if (e->ar_health <= 0.0f) {
@@ -5504,7 +5528,7 @@ static void ar_hit(HitKind kind, float hit_from_x, float hit_from_z) {
     if (mortal) {
         /* As the Vanguard's: 42 a light hit, 84 a heavy one, a bullet its record's 10 (DANTE_BULLET_DAMAGE). Agni's fire is weak to
          * Cerberus's ice (the guide): twice the damage is an estimate. */
-        damage = kind == HIT_PISTOL ? enemy_bullet_damage : (kind == HIT_LIGHT || kind == HIT_AIR) ? 42.0f : 84.0f;
+        damage = kind == HIT_PISTOL ? enemy_bullet_damage : enemy_scale_gun_hit(kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f);
         if (e->kind == ENEMY_AGNI && kind != HIT_PISTOL && hit_weapon == 1) damage *= 2.0f;
         e->ar_health -= damage;
         if (e->ar_health <= 0.0f) {
