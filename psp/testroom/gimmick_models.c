@@ -365,3 +365,40 @@ void gim_spins_update(float frames) {
         stage_set_group_matrix(spins[i].tag, m);
     }
 }
+
+/* CStageSetSwitch's effects, from the room's own pack (the game's bank 3: NFX_ROOM). A lit flame i is V0x181 (FUN_00306870): looping, x0.3, at
+ * Rz(-45 i) (0, 85 + push, 8) on the switch and following it, red (0x80, 0x30, 0x30) or blue (0x30, 0x30, 0x80) in rooms
+ * 202, 212, 226 and 227. Lit (FUN_003065a0): E0xf4 once at (0, -6, 0), and E0x10b staying on it. */
+void gim_switch_effects(GimSwitchFx *fx, const float at[4], const float push[8], int lit, int blue) {
+    float a = at[3] * 0.0174533f, ux = sinf(a), uz = cosf(a), sx = uz, sz = -ux;
+    int i;
+    for (i = 0; i < 8; ++i) {
+        float t = -45.0f * i * 0.0174533f, c = cosf(t), s = sinf(t), y = 85.0f + push[i];
+        /* The switch's axes: x its side, y up, z its face's normal; the flame's turned by Rz(t). */
+        float m[3][3] = {{sx * c, -sx * s, ux}, {s, c, 0.0f}, {sz * c, -sz * s, uz}};
+        float p[3] = {at[0] + ux * 8.0f - sx * s * y, at[1] + c * y, at[2] + uz * 8.0f - sz * s * y};
+        if (push[i] > 0.0f) {
+            if (!nfx_alive(fx->flame[i])) {
+                fx->flame[i] = nfx_spawn(NFX_ROOM, 0x181, p, 0.0f, 1);
+                nfx_scale(fx->flame[i], 0.3f);
+                if (blue) nfx_tint(fx->flame[i], 0x30, 0x30, 0x80);
+                else nfx_tint(fx->flame[i], 0x80, 0x30, 0x30);
+            }
+            nfx_move_frame(fx->flame[i], m, p);
+        } else if (fx->flame[i]) { nfx_kill(fx->flame[i]); fx->flame[i] = 0; }
+    }
+    {
+        float m[3][3] = {{sx, 0.0f, ux}, {0.0f, 1.0f, 0.0f}, {sz, 0.0f, uz}};
+        float p[3] = {at[0], at[1] - 6.0f, at[2]}, o[3] = {at[0], at[1], at[2]};
+        if (lit && fx->seen && !fx->was_lit) {
+            int h = nfx_spawn_e(NFX_ROOM, 0xf4, p, 0.0f, 0);
+            nfx_move_frame(h, m, p);
+        }
+        if (lit) {
+            if (!nfx_alive(fx->lit)) fx->lit = nfx_spawn_e(NFX_ROOM, 0x10b, o, 0.0f, 1);
+            nfx_move_frame(fx->lit, m, o);
+        } else if (fx->lit) { nfx_kill(fx->lit); fx->lit = 0; }
+        fx->was_lit = lit;
+        fx->seen = 1;
+    }
+}

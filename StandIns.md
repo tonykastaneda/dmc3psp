@@ -95,7 +95,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (V0xdc's start by his yaw).
 - **Gimmick models**: crest switches and seal boards are their own models (`gimmick_models.c`), and fights seal and
   lock the doors their event scripts do (`room_fight_doors`), and a seal's hand is its own model and motion
-  (`prepare_seal_hand.py`), but a switch's flames (effect 0x181) and lit effects are glows. Inferred for the hand: it
+  (`prepare_seal_hand.py`). A switch's flames (V0x181) and lit effects (E0xf4, E0x10b) are the game's, from the room's own effect pack (`prepare_room_fx.py`, NFX_ROOM); Mission 6's 124 doesn't turn its flames blue. Inferred for the hand: it
   comes out when Dante is within 250 across the floor, fades in and out over 10 frames, and rests 30 frames between
   reaches. The boards' random shimmer (a wandering texture offset, SLUS_209.64 func_00312a50) is a sine on their
   alpha. Secret Missions and the Bloody Palace hold every door shut in a fight. `main.c`, `gimmicks.py`, `mission6.c`.

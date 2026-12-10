@@ -61,69 +61,69 @@ static El els[MAX_EL];
 static unsigned short generation = 1;
 static unsigned int seed = 0x2545f491u;
 
-/* A cutscene's own effects (tools/prepare_demo.py bake_effects): its records, textures and models point into the
- * demo's data, which outlives them (nfx_set_demo_bank(0, 0) before it goes). */
-static NfxBank demo_bank;
-static NfxRecord *demo_v, *demo_e, *demo_p, *demo_a;
-static NfxTexture *demo_textures;
-static NfxModel *demo_models;
-void nfx_set_demo_bank(const unsigned char *blob, unsigned int at) {
+/* Banks loaded as the game runs, in the layout tools/native_fx.py runtime_bank writes: a cutscene's own effects
+ * (prepare_demo.py) and the room's effect pack (the room record's third file, the game's effect bank 3; FX_RM*.BIN).
+ * Their records, textures and models point into the caller's data, which outlives them (set 0, 0 before it goes). */
+typedef struct { NfxBank bank; NfxRecord *v, *e, *p, *a; NfxTexture *textures; NfxModel *models; } RuntimeBank;
+static RuntimeBank demo_rt, room_rt;
+#define demo_bank demo_rt.bank
+static void runtime_bank_set(RuntimeBank *rb, const unsigned char *blob, unsigned int at) {
     const unsigned int *h;
     unsigned int i;
-    free(demo_v); free(demo_e); free(demo_textures); free(demo_models); free(demo_p); free(demo_a);
-    demo_v = demo_e = demo_p = demo_a = 0; demo_textures = 0; demo_models = 0;
-    memset(&demo_bank, 0, sizeof demo_bank);
+    free(rb->v); free(rb->e); free(rb->textures); free(rb->models); free(rb->p); free(rb->a);
+    memset(rb, 0, sizeof *rb);
     if (!blob || !at) return;
     h = (const unsigned int *)(blob + at);   /* v, e, texture, model counts; their tables */
-    demo_v = calloc(h[0] + 1, sizeof *demo_v);
-    demo_e = calloc(h[1] + 1, sizeof *demo_e);
-    demo_textures = calloc(h[2] + 1, sizeof *demo_textures);
-    demo_models = calloc(h[3] + 1, sizeof *demo_models);
-    if (!demo_v || !demo_e || !demo_textures || !demo_models) { nfx_set_demo_bank(0, 0); return; }
+    rb->v = calloc(h[0] + 1, sizeof *rb->v);
+    rb->e = calloc(h[1] + 1, sizeof *rb->e);
+    rb->textures = calloc(h[2] + 1, sizeof *rb->textures);
+    rb->models = calloc(h[3] + 1, sizeof *rb->models);
+    if (!rb->v || !rb->e || !rb->textures || !rb->models) { runtime_bank_set(rb, 0, 0); return; }
     for (i = 0; i < h[0]; ++i) {
         const unsigned int *r = (const unsigned int *)(blob + h[4]) + 2 * i;
-        demo_v[i].id = (unsigned short)r[0]; demo_v[i].data = blob + r[1];
+        rb->v[i].id = (unsigned short)r[0]; rb->v[i].data = blob + r[1];
     }
     for (i = 0; i < h[1]; ++i) {
         const unsigned int *r = (const unsigned int *)(blob + h[5]) + 2 * i;
-        demo_e[i].id = (unsigned short)r[0]; demo_e[i].data = blob + r[1];
+        rb->e[i].id = (unsigned short)r[0]; rb->e[i].data = blob + r[1];
     }
     for (i = 0; i < h[2]; ++i) {
         const unsigned int *r = (const unsigned int *)(blob + h[6]) + 5 * i;
-        demo_textures[i].id = (int)r[0]; demo_textures[i].width = (int)r[1]; demo_textures[i].height = (int)r[2];
-        demo_textures[i].pixels = blob + r[3]; demo_textures[i].palette = (const unsigned int *)(blob + r[4]);
+        rb->textures[i].id = (int)r[0]; rb->textures[i].width = (int)r[1]; rb->textures[i].height = (int)r[2];
+        rb->textures[i].pixels = blob + r[3]; rb->textures[i].palette = (const unsigned int *)(blob + r[4]);
     }
     for (i = 0; i < h[3]; ++i) {
         const unsigned int *r = (const unsigned int *)(blob + h[7]) + 6 * i;
-        demo_models[i].id = (int)r[0]; demo_models[i].vertex_count = (int)r[1]; demo_models[i].index_count = (int)r[2];
-        demo_models[i].vertices = (const NfxVertex *)(blob + r[3]);
-        demo_models[i].indices = (const unsigned short *)(blob + r[4]);
-        demo_models[i].texture = (int)r[5];
+        rb->models[i].id = (int)r[0]; rb->models[i].vertex_count = (int)r[1]; rb->models[i].index_count = (int)r[2];
+        rb->models[i].vertices = (const NfxVertex *)(blob + r[3]);
+        rb->models[i].indices = (const unsigned short *)(blob + r[4]);
+        rb->models[i].texture = (int)r[5];
     }
-    demo_bank.v = demo_v; demo_bank.v_count = (int)h[0];
-    demo_bank.e = demo_e; demo_bank.e_count = (int)h[1];
-    demo_bank.textures = demo_textures; demo_bank.texture_count = (int)h[2];
-    demo_bank.models = demo_models; demo_bank.model_count = (int)h[3];
+    rb->bank.v = rb->v; rb->bank.v_count = (int)h[0];
+    rb->bank.e = rb->e; rb->bank.e_count = (int)h[1];
+    rb->bank.textures = rb->textures; rb->bank.texture_count = (int)h[2];
+    rb->bank.models = rb->models; rb->bank.model_count = (int)h[3];
     /* Then, after 'PFX1': the P and A records' counts and tables (pfx.c), as V / E */
     if (h[8] == 0x31584650u) {
-        demo_p = calloc(h[9] + 1, sizeof *demo_p);
-        demo_a = calloc(h[10] + 1, sizeof *demo_a);
-        if (!demo_p || !demo_a) return;
+        rb->p = calloc(h[9] + 1, sizeof *rb->p);
+        rb->a = calloc(h[10] + 1, sizeof *rb->a);
+        if (!rb->p || !rb->a) return;
         for (i = 0; i < h[9]; ++i) {
             const unsigned int *r = (const unsigned int *)(blob + h[11]) + 2 * i;
-            demo_p[i].id = (unsigned short)r[0]; demo_p[i].data = blob + r[1];
+            rb->p[i].id = (unsigned short)r[0]; rb->p[i].data = blob + r[1];
         }
         for (i = 0; i < h[10]; ++i) {
             const unsigned int *r = (const unsigned int *)(blob + h[12]) + 2 * i;
-            demo_a[i].id = (unsigned short)r[0]; demo_a[i].data = blob + r[1];
+            rb->a[i].id = (unsigned short)r[0]; rb->a[i].data = blob + r[1];
         }
-        demo_bank.p = demo_p; demo_bank.p_count = (int)h[9];
-        demo_bank.a = demo_a; demo_bank.a_count = (int)h[10];
+        rb->bank.p = rb->p; rb->bank.p_count = (int)h[9];
+        rb->bank.a = rb->a; rb->bank.a_count = (int)h[10];
     }
 }
-
+void nfx_set_demo_bank(const unsigned char *blob, unsigned int at) { runtime_bank_set(&demo_rt, blob, at); }
+void nfx_set_room_bank(const unsigned char *blob, unsigned int at) { runtime_bank_set(&room_rt, blob, at); }
 static const NfxBank *bank_of(int b) {
-    return b == NFX_CHESS ? &nfx25 : b == NFX_PALACE ? &nfx19 : b == NFX_DEMO ? &demo_bank : b == NFX_NEVAN ? &nfx7 : b == NFX_LADY ? &nfx8 : b == NFX_ARACHNE ? &nfx9 : b == NFX_FALLEN ? &nfx10 : b == NFX_MIRROR ? &nfx11 : b == NFX_CRYSTAL ? &nfx12 : b == NFX_NAUSIKA ? &nfx13 : b == NFX_GUN_EI ? &nfx14 : b == NFX_GUN_SHOTGUN ? &nfx15 : b == NFX_GUN_ARTEMIS ? &nfx16 :
+    return b == NFX_CHESS ? &nfx25 : b == NFX_PALACE ? &nfx19 : b == NFX_DEMO ? &demo_bank : b == NFX_ROOM ? &room_rt.bank : b == NFX_NEVAN ? &nfx7 : b == NFX_LADY ? &nfx8 : b == NFX_ARACHNE ? &nfx9 : b == NFX_FALLEN ? &nfx10 : b == NFX_MIRROR ? &nfx11 : b == NFX_CRYSTAL ? &nfx12 : b == NFX_NAUSIKA ? &nfx13 : b == NFX_GUN_EI ? &nfx14 : b == NFX_GUN_SHOTGUN ? &nfx15 : b == NFX_GUN_ARTEMIS ? &nfx16 :
            b == NFX_GUN_SPIRAL ? &nfx17 : b == NFX_GUN_KALINA ? &nfx18 : b == NFX_DANTE ? &nfx20 : b == NFX_ARM_CERBERUS ? &nfx21 : b == NFX_ARM_AGNI ? &nfx22 : b == NFX_ARM_NEVAN ? &nfx23 : b == NFX_ARM_BEOWULF ? &nfx24 : b == NFX_ROYAL ? &nfx26 : b == NFX_VERGIL ? &nfx27 : b == NFX_ROOM144 ? &nfx28 : b == NFX_BP_WARP ? &nfx29 : b == NFX_AR_PEDESTAL ? &nfx30 : b == NFX_HELLS ? &nfx31 : b == NFX_VANGUARD ? &nfx6 : b == NFX_JESTER ? &nfx5 : b == NFX_AGNI_RUDRA ? &nfx4 : b == NFX_LEVIATHAN ? &nfx2
          : b == NFX_CERBERUS ? &nfx1 : &nfx0;
 }

@@ -261,93 +261,14 @@ def bake_effects(timeline, work: Path, blob: bytearray, slot_to_actor):
         return 0, 0, 0
     v_ids = sorted({n for _, k, n, *_ in clips if k == 0})
     e_ids = sorted({n for _, k, n, *_ in clips if k == 1})
-    try:
-        vs, es, _ = native_fx.closure(recs, v_ids, e_ids)
-    except KeyError:
-        vs, es = set(i for i in v_ids), set(e_ids)
-    vs = sorted(v for v in vs if native_fx.has(recs, v))
-    es = sorted(e for e in es if ("E", e) in recs)
-    # The P records the V / G reach and the P clips, with their sprites' sheets and atlases.
-    try:
-        ps, p_textures, atlases = native_fx.particles(recs, vs, sorted({n for _, k, n, *_ in clips if k == 2}))
-    except (KeyError, struct.error):
-        ps, p_textures, atlases = [], [], []
-    textures, models = {}, {}
-    for t in p_textures:
-        try:
-            textures.setdefault(t, native_fx.picture(recs["T", t]))
-        except Exception:
-            pass
-    for e in es:
-        rec = recs["E", e]
-        kind, tex = rec[1], struct.unpack_from("<H", rec, 4)[0]
-        if kind == 5:
-            m = struct.unpack_from("<H", rec, 0x28)[0]
-            if ("M", m) in recs:
-                models.setdefault(m, None)
-            m = struct.unpack_from("<H", rec, 0x212)[0]
-            if rec[0x211] and ("M", m) in recs:   # its textures are model +0x212's (FUN_001f1760, nfx.c draw_model)
-                models.setdefault(m, None)
-        elif tex != 0xFFFF and ("T", tex) in recs:
-            try:
-                textures.setdefault(tex, native_fx.picture(recs["T", tex]))
-            except Exception:
-                pass
-    model_tex = {}
-    for m in sorted(models):
-        mod, tex = recs["M", m]
-        if len(tex) > 16:
-            try:
-                textures[10000 + m] = decode_textures(tex)[0]
-                model_tex[m] = 10000 + m
-            except Exception:
-                pass
-    # The bank: u32 v count, e count, texture count, model count, then their tables' offsets; then 'PFX1', the p and
-    # a counts and their tables' offsets (nfx_set_demo_bank).
-    bank_at = align(blob)
-    blob += bytes(64)
-    rec_tables = []
-    for ids, kind in ((vs, "V"), (es, "E"), (ps, "P"), (atlases, "A")):
-        table = align(blob)
-        blob += bytes(8 * len(ids))
-        for k, i in enumerate(ids):
-            at = align(blob, 4)
-            blob += native_fx.record(recs, kind, i)
-            struct.pack_into("<2I", blob, table + 8 * k, i, at)
-        rec_tables.append(table)
-    tex_ids = sorted(textures)
-    tex_table = align(blob)
-    blob += bytes(20 * len(tex_ids))
-    for k, tid in enumerate(tex_ids):
-        tx = textures[tid]
-        pixels, palette = indexed_texture(tx)
-        pix = align(blob)
-        blob += bytes(pixels)
-        pal = align(blob)
-        blob += struct.pack("<256I", *palette)
-        struct.pack_into("<5I", blob, tex_table + 20 * k, tid, tx["width"], tx["height"], pix, pal)
-    model_ids = sorted(models)
-    model_table = align(blob)
-    blob += bytes(24 * len(model_ids))
-    for k, m in enumerate(model_ids):
-        verts, idx = native_fx.mesh(recs["M", m][0])
-        vat = align(blob)
-        for v in verts:
-            blob += struct.pack("<8f", *v)
-        iat = align(blob)
-        blob += struct.pack(f"<{len(idx)}H", *idx)
-        tex_index = tex_ids.index(model_tex[m]) if m in model_tex else -1
-        struct.pack_into("<3I2Ii", blob, model_table + 24 * k, m, len(verts), len(idx), vat, iat, tex_index)
-    struct.pack_into("<8I", blob, bank_at, len(vs), len(es), len(tex_ids), len(model_ids),
-                     rec_tables[0], rec_tables[1], tex_table, model_table)
-    struct.pack_into("<4s4I", blob, bank_at + 32, b"PFX1", len(ps), len(atlases), rec_tables[2], rec_tables[3])
+    bank_at, counts = native_fx.runtime_bank(recs, v_ids, e_ids, sorted({n for _, k, n, *_ in clips if k == 2}), blob)
     # Clips: {f32 start, u32 kind (0 V, 1 E, 2 P), id, f32 pos[3], rot[3], scale, i32 actor, bone; 48 bytes}, by start.
     clips.sort(key=lambda c: c[0])
     clip_at = align(blob)
     for start, kind, number, pos, rot, scale, actor, bone in clips:
         blob += struct.pack("<f2I7f2i", start, kind, number, *[float(x) for x in pos[:3]],
                             *[float(x) for x in rot[:3]], float(scale), actor, bone)
-    print(f"  effects: {len(clips)} clips, {len(vs)} V, {len(es)} E, {len(ps)} P, {len(tex_ids)} textures, {len(model_ids)} models")
+    print(f"  effects: {len(clips)} clips, {counts}")
     return bank_at, clip_at, len(clips)
 
 

@@ -117,6 +117,15 @@ if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Build "SFX_W9.BIN")
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_sfx.py"), $Iso.FullName, "--output", $Build, "--header", (Join-Path $Generated "sfx_runtime.h"))
 }
 
+# Each room's own effect pack (tools/prepare_room_fx.py): FXRM_<slot>.BIN beside the EBOOT, the game's effect bank 3.
+$RoomFxHeader = Join-Path $Generated "room_fx_runtime.h"
+if ($Regenerate -or -not (Test-Path -LiteralPath $RoomFxHeader) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_room_fx.py")).LastWriteTime -gt (Get-Item -LiteralPath $RoomFxHeader).LastWriteTime -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\native_fx.py")).LastWriteTime -gt (Get-Item -LiteralPath $RoomFxHeader).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_room_fx.py"), $Iso.FullName, "--output", $Build, "--header", $RoomFxHeader)
+}
+
 # A seal's hand (tools/prepare_seal_hand.py).
 if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "seal_hand_runtime.h")) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_seal_hand.py")).LastWriteTime -gt

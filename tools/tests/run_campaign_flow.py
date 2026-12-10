@@ -111,7 +111,7 @@ def prepare(emulator, portable):
     system.mkdir()
     (system / "ppsspp.ini").write_text("[Graphics]\nGraphicsBackend = 0\n", encoding="ascii")
     files = [BUILD / "EBOOT.PBP", BUILD / "MENU.BIN", BUILD / "STAGE.BIN"]
-    for prefix in ("ROOM_", "DEMO_", "DSTG_", "DAUD_", "BGM_", "SFX_", "STAFF_"):
+    for prefix in ("ROOM_", "DEMO_", "DSTG_", "DAUD_", "BGM_", "SFX_", "STAFF_", "FXRM_"):
         files.extend(BUILD.glob(f"{prefix}*.BIN"))
     for src in files:
         dst = game / src.name

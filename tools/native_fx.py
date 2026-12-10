@@ -245,6 +245,99 @@ def write_bank(lines, bank, recs, v_ids, e_ids, p_ids=(), model_ids=()):
     return len(vs), len(es), len(tex_ids), len(models), skipped
 
 
+
+def _align(blob, n=16):
+    while len(blob) % n:
+        blob.append(0)
+    return len(blob)
+
+
+def runtime_bank(recs, v_ids, e_ids, p_ids, blob):
+    """Appends a bank nfx.c loads as the game runs (nfx_set_demo_bank / nfx_set_room_bank) to blob: the V, E and
+    P records v_ids / e_ids / p_ids reach, with their textures and models. Returns (its offset, a summary)."""
+    from prepare_skinned_model import decode_textures, indexed_texture
+    try:
+        vs, es, _ = closure(recs, v_ids, e_ids)
+    except KeyError:
+        vs, es = set(i for i in v_ids), set(e_ids)
+    vs = sorted(v for v in vs if has(recs, v))
+    es = sorted(e for e in es if ("E", e) in recs)
+    # The P records the V / G reach and the P clips, with their sprites' sheets and atlases.
+    try:
+        ps, p_textures, atlases = particles(recs, vs, p_ids)
+    except (KeyError, struct.error):
+        ps, p_textures, atlases = [], [], []
+    textures, models = {}, {}
+    for t in p_textures:
+        try:
+            textures.setdefault(t, picture(recs["T", t]))
+        except Exception:
+            pass
+    for e in es:
+        rec = recs["E", e]
+        kind, tex = rec[1], struct.unpack_from("<H", rec, 4)[0]
+        if kind == 5:
+            m = struct.unpack_from("<H", rec, 0x28)[0]
+            if ("M", m) in recs:
+                models.setdefault(m, None)
+            m = struct.unpack_from("<H", rec, 0x212)[0]
+            if rec[0x211] and ("M", m) in recs:   # its textures are model +0x212's (FUN_001f1760, nfx.c draw_model)
+                models.setdefault(m, None)
+        elif tex != 0xFFFF and ("T", tex) in recs:
+            try:
+                textures.setdefault(tex, picture(recs["T", tex]))
+            except Exception:
+                pass
+    model_tex = {}
+    for m in sorted(models):
+        mod, tex = recs["M", m]
+        if len(tex) > 16:
+            try:
+                textures[10000 + m] = decode_textures(tex)[0]
+                model_tex[m] = 10000 + m
+            except Exception:
+                pass
+    # The bank: u32 v count, e count, texture count, model count, then their tables' offsets; then 'PFX1', the p and
+    # a counts and their tables' offsets (nfx_set_demo_bank).
+    bank_at = _align(blob)
+    blob += bytes(64)
+    rec_tables = []
+    for ids, kind in ((vs, "V"), (es, "E"), (ps, "P"), (atlases, "A")):
+        table = _align(blob)
+        blob += bytes(8 * len(ids))
+        for k, i in enumerate(ids):
+            at = _align(blob, 4)
+            blob += record(recs, kind, i)
+            struct.pack_into("<2I", blob, table + 8 * k, i, at)
+        rec_tables.append(table)
+    tex_ids = sorted(textures)
+    tex_table = _align(blob)
+    blob += bytes(20 * len(tex_ids))
+    for k, tid in enumerate(tex_ids):
+        tx = textures[tid]
+        pixels, palette = indexed_texture(tx)
+        pix = _align(blob)
+        blob += bytes(pixels)
+        pal = _align(blob)
+        blob += struct.pack("<256I", *palette)
+        struct.pack_into("<5I", blob, tex_table + 20 * k, tid, tx["width"], tx["height"], pix, pal)
+    model_ids = sorted(models)
+    model_table = _align(blob)
+    blob += bytes(24 * len(model_ids))
+    for k, m in enumerate(model_ids):
+        verts, idx = mesh(recs["M", m][0])
+        vat = _align(blob)
+        for v in verts:
+            blob += struct.pack("<8f", *v)
+        iat = _align(blob)
+        blob += struct.pack(f"<{len(idx)}H", *idx)
+        tex_index = tex_ids.index(model_tex[m]) if m in model_tex else -1
+        struct.pack_into("<3I2Ii", blob, model_table + 24 * k, m, len(verts), len(idx), vat, iat, tex_index)
+    struct.pack_into("<8I", blob, bank_at, len(vs), len(es), len(tex_ids), len(model_ids),
+                     rec_tables[0], rec_tables[1], tex_table, model_table)
+    struct.pack_into("<4s4I", blob, bank_at + 32, b"PFX1", len(ps), len(atlases), rec_tables[2], rec_tables[3])
+    return bank_at, f"{len(vs)} V, {len(es)} E, {len(ps)} P, {len(tex_ids)} textures, {len(model_ids)} models"
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("iso", type=Path)

@@ -103,7 +103,7 @@ static void pillars_pose(void) {
 #define SW_WINDOW 120.0f
 #define SW_DRAIN 2.0f
 #define SW_RADIUS 60.0f
-typedef struct { float x, y, z, yaw; float charge, wing, flames, window, spin, spin2, lit_left; int lit; GimSwitchSound sound; } Switch;
+typedef struct { float x, y, z, yaw; float charge, wing, flames, window, spin, spin2, lit_left; int lit; GimSwitchSound sound; GimSwitchFx fx; } Switch;
 static Switch sw[2];
 static const float sw_place[2][4] = {{3288.0f, 140.0f, 2500.0f, -90.0f}, {1512.0f, 140.0f, 2500.0f, 90.0f}};
 static int barrier_on;
@@ -334,20 +334,17 @@ static void box(float x, float y0, float y1, float z, float hx, float hz, float 
 }
 
 /* main.c's seal_draw stand-in for a switch: a hub, 8 blades turning with the charge, 8 flames on a 108 cm circle. */
-static void switch_draw(const Switch *s, int number) {
+static void switch_draw(Switch *s, int number) {
     float a = s->yaw * 0.0174533f, ux = sinf(a), uz = cosf(a);
     float sx = uz, sz = -ux, px = s->x + ux * 8.0f, py = s->y, pz = s->z + uz * 8.0f;
     int i;
     if (gim_has_switch(number)) {
-        /* Its own model (gimmick_models.c) on the pillar's joint (the joint's place is the port's, above), lit flames
-         * as glows [stand-in for effect 0x181]. */
-        float push[8], at[4] = {s->x, s->y, s->z, s->yaw}, still[3] = {0.0f, 0.0f, 0.0f};
+        /* Its own model (gimmick_models.c) on the pillar's joint (the joint's place is the port's, above), and its
+         * effects, the game's (gim_switch_effects). */
+        float push[8], at[4] = {s->x, s->y, s->z, s->yaw};
         for (i = 0; i < 8; ++i) push[i] = s->lit || s->flames >= SW_PER_FLAME * (i + 1) ? 23.0f : 0.0f;
         gim_switch_pose(number, s->spin, s->spin2, push, at);
-        for (i = 0; i < 8; ++i) {
-            float b = 45.0f * i * 0.0174533f, r = 108.0f, p[3] = {px + sx * sinf(b) * r, py + cosf(b) * r, pz + sz * sinf(b) * r};
-            if (push[i] > 0.0f) fx_mote(p, still, 26.0f, 2.0f, 0.05f, 0xff3030ffu);
-        }
+        gim_switch_effects(&s->fx, at, push, s->lit, 0);
         return;
     }
     box(s->x, py - 22.0f, py + 22.0f, s->z, 22.0f, 22.0f, s->yaw, 0xff505860u, 0xff30363cu);
@@ -384,7 +381,7 @@ void m6_draw(void) {
     }
     if (room_now == 124 && warrior_done) {
         /* Done: the switches stay on their pillars, gone down with them (still, as baked unlit). */
-        for (i = 0; i < 2; ++i) { Switch still = sw[i]; still.x = sw_place[i][0]; still.y = sw_place[i][1] - 300.0f + pillar_rise(i); still.z = sw_place[i][2]; still.yaw = sw_place[i][3]; switch_draw(&still, 100 + i); }
+        for (i = 0; i < 2; ++i) { Switch still = sw[i]; still.x = sw_place[i][0]; still.y = sw_place[i][1] - 300.0f + pillar_rise(i); still.z = sw_place[i][2]; still.yaw = sw_place[i][3]; switch_draw(&still, 100 + i); sw[i].fx = still.fx; }
     }
     if (room_now == 124 && !warrior_done) {
         float feet[16][3];

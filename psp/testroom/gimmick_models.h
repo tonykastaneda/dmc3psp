@@ -18,6 +18,10 @@ int gim_seal_at_door(int door);
 /* Switch set `number`: the hub's turn (+0x850) and the disc's (+0x854) in degrees, the blades' push-out (+0x858[8],
  * NULL none), and for one on another set's joint where it is (x y z yaw degrees; NULL: where it was baked). */
 void gim_switch_pose(int number, float spin, float wing, const float push[8], const float *at);
+/* A crest switch's effects: its lit flames and its lit glow, the game's own (nfx). at: x, y, z, yaw. Zero a GimSwitchFx
+ * when its room starts (seen: it has run once, so a switch already lit then doesn't burst). */
+typedef struct { int flame[8], lit, was_lit, seen; } GimSwitchFx;
+void gim_switch_effects(GimSwitchFx *fx, const float at[4], const float push[8], int lit, int blue);
 void gim_switch_hide(int number, int hidden);
 /* Seal set `number`'s board: colour 0 red, 1 blue, 2 purple; alpha 0..1 of its full 0x40. */
 void gim_seal_draw(int number, int colour, float alpha);

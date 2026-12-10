@@ -13,9 +13,12 @@ enum { NFX_STATIC = 0, NFX_CERBERUS = 1, NFX_LEVIATHAN = 2, NFX_DEMO = 3, NFX_AG
        NFX_ROYAL = 26 /* em021's, the Queen's and King's */, NFX_VERGIL = 27 /* em035's */,
        NFX_ROOM144 = 28 /* room 144's own pack (GDATA 502): its rain, G113 */,
        NFX_BP_WARP = 29 /* the Palace boss exits' warp, V487 (room 433's pack, GDATA 870) */,
-       NFX_AR_PEDESTAL = 30, NFX_HELLS = 31 };
+       NFX_AR_PEDESTAL = 30, NFX_HELLS = 31,
+       NFX_ROOM = 32 /* the room's own effect pack, the game's bank 3 (nfx_set_room_bank) */ };
 /* A cutscene's own effects (demo.c): its bank's description at blob + at (0, 0: none). */
 void nfx_set_demo_bank(const unsigned char *blob, unsigned int at);
+/* The room's effect pack (main.c loads FX_RM<slot>.BIN as it enters a room): blob + at, 0, 0 for none. */
+void nfx_set_room_bank(const unsigned char *blob, unsigned int at);
 
 void nfx_reset(void);
 /* Start a V timeline at pos, turned by yaw (the PSP's RotateY convention). loop: as the game's

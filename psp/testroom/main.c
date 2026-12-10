@@ -32,6 +32,7 @@
 #include "menu.h"
 #include "movie.h"
 #include "rooms_runtime.h"
+#include "room_fx_runtime.h"
 #include "combat.h"
 #include "stage.h"
 #include "swizzle.h"
@@ -2466,7 +2467,8 @@ static int cmp_dact[16][2], cmp_dact_count;   /* "dact frame action": Dante star
 static int cmp_boss_hits[8][2], cmp_boss_hit_count;   /* "bosshits frame n": every enemy alive then takes n heavy hits */
 static float cmp_hurt;
 static int cmp_own[SHOP_ITEMS] = {-1, -1, -1, -1, -1, -1, -1, -1};
-static int cmp_hurt_frame = -1;
+static int cmp_hurt_frame = -1, cmp_sw_frame = -1;
+static float cmp_sw_charge, cmp_sw_flames;
 static struct { unsigned int button; int frame; } game_keys[MENU_SCRIPT_MAX];   /* "gkey button frame": menus in game */
 static int game_key_count;
 static int cmp_goto[16][2], cmp_goto_count;
@@ -2532,6 +2534,7 @@ static void cmp_load(void) {
             int k, n;
             if (sscanf(line + 4, "%d %d", &k, &n) == 2 && k >= 0 && k < SHOP_ITEMS) cmp_own[k] = n;   /* at frame 1, past any load */
         }
+        else if (strncmp(line, "swset ", 6) == 0) sscanf(line + 6, "%f %f %d", &cmp_sw_charge, &cmp_sw_flames, &cmp_sw_frame);   /* "swset charge flames frame": the crest switch */
         else if (strncmp(line, "hurt ", 5) == 0) sscanf(line + 5, "%f %d", &cmp_hurt, &cmp_hurt_frame);   /* "hurt hp frame" */
         else if (strncmp(line, "camyaw ", 7) == 0) cmp_camera_yaw = atoi(line + 7);
         else if (strncmp(line, "testcam ", 8) == 0)
@@ -3169,6 +3172,7 @@ static int mission_floor(float x, float y, float z, float step, float *out) {
  * (the event script's counter 1 = 2). */
 #define SEAL_TAG 255                /* a stage box tag no stage batch uses */
 static int seal_index = -1, sw_lit;
+static GimSwitchFx sw_fx;
 static int sw_log_state = -1;
 static float sw_log_at;
 static float sw_charge, sw_wing, sw_flames, sw_window, sw_spin, sw_spin2, seal_alpha, seal_time;
@@ -3185,6 +3189,7 @@ static void seal_enter(int room) {
     if (!w) return;
     sw_log_state = -1;
     sw_log_at = 0.0f;
+    memset(&sw_fx, 0, sizeof sw_fx);
     seal_time = sw_spin = sw_spin2 = 0.0f;
     open = seal_open_bits >> seal_index & 1u;
     sw_lit = open;
@@ -3484,16 +3489,12 @@ static void seal_draw(void) {
     int i;
     if (!w) return;
     if (gim_has_switch(w->sw_number)) {
-        /* The switch's own model, posed as FUN_00306160 does; a lit flame (effect 0x181, red RGB 0x80 0x30 0x30) as a
-         * glow at Rz(-45 i) (0, 85 + 23, 8) [stand-in for the effect]. */
-        float push[8], a = w->disc[3] * 0.0174533f, ux = sinf(a), uz = cosf(a), sx = uz, sz = -ux;
+        /* The switch's own model, posed as FUN_00306160 does, and its effects (gim_switch_effects). */
+        float push[8];
+        int room = room_number(mission_room), blue = room == 202 || room == 212 || room == 226 || room == 227;
         for (i = 0; i < 8; ++i) push[i] = sw_flames >= SWITCH_PER_FLAME * (i + 1) ? 23.0f : 0.0f;
         gim_switch_pose(w->sw_number, sw_spin, sw_spin2, push, 0);
-        for (i = 0; i < 8; ++i) {
-            float b = 45.0f * i * 0.0174533f, r = 108.0f, still[3] = {0.0f, 0.0f, 0.0f};
-            float at[3] = {w->disc[0] + ux * 8.0f + sx * sinf(b) * r, w->disc[1] + cosf(b) * r, w->disc[2] + uz * 8.0f + sz * sinf(b) * r};
-            if (push[i] > 0.0f) fx_mote(at, still, 26.0f + 4.0f * sinf(seal_time * 0.3f + i), 2.0f, 0.05f, 0xff3030ffu);
-        }
+        gim_switch_effects(&sw_fx, w->disc, push, sw_lit, blue);
     } else {
         float a = w->disc[3] * 0.0174533f, ux = sinf(a), uz = cosf(a);   /* the disc's normal; its plane is (side, up) */
         float sx = uz, sz = -ux, px = w->disc[0] + ux * 8.0f, py = w->disc[1], pz = w->disc[2] + uz * 8.0f;
@@ -3714,6 +3715,37 @@ static int script_run(float dt, const Player *player) {
 
 /* Into another room: its stage, Dante at the start the door names, and the room's script from the top. */
 static int room_entry_start, room_entry_previous;
+/* The room's own effect pack, the game's effect bank 3 (tools/prepare_room_fx.py): read whole as it's entered, after
+ * nfx_reset, and kept until the next room. */
+static unsigned char *room_fx_blob;
+static int room_fx_slot = -1;
+static void room_fx_load(int number) {
+    int i, slot = -1;
+    for (i = 0; i < ROOM_FX_COUNT; ++i) if (room_fx_packs[i][0] == number) slot = room_fx_packs[i][1];
+    if (slot == room_fx_slot) return;
+    nfx_set_room_bank(0, 0);
+    free(room_fx_blob);
+    room_fx_blob = 0;
+    room_fx_slot = -1;
+    if (slot >= 0) {
+        char name[32], path[320];
+        SceUID fd;
+        snprintf(name, sizeof name, "FXRM_%d.BIN", slot);
+        path_in_game_dir(path, sizeof path, name);
+        fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+        if (fd >= 0) {
+            int size = (int)sceIoLseek(fd, 0, PSP_SEEK_END);
+            sceIoLseek(fd, 0, PSP_SEEK_SET);
+            room_fx_blob = size > 16 ? memalign(16, (size_t)size) : 0;
+            if (room_fx_blob && sceIoRead(fd, room_fx_blob, (unsigned int)size) == size && !memcmp(room_fx_blob, "FXR1", 4)) {
+                nfx_set_room_bank(room_fx_blob, *(const unsigned int *)(room_fx_blob + 4));
+                room_fx_slot = slot;
+            } else { free(room_fx_blob); room_fx_blob = 0; }
+            sceIoClose(fd);
+        }
+    }
+}
+
 static void enter_room_at(int room, int start, int previous, Player *player, FollowCamera *camera) {
     room_entry_start = start;
     room_entry_previous = previous;
@@ -3731,6 +3763,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     enemy_set_count(0, player->x, player->z);
     orbs_clear();
     nfx_reset();
+    room_fx_load(room_number(room));
     gim_items_reset();
     path_in_game_dir(path, sizeof(path), rooms[room].file);
     stage_load(path);
@@ -5122,6 +5155,7 @@ int main(int argc, char *argv[]) {
                 int k;
                 for (k = 0; k < game_key_count; ++k) if (game_keys[k].frame == frames) { debug_pressed |= game_keys[k].button; debug_held |= game_keys[k].button; }
                 if (frames == 1) for (k = 0; k < SHOP_ITEMS; ++k) if (cmp_own[k] >= 0) shop_state.owned[k] = (unsigned char)cmp_own[k];
+                if (frames == cmp_sw_frame) { sw_charge = cmp_sw_charge; sw_flames = cmp_sw_flames; sw_window = 1e6f; }
                 if (frames == cmp_hurt_frame) player.health = fmaxf(1.0f, player.health - cmp_hurt);
             }
             int toggle_viewer = 0;
