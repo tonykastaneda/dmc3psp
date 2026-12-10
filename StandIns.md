@@ -54,6 +54,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2. The lettering is the port's menu font, not the game's art for these words, and the orb is the item shop's Yellow Orb icon. Rebirth's burst of light rays is the port's explosion. End skips GameOver.sfd (not converted). Gold Orb mode isn't modelled: Yellow Orbs only.
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.
+- **Style meter** (style.c, the game's FUN_00340930-FUN_003414e0): ranks, gauge, drain, repetition windows and the drop on a hit are the game's; blows score their attack records' points (+0x24 / +0x28). Stand-ins: a blow with no record (bosses' reach hits) scores 150 / 200 over 300 frames [estimate]; the taunts' and evades' points (FUN_00340dc0's callers) aren't wired; the HUD's rank sits at its meshes' own place with the sword cut to the gauge [inferred], without the game's pop-in; the mission-end style average (FUN_00340fd0) isn't kept.
 - **Enemy health and Dante's damage**: Dante's hits are 42 light / 84 heavy (×1.1, Easy ×2, guns 20%) for every boss
   [inferred], a bullet its record's 10 (Ebony & Ivory's, 0x5a5a30 +4) against every enemy, kept in fractions of a unit by the Hells and the like; health is the Pride's 6 light hits by eye and
   the rest in proportion to their parameter blocks. `enemy.c`, `vergil_boss.c`, `geryon_boss.c`.
@@ -178,14 +179,14 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   into 114 lands on the ground floor; the rooms' STE effects are read only for 144's rain.
 - **Mission 9**: 203's light beam runs CStageSetCrystal's layout 0 (crystals drawn from the room's own models, set_models.c; the beam is the game's V0x17d / V0x17e); 205's / 207's bladed
   pillars' 700 damage [estimate] (their blades turn by their models' own motion);
-  206's rifle pickup uses the generic item glow; the combo statues (CStageSetCombo, 005, 112, 127, 128, 137, 206, 232, 237, 239) stand in their rest pose with the game's glow and rank flames, but their challenge (the rank, the weapon, the award) isn't run and their joints are taken as the model's objects [inferred]; 204 / 205 / 207 run group 0 by the walkthrough [inferred].
+  206's rifle pickup uses the generic item glow; the combat adjudicators (CStageSetCombo, 005, 112, 127, 128, 137, 206, 232, 237, 239) run the game's challenge (set_models.c: the weapon, the style rank, the flames, the hint, the fragment): stand-ins are their beaten motion (the statue vanishes in an fx_explosion), the wrong weapon's recoil on Dante (not ported), the hint in the port's box once a visit (the game's window doesn't wait for a button), the fragment taken at once (no pickup), and the joints taken as the model's objects [inferred]; 204 / 205 / 207 run group 0 by the walkthrough [inferred].
 - **Mission 11**: the wagon ride's camera moves (ops 0x7c / 0x7d), clock and lights, the truck's enemy part, and the track's chaining (three baked copies) are the port's (GAME_FLOW); 214's slide blocks (CStageSetSlide decoded: damage x zure a hit at 10 cm a frame; Dante's damage 42 / 84,
   stone boxes, don't stop Dante). `wagon.c`,
   `mission11.c`.
 - **Mission 12**: Mission Clear handling of start 1 [approximation]. `mission12.c`.
 - **Mission 13**: 216 is a static 8 × 4 m deck (the ride doesn't move); Dante leaves 216 at 239 start 1; 201's bridge
   isn't turned by item 50; Quicksilver laid as a glow at start 2.
-- **Mission 14**: the adjudicator takes any 20 melee hits (no style rank, no Hyper Fist), a stone block. Hell's
+- **Mission 14**: the adjudicator is the game's (Beowulf and style rank C; the stand-ins above). Hell's
   Highway uses its original trigger areas and panel boxes. Panel travel is linear, and panels that open after the
   same fight rise together.
 - **Mission 15**: 212's portal is struck from the walkway and takes 120 frames to rearm [estimate]. The Devilsprout

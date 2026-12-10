@@ -6,6 +6,7 @@
 #include <pspkernel.h>
 
 #include "hud_runtime.h"
+#include "style.h"
 
 #define SCR_W 480.0f
 #define SCR_H 272.0f
@@ -49,6 +50,54 @@ static void draw_mesh(int mesh, float cx, float cy, float scale) {
     sceGuTexImage(0, t->width, t->height, t->width, t->rgba);
     sceGuTexFlush();
     sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_2D, (int)m->vert_count, 0, v);
+}
+
+/* Parts first..last-1 of a mesh, placed as draw_mesh places it. */
+static void draw_parts(int mesh, unsigned int first, unsigned int last, float cx, float cy, float scale) {
+    const HudMesh *m = &hud_meshes[mesh];
+    const HudTexture *t = &hud_textures[m->texture];
+    unsigned int p, i;
+    for (p = first; p < last && p < m->part_count; ++p) {
+        const HudPart *part = &m->parts[p];
+        HudDrawVertex *v = sceGuGetMemory(sizeof(HudDrawVertex) * part->count);
+        for (i = 0; i < part->count; ++i) {
+            const HudVertex *s = &m->verts[part->first + i];
+            v[i].u = s->u * (float)t->width;
+            v[i].v = s->v * (float)t->height;
+            v[i].x = cx + s->x * scale;
+            v[i].y = cy - s->y * scale;
+            v[i].z = 0.0f;
+        }
+        sceGuTexImage(0, t->width, t->height, t->width, t->rgba);
+        sceGuTexFlush();
+        sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_2D, (int)part->count, 0, v);
+    }
+}
+
+/* The style rank (id100.pac chunks 10-16, D to SSS): its letters and word, and part 0, the sword, as the gauge,
+ * shown up to the rank's fill. At the meshes' own place in the PS2's screen units (upper right) [the gauge's
+ * reading and the absence of the game's pop-in animation are the port's]. */
+static void draw_rank(void) {
+    static const int meshes[7] = {HUD_RANK_D, HUD_RANK_C, HUD_RANK_B, HUD_RANK_A, HUD_RANK_S, HUD_RANK_SS, HUD_RANK_SSS};
+    int rank = style_rank();
+    const float cx = SCR_W * 0.5f, cy = SCR_H * 0.5f, scale = HUD_SCALE;
+    if (rank < 1 || rank > 7) return;
+    {
+        const HudMesh *m = &hud_meshes[meshes[rank - 1]];
+        const HudPart *sword = &m->parts[0];
+        float x0 = 1.0e9f, x1 = -1.0e9f;
+        unsigned int i;
+        for (i = 0; i < sword->count; ++i) {
+            float x = m->verts[sword->first + i].x;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+        }
+        sceGuEnable(GU_SCISSOR_TEST);
+        sceGuScissor(0, 0, (int)(cx + (x0 + (x1 - x0) * style_fill()) * scale), (int)SCR_H);
+        draw_parts(meshes[rank - 1], 0, 1, cx, cy, scale);
+        sceGuScissor(0, 0, (int)SCR_W, (int)SCR_H);
+        draw_parts(meshes[rank - 1], 1, m->part_count, cx, cy, scale);
+    }
 }
 
 /* A mesh from the game's cockpit, scaled to sit in a box of the small screen. */
@@ -245,6 +294,7 @@ void hud_draw(const Player *player) {
     draw_fitted(emblems[player->style], EMBLEM_X, EMBLEM_Y, EMBLEM_SIZE);
     draw_runes(player);
     sceGuEnable(GU_TEXTURE_2D);
+    draw_rank();
     if (gun_time > 0.0f) {
         float a = gun_time < WEAPON_FADE_SECONDS ? gun_time / WEAPON_FADE_SECONDS : 1.0f;
         sceGuColor(((unsigned int)(a * 255.0f) << 24) | 0x00ffffffu);

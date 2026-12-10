@@ -35,6 +35,7 @@
 #include "rooms_runtime.h"
 #include "room_fx_runtime.h"
 #include "set_models.h"
+#include "style.h"
 #include "combat.h"
 #include "stage.h"
 #include "swizzle.h"
@@ -190,7 +191,8 @@ static void perf_add(unsigned int gap, unsigned int update, unsigned int skin) {
     p->stage_sum += perf_stage_us;
 }
 static Pose pose;
-static int blob_shadow;   /* tests: "blobshadow 1" draws his round shadow, not the hulls (shadow.c) */
+static int blob_shadow;
+static int cmp_style_at, cmp_style_rank;   /* tests: "stylerank F R" sets the style rank at frame F */   /* tests: "blobshadow 1" draws his round shadow, not the hulls (shadow.c) */
 static AnimState anim;
 /* Mission 19's partner, Vergil (EventTbl19 op 0x7e after demo 53: FUN_0025e540 makes a second player, CPlVergil;
  * docs/ARKHAM_SPEC.md 1). With no second pad he replays Dante's input a frame late (FUN_0021fe30 in mode 3:
@@ -2877,6 +2879,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "killevery ", 10) == 0) cmp_kill_at = atoi(line + 10);
         else if (strncmp(line, "blobshadow ", 11) == 0) blob_shadow = atoi(line + 11);
         else if (strncmp(line, "enemyblob ", 10) == 0) enemy_blob_shadows(atoi(line + 10));
+        else if (strncmp(line, "stylerank ", 10) == 0) sscanf(line + 10, "%d %d", &cmp_style_at, &cmp_style_rank);   /* frame, rank */
         else if (strncmp(line, "dummies ", 8) == 0) { dummy_count = atoi(line + 8); if (dummy_count < 0 || dummy_count > ENEMY_MAX) dummy_count = 1; }
         else if (strncmp(line, "killuntil ", 10) == 0) cmp_kill_until = atoi(line + 10);   /* killevery stops at this frame */
         else if (strncmp(line, "royalcmd ", 9) == 0) { if (cmp_royal_count < 8 && sscanf(line + 9, "%d %d", &cmp_royal_at[cmp_royal_count][0], &cmp_royal_at[cmp_royal_count][1]) == 2) ++cmp_royal_count; }
@@ -3708,6 +3711,7 @@ static void breakable_hit(const Player *player, float reach, int kind) {
     if(mission_choice.mission==8){mission8_hit(player->x,player->y,player->z,player->yaw,reach,kind);nausika_hit(player->x,player->y,player->z,player->yaw,reach,kind);}
     if(mission_choice.mission==13)mission13_hit(player->x,player->y,player->z,player->yaw,reach,kind);
     switch_hit(player, reach, kind);
+    if (setm_combo_hit(player->x, player->y, player->z, player->yaw, reach, player->melee_weapon) == 1) combat_style_score(&combat);
     sm_hit(player->x, player->y, player->z, player->yaw, reach);
     if (mission_choice.mission == 16) spheres_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
     if (mission_choice.mission == 14) m14_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
@@ -3926,7 +3930,6 @@ static void mission_gimmicks_draw(void) {
         }
     }
     sm_draw();
-    setm_combo_fx(room_number(mission_room));   /* the combo statues' glow and flames (set_models.c) */
     if (bridge_up()) {
         /* 112's bridge (mission_floor's ramp, 3000 at z 2650 to 3500 at z 4350): drawn as 20 stone steps,
          * alternating shades, each a box down to the step below. A stand-in: the game's own platform gimmick
@@ -4079,6 +4082,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     stage_load(path);
     breakables_enter(room);
     gimmicks_enter(room);
+    setm_combo_enter(room_number(room));   /* its combat adjudicator, gone if beaten (set_models.c) */
     sfx_room(room_number(room));   /* its footsteps */
     seal_enter(room);
     if (room_number(room) == 144) {
@@ -4939,6 +4943,8 @@ static void savegame_capture(const MenuChoice *c) {
     memcpy(savegame.owned, shop_state.owned, sizeof savegame.owned);
     memcpy(savegame.bought, shop_state.bought, sizeof savegame.bought);
     savegame.blue_fragments = shop_state.blue_fragments;
+    savegame.adjudicators[0] = (unsigned char)setm_combo_beaten_bits();
+    savegame.adjudicators[1] = (unsigned char)(setm_combo_beaten_bits() >> 8);
     memcpy(savegame.style_xp, player_style_xp, sizeof savegame.style_xp);
     for (i = 0; i < BULLET_KIND_COUNT; ++i) savegame.gun_upgrades[i] = (unsigned char)(bullets_level(i) - 1);
     savegame.has_progress = 1;
@@ -4957,6 +4963,7 @@ static int load_hook(MenuChoice *c) {
     memcpy(shop_state.owned, savegame.owned, sizeof shop_state.owned);
     memcpy(shop_state.bought, savegame.bought, sizeof shop_state.bought);
     shop_state.blue_fragments = savegame.blue_fragments;
+    setm_combo_set_beaten(savegame.adjudicators[0] | (unsigned int)savegame.adjudicators[1] << 8);
     for (i = 0; i < STYLE_PROGRESS_COUNT; ++i) {
         unsigned int xp = savegame.has_progress == 1 ? savegame.style_xp[i] : STYLE_XP_MAX;
         player_style_xp[i] = xp <= STYLE_XP_MAX ? xp : STYLE_XP_MAX;
@@ -4979,6 +4986,7 @@ static int new_hook(MenuChoice *c) {
     if (campaign_progression) c->difficulty = savegame.last_difficulty;
     if (!keep_session) {
         memset(&shop_state, 0, sizeof shop_state);
+        setm_combo_set_beaten(0);
         player_infinite_health = 0;
         for (i = 0; i < BULLET_KIND_COUNT; ++i) bullets_set_level(i, 1);
         for (i = 0; i < STYLE_PROGRESS_COUNT; ++i) player_set_style_level((Style)i, focus_cmp ? 3 : 1);
@@ -5839,6 +5847,12 @@ int main(int argc, char *argv[]) {
             PROF_MARK();
             { int k; for (k = 0; k < cmp_dact_count; ++k) if (cmp_dact[k][0] == frames) combat_force_action(&combat, cmp_dact[k][1]); }
             if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */
+            style_update(dt * 60.0f);   /* the style meter's drain and repeat windows (style.c) */
+            if (cmp_style_at && frames >= cmp_style_at && frames < cmp_style_at + 2) style_test_set(cmp_style_rank);
+            if (mission_mode && mission_room != ROOM_NONE) {   /* the room's combat adjudicator (set_models.c) */
+                int won = setm_combo_update(dt * 60.0f);
+                if (won > 0 && shop_state.blue_fragments < 255) ++shop_state.blue_fragments;   /* its Blue Orb Fragment, taken at once [stand-in: no pickup] */
+            }
             PROF_END(1);
             {   /* His moves' sound events (gen_sfx.py: the motion definitions' 0x30 / 0x34) as their frames pass. */
                 static int sfx_m = -1; static float sfx_f, sfx_t;

@@ -431,6 +431,7 @@ static void release_script(Combat *c, int action) {
 }
 
 #include "dante_caps_runtime.h"
+#include "style.h"
 extern int combat_no_caps;
 static void caps_clear(Combat *c);
 static void cap_add(Combat *c, int cap, int frames);
@@ -463,6 +464,7 @@ static void start_move(Combat *c, MoveId move, int action) {
         c->fade_frame = 0.0f;
     }
     c->fade_weight = 1.0f;
+    style_move_done();   /* the last move's blows start their repeat windows (style.c) */
     c->move = move;
     if (action) c->action = action;
     c->motion = motion_of[move];
@@ -894,6 +896,22 @@ static float caps_reach(const Combat *c, const Player *player) {
     }
     return best;
 }
+/* A blow landed: its attack record's style points and repeat window (+0x24 / +0x28, FUN_002e8aa0), the record its id.
+ * A move without a record (bosses' reach hits) scores 150 light / 200 heavy over 300 frames, the records' usual
+ * values [estimate], under the move's own id. */
+static void combat_style_blow(const Combat *c) {
+    const MoveDef *d = &moves[c->move];
+    int bank = c->script >= 0 ? atoi(script_data[c->script].key) : -1;
+    if (bank >= 0 && bank < 34 && c->attack_record >= 0 && c->attack_record < dante_damage_banks[bank].count) {
+        const DanteDamageRecord *r = &dante_damage[dante_damage_banks[bank].first + c->attack_record];
+        style_blow(bank * 64 + c->attack_record, r->style, r->style_window);
+    } else {
+        style_blow(100000 + c->move, d->hit_kind == HIT_LIGHT ? 150.0f : 200.0f, 300.0f);
+    }
+}
+
+void combat_style_score(const Combat *c) { combat_style_blow(c); }
+
 static void caps_clear(Combat *c) { c->cap_count = 0; c->cap_hit_mask = 0; c->attack_record = 0; }
 static void cap_add(Combat *c, int cap, int frames) {
     int i;
@@ -936,6 +954,7 @@ static void caps_update(Combat *c, const Player *player, float frames) {
         }
         c->cap_hit_mask |= 1u << i;
         ++c->hits_dealt;
+        combat_style_blow(c);
     }
     for (k = 0, i = 0; i < c->cap_count; ++i) {
         if (c->cap_left[i] >= 0.0f && (c->cap_left[i] -= frames) <= 0.0f) continue;
@@ -961,6 +980,7 @@ static void deal_hit(Combat *c, const Player *player) {
             if(leviathan_boss_segment_hit(a,b)>=0) {
                 enemy_hit((HitKind)d->hit_kind,player->x,player->z);
                 ++c->hits_dealt;
+                combat_style_blow(c);
             }
             continue;
         }
@@ -973,6 +993,7 @@ static void deal_hit(Combat *c, const Player *player) {
         if (dist < d->reach && facing > 0.2f && dy > -150.0f && dy < 200.0f) {
             enemy_hit((HitKind)d->hit_kind, player->x, player->z);
             ++c->hits_dealt;
+            combat_style_blow(c);
         }
     }
 }

@@ -99,7 +99,7 @@ sound effects, saves, and Dante dying.
 | 11 | Beowulf in the Torture Chamber, the Rotating Bridge route | Beowulf's fight is a stand-in from the walkthrough | [game flow](docs/GAME_FLOW.md#mission-11-revenge) |
 | 12 | The Temperance Wagon, Geryon on the bridge and the ground | Some of Geryon's timings | [Geryon spec](docs/GERYON_SPEC.md) |
 | 13 | The crystal-light grid, Damned Bishops, Vergil with Beowulf | Bishop and boss estimates | [Mission 13 notes](docs/MISSION13_SPEC.md) |
-| 14 | Lair of Judgement to 13th Avenue: the combat adjudicator, Hell's Highway's chessmen | The adjudicator takes 20 hits of any weapon; the maze panels stay put; the other chessmen spawn as Pawns | [game flow](docs/GAME_FLOW.md#mission-14-drive) |
+| 14 | Lair of Judgement to 13th Avenue: the combat adjudicator, Hell's Highway's chessmen | The adjudicator is the game's (Beowulf, style rank C); the maze panels stay put; the other chessmen spawn as Pawns | [game flow](docs/GAME_FLOW.md#mission-14-drive) |
 | 15 | The Fallen (decoded picks), flame portals, the Devilsprout Lift | Fallen damage and timings | [Fallen spec](docs/FALLEN_SPEC.md) |
 | 16 | Lady in the Divine Library | Her fight is a stand-in: her class isn't decoded | [game flow](docs/GAME_FLOW.md#mission-16-win-or-lose) |
 | 17 | The trials, the Doppelganger (decoded state choices) | Crest light and some timings | [Doppelganger spec](docs/DOPPELGANGER_SPEC.md) |

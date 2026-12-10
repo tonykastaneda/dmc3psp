@@ -1,4 +1,5 @@
 #include "player.h"
+#include "style.h"
 #include "camera.h"
 
 #include "stage.h"
@@ -135,6 +136,7 @@ static void set_action(Player *player, Action action) {
 /* Blue Orbs add 1000 HP; Purple Orbs add one rune. Purchases refill their gauge. */
 int player_infinite_health;
 void player_take_damage(Player *player, float damage, float minimum) {
+    if (damage > 0.0f) style_hit_taken();   /* FUN_002e83c0 -> FUN_00340f50 */
     if (!player_infinite_health) {
         player->health -= damage;
         if (player->health < 1.0f) player->health = minimum;
@@ -187,6 +189,7 @@ void player_gain_dt(Player *p, float runes) {
 void player_reset(Player *player, FollowCamera *camera) {
     int melee = player->melee_weapon, gun = player->gun_weapon;
     memset(player, 0, sizeof(*player));
+    style_reset();   /* FUN_003409a0 */
     player->health = PLAYER_HEALTH_BASE;
     player->health_max = PLAYER_HEALTH_BASE;
     player->dt_energy = player->dt_max = 3.0f;

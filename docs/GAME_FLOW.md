@@ -420,11 +420,30 @@ Knight and Bishop (`docs/CHESS.md`).
 | 221, 204, 007 | Subterranean Garden, Subground Water Vein (its blue light, door 0, takes him to 007), Love Planet | No section |
 | 008 | 13th Avenue: Aftermath | Door 0 disabled; area 0 plays demo 326, which clears the mission |
 
-In the port (`psp/testroom/mission14.c`): the route plays from 237 to Mission Clear in PPSSPP. Stand-ins: the
-adjudicator takes 20 melee hits of any weapon (no style rank, no Hyper Fist), drawn as a stone block, and takes
-COLLISION 201 with it (`STORY_WALLS`). Hell's Highway uses its EVE areas to move panels 101–118 and start groups
+In the port (`psp/testroom/mission14.c`): the route plays from 237 to Mission Clear in PPSSPP. The
+adjudicator is the game's (`set_models.c`, see "Combat adjudicators" below) and takes COLLISION 201 with it (`STORY_WALLS`). Hell's Highway uses its EVE areas to move panels 101–118 and start groups
 2–6. Defeating each group raises the corresponding panels, whose collision follows their movement. EST36 uses the
 Knight and EST37 uses the Bishop. The wagon is a direct door from 239 to 240.
+
+### Combat adjudicators
+
+The statues of CStageSetCombo (`# SET n COMBO`: model, rank, weapon, pos, rot, item), one in each of rooms 005, 112,
+127, 128, 137, 206, 232, 237 and 239 (209's is commented out), from the code (FUN_00465d00 parses, FUN_00466810 sets
+up, FUN_00466a60 runs it):
+
+- **Weapon**: only a blow with its Devil Arm counts (FUN_00467040 / FUN_00467350: sword, nunchaku, 2sword, guitar,
+  fight = Rebellion, Cerberus, Agni & Rudra, Nevan, Beowulf). That blow lands (V0x1c, sound 0x41, the blow's style
+  points); another is turned back (V0x06, sound 0x42) and the statue speaks message 31000 + its weapon ("I am the
+  combat adjudicator. Only a technique ... can move me.").
+- **Rank**: sss..c = 7..2 (the parser). Each frame, one flame burns for each style rank Dante holds, up to the statue's
+  (FUN_00467f10's embers G0x10e, FUN_00467a90's lit G0x10f in the weapon's colour, FUN_002fd1c0), from joint 8 back
+  along 2, 3, 7, 4, 6, 5. Its glow V0x1e5 sits on joint 0.
+- **Beaten** (FUN_004673e0): his rank reaches the statue's. It plays its motion 1, puts its room in the save's list of
+  beaten sets (room | 0x200, so it isn't made again), drops its glow and frees the item it holds: a **Blue Orb
+  Fragment** (kind 9) numbered by `item` (FUN_002f2f00, unless already taken). Set 200 in 237 sets flag 32, which
+  opens door 0 (Mission 14).
+
+In the port (`set_models.c`, the style meter in `style.c`): all of the above, with the stand-ins in StandIns.md.
 
 ### Mission 15: "The gatecrasher"
 

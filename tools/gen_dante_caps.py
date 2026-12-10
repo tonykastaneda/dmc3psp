@@ -54,7 +54,7 @@ EXE_BASE = 0xFFF80
 
 
 def attack_damage(exe):
-    """[(bank, [damage, critical chance, element and projectile flag per record])] for his 34 script banks; a bank's records run to the next bank's."""
+    """[(bank, [damage, critical chance, element, projectile flag, style points and window per record])] for his 34 script banks; a bank's records run to the next bank's."""
     u32 = lambda a: struct.unpack_from("<I", exe, a - EXE_BASE)[0]
     ptrs = [u32(RECORD_BANKS + 4 * b) for b in range(34)]
     starts = sorted(set(p for p in ptrs if 0x500000 < p < 0x700000))
@@ -69,7 +69,8 @@ def attack_damage(exe):
         for k in range(n):
             at = p + 0x40 * k - EXE_BASE
             damage, critical = struct.unpack_from("<2f", exe, at + 4)
-            records.append((damage, critical, exe[at + 1], exe[at + 2]))
+            style, window = struct.unpack_from("<2f", exe, at + 0x24)   # style points and their repeat window (FUN_002e8aa0)
+            records.append((damage, critical, exe[at + 1], exe[at + 2], style, window))
         out.append((b, records))
     return out
 
@@ -99,9 +100,9 @@ def main():
     lines += ["/* His attack records' damage (+4), by script bank: dante_damage[first + record] for record < count. */",
               "typedef struct { short first, count; } DanteDamageBank;",
               "static const DanteDamageBank dante_damage_banks[34] = {" + ",".join(f"{{{a},{n}}}" for a, n in first) + "};",
-              "typedef struct { float damage, critical; unsigned char element, projectile; } DanteDamageRecord;",
+              "typedef struct { float damage, critical; unsigned char element, projectile; float style, style_window; } DanteDamageRecord;",
               "static const DanteDamageRecord dante_damage[] = {" +
-              ",".join(f"{{{d:.6f}f,{c:.6f}f,{e},{p}}}" for d, c, e, p in flat) + "};"]
+              ",".join(f"{{{d:.6f}f,{c:.6f}f,{e},{p},{s:.1f}f,{w:.1f}f}}" for d, c, e, p, s, w in flat) + "};"]
     # His shadow hulls: the body's (chunk 8, on his bones) and the coat's (chunk 14, on the coat's, in its rest space).
     verts, tris, hull_rows = [], [], {8: [], 14: []}
     for chunk in (8, 14):

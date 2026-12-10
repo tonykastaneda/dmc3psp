@@ -17,7 +17,9 @@ typedef struct {
     int bp_best;
     unsigned int play_seconds;   /* time in missions, for the save's detail (was reserved[0]: old saves read 0) */
     unsigned int style_xp[4];
-    unsigned char gun_upgrades[5], has_progress, reserved[6];  /* occupies former reserved bytes */
+    unsigned char gun_upgrades[5], has_progress;  /* occupies former reserved bytes */
+    unsigned char adjudicators[2];  /* the combat adjudicators beaten, bit n for the one holding fragment n (old saves: 0) */
+    unsigned char reserved[4];
 } SaveGame;
 #define SAVEGAME_VERSION 1u
 #define SAVEGAME_STORY_MISSIONS 20

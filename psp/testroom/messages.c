@@ -61,6 +61,13 @@ static const char *text_of(int id) {
     return 0;
 }
 
+int msg_show(int id) {
+    const char *t = text_of(id);
+    if (!t || text) return 0;
+    text = t; page = 0; shown_frames = 0; shown_id = id; ++shown_total;
+    return 1;
+}
+
 static void event_end(const MsgEnv *env) {
     if (env && env->player) camera_event_end(env->player);
     ev_active = 0; ev_skip = 0; ev_block = -1;

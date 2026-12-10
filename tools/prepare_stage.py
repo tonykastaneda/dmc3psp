@@ -46,6 +46,7 @@ from scm_ps2 import parse_scm
 from tim2 import decode_picture
 
 WAGON_TAG = 224   # room 216's turning track, 224-226 (psp/testroom/wagon.c)
+COMBO_TAG = 250   # the room's combat adjudicator (CStageSetCombo), psp/testroom/set_models.c
 WAGON_COPIES = (0, 1, 2)
 
 STAGE_SLOT = 276
@@ -662,6 +663,9 @@ def main() -> None:
         # Mission 19's mirrors in 405 (STAY 445-452): tags 304-311, hidden as each breaks (mission19.c).
         if args.slot == 756 and s["kind"] == "STAY" and 445 <= s["number"] <= 452:
             numbers[s["index"]] = 304 + s["number"] - 445
+        # A combat adjudicator (one a room at most): hidden once beaten (psp/testroom/set_models.c).
+        if s["kind"] == "COMBO":
+            numbers[s["index"]] = COMBO_TAG
         # M10's two rotating bridge arms and the lake's rising bridge.
         if args.slot == 516 and s["kind"] == "STAY" and s["number"] in (1,2):
             numbers[s["index"]] = 239 + s["number"]

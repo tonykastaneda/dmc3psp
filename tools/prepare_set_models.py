@@ -31,7 +31,8 @@ FLAME_JOINTS = (5, 6, 4, 7, 3, 2, 8)   # FUN_00467500's cascade, first to last; 
 
 
 def combo_fields(game):
-    """[(model, rank, weapon, pos, rot)] for the room's COMBO sets, from the raw text (comments dropped)."""
+    """[(model, rank, weapon, pos, rot, set number, item)] for the room's COMBO sets, from the raw text (comments
+    dropped). item: the Blue Orb Fragment it holds (kind 9, FUN_002f2f00), -1 none."""
     out = []
     for block in game.split("# SET")[1:]:
         lines = [l.split(";")[0].split() for l in block.split("\n")]
@@ -44,7 +45,8 @@ def combo_fields(game):
         if "model" not in f:   # 209's is commented out
             continue
         nums = lambda k: tuple(float(x) for x in f.get(k, "0, 0, 0").replace(",", " ").split())
-        out.append((int(f["model"]), RANKS.get(f.get("rank", ""), 0), WEAPONS.get(f.get("weapon", ""), 0), nums("pos"), nums("rot")))
+        out.append((int(f["model"]), RANKS.get(f.get("rank", ""), 0), WEAPONS.get(f.get("weapon", ""), 0), nums("pos"), nums("rot"),
+                    int(lines[0][0]), int(f["item"].split()[0]) if "item" in f else -1))
     return out
 
 
@@ -108,13 +110,13 @@ def main():
                 for k, m in enumerate(CRYSTAL_MODELS[number]):
                     row.append(mesh(f"setm_crystal_{number}_{k}", props[10 * m]) if m is not None else "{0,0}")
                 crystal_rows.append((number, row))
-            for model, rank, weapon, pos, rot in combo_fields(game):
+            for model, rank, weapon, pos, rot, set_number, item in combo_fields(game):
                 data = props[10 * model] if 10 * model < len(props) else b""
                 if data[:4] != b"SCM ":
                     continue
                 nodes = gimmicks.parse_scm(data, True)["node_world"]
                 joints = [nodes[k + 1] if k + 1 < len(nodes) else (0.0, 0.0, 0.0) for k in range(9)]
-                combos.append((number, pos, rot[1] if len(rot) > 1 else 0.0, rank, COLOURS[weapon], joints))
+                combos.append((number, pos, rot[1] if len(rot) > 1 else 0.0, rank, COLOURS[weapon], joints, weapon, set_number, item))
     lines.append("typedef struct { int room; SetmMesh parts[4]; } SetmCrystals;   /* relay, start, end, cover */")
     lines.append(f"#define SETM_CRYSTAL_ROOMS {len(crystal_rows)}")
     lines.append("static const SetmCrystals setm_crystals[SETM_CRYSTAL_ROOMS] = {" +
@@ -128,13 +130,13 @@ def main():
               "typedef struct { int width, height; const unsigned char *pixels; const unsigned int *palette; } SetmTexture;",
               "static const SetmTexture setm_textures[] = {" +
               ",".join(f"{{{t['width']},{t['height']},setm_tex_{i},setm_pal_{i}}}" for i, t in enumerate(textures)) + "};"]
-    lines.append("typedef struct { int room; float pos[3], yaw_deg; int rank; unsigned char rgb[3]; float joints[9][3]; } SetmCombo;")
+    lines.append("typedef struct { int room; float pos[3], yaw_deg; int rank; unsigned char rgb[3]; float joints[9][3]; int weapon, set, item; } SetmCombo;   /* weapon: sword, nunchaku, 2sword, guitar, fight = 0-4 (the melee weapons' order) */")
     lines.append(f"#define SETM_COMBO_COUNT {len(combos)}")
     lines.append(f"static const unsigned char setm_flame_joints[7] = {{{','.join(map(str, FLAME_JOINTS))}}};")
     rows = []
-    for number, pos, yaw, rank, rgb, joints in combos:
+    for number, pos, yaw, rank, rgb, joints, weapon, set_number, item in combos:
         js = ",".join("{%s,%s,%s}" % tuple(c_float(v) for v in j) for j in joints)
-        rows.append("{%d,{%s,%s,%s},%s,%d,{%d,%d,%d},{%s}}" % (number, *(c_float(v) for v in pos), c_float(yaw), rank, *rgb, js))
+        rows.append("{%d,{%s,%s,%s},%s,%d,{%d,%d,%d},{%s},%d,%d,%d}" % (number, *(c_float(v) for v in pos), c_float(yaw), rank, *rgb, js, weapon, set_number, item))
     lines.append("static const SetmCombo setm_combos[SETM_COMBO_COUNT > 0 ? SETM_COMBO_COUNT : 1] = {" + (",".join(rows) or "{0}") + "};")
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "set_models_runtime.h").write_text("\n".join(lines) + "\n", encoding="ascii")

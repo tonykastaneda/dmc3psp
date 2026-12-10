@@ -233,5 +233,7 @@ int combat_selftest_inputs(int *total, int *first_failed_action);
 /* Each time one of Dante's attacks lands its hit frame: where he is, its reach, the HitKind. The missions use
  * it for breakable props. */
 extern void (*combat_hit_fn)(const Player *player, float reach, int kind);
+/* The current blow's style points, for a target outside combat.c (a combat adjudicator). */
+void combat_style_score(const Combat *c);
 
 #endif
