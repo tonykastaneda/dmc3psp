@@ -8,6 +8,7 @@
  * it's already on). The other channel (the stage or its ambience) dips while battle music plays [inferred]. Everything
  * is silent while a cutscene or movie plays (music_mute). */
 #include "music.h"
+#include "options.h"
 
 #include <pspaudio.h>
 #include <pspkernel.h>
@@ -121,7 +122,7 @@ static int channel_main(SceSize args, void *argp) {
             } else out[i * 2] = out[i * 2 + 1] = 0;
         }
         {
-            int level = (int)(v * (float)PSP_AUDIO_VOLUME_MAX * 0.8f);
+            int level = options_mix_volume((int)(v * (float)PSP_AUDIO_VOLUME_MAX * 0.8f));
             if (sceAudioOutputPannedBlocking(c->ch, level, level, out) < 0) sceKernelDelayThread(20000);
         }
     }

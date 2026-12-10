@@ -1100,6 +1100,7 @@ int vergil_boss_hit(int kind, float from_x, float from_z, int mortal) {
     }
     /* As Cerberus's: a light hit 42, a heavy one 84, x1.1; Easy x2. Guns: the param block's 20% [inferred]. */
     damage = kind == HIT_PISTOL ? 10.0f * 0.2f : (kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f) * 1.1f;
+    damage = enemy_scale_gun_hit(damage);
     if (boss_difficulty == 0) damage *= 2.0f;
     if(vb.variant>=1 && vb.dt)damage*=.5f; /* DT damage resistance: port approximation. */
     if (!mortal) damage = 0.0f;

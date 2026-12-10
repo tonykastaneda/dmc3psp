@@ -16,7 +16,8 @@ typedef struct {
     unsigned int got;            /* player_owned bits got in play (player.h OWN_*) */
     int bp_best;
     unsigned int play_seconds;   /* time in missions, for the save's detail (was reserved[0]: old saves read 0) */
-    unsigned int reserved[7];
+    unsigned int style_xp[4];
+    unsigned char gun_upgrades[5], has_progress, reserved[6];  /* occupies former reserved bytes */
 } SaveGame;
 #define SAVEGAME_VERSION 1u
 #define SAVEGAME_STORY_MISSIONS 20

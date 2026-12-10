@@ -4,6 +4,7 @@
  * clips as raw MOT, its CnsPos parent bone) and their textures; DSTG_nnn.BIN the demo's stage built as a room.
  * The demo's demo_clock runs at 60 frames a second. Not yet: hide tracks, effects, messages, fades and sound. */
 #include "demo.h"
+#include "options.h"
 #include "demo_cloth.h"
 
 #include "model_blend.h"
@@ -143,7 +144,7 @@ static int sound_main(SceSize args, void *argp) {
             } else out[i * 2] = out[i * 2 + 1] = 0;
         }
         sound_left -= (unsigned int)got;
-        if (sceAudioSRCOutputBlocking(PSP_AUDIO_VOLUME_MAX, out) < 0) sceKernelDelayThread(20000);
+        if (sceAudioSRCOutputBlocking(options_mix_volume(PSP_AUDIO_VOLUME_MAX), out) < 0) sceKernelDelayThread(20000);
     }
     return 0;
 }

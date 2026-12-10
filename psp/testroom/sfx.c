@@ -4,6 +4,7 @@
  * Samples are the SPU's ADPCM (16-byte frames of 28 nibbles: a shift and one of five filters), decoded as they play;
  * they're read from the memory stick when first wanted and kept in a small cache (rooms leave little memory). */
 #include "sfx.h"
+#include "options.h"
 #include "motion.h"
 #include "sfx_runtime.h"
 
@@ -140,7 +141,7 @@ static int mixer_main(SceSize args, void *argp) {
             int s = mix[i] * master / MASTER_ONE;
             out[i] = (short)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
         }
-        if (sceAudioOutputBlocking(channel, PSP_AUDIO_VOLUME_MAX, out) < 0) sceKernelDelayThread(10000);
+        if (sceAudioOutputBlocking(channel, options_mix_volume(PSP_AUDIO_VOLUME_MAX), out) < 0) sceKernelDelayThread(10000);
     }
     return 0;
 }

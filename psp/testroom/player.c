@@ -133,6 +133,37 @@ static void set_action(Player *player, Action action) {
 }
 
 /* Blue Orbs add 1000 HP; Purple Orbs add one rune. Purchases refill their gauge. */
+int player_infinite_health;
+void player_take_damage(Player *player, float damage, float minimum) {
+    if (!player_infinite_health) {
+        player->health -= damage;
+        if (player->health < 1.0f) player->health = minimum;
+    }
+}
+
+/* Cumulative XP: 30,000 to Lv2, then another 99,999 to Lv3. Legacy profiles ran at Lv3. */
+unsigned int player_style_xp[STYLE_PROGRESS_COUNT] = {STYLE_XP_MAX, STYLE_XP_MAX, STYLE_XP_MAX, STYLE_XP_MAX};
+static const unsigned int style_level_xp[] = {0, 30000, STYLE_XP_MAX};
+
+int player_style_level(Style style) {
+    unsigned int xp;
+    if ((unsigned int)style >= STYLE_PROGRESS_COUNT) return 1;
+    xp = player_style_xp[style];
+    return xp >= style_level_xp[2] ? 3 : xp >= style_level_xp[1] ? 2 : 1;
+}
+
+void player_set_style_level(Style style, int level) {
+    if ((unsigned int)style < STYLE_PROGRESS_COUNT && level >= 1 && level <= 3)
+        player_style_xp[style] = style_level_xp[level - 1];
+}
+
+void player_add_style_xp(Style style, unsigned int amount) {
+    if ((unsigned int)style < STYLE_PROGRESS_COUNT) {
+        unsigned int available = STYLE_XP_MAX - player_style_xp[style];
+        player_style_xp[style] += amount < available ? amount : available;
+    }
+}
+
 void player_set_capacity(Player *p, int blue, int purple) {
     float hp, dt;
     if (blue < 0) blue = 0;

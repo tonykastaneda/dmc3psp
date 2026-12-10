@@ -66,6 +66,8 @@
 
 typedef enum { STYLE_TRICKSTER, STYLE_SWORDMASTER, STYLE_GUNSLINGER, STYLE_ROYALGUARD,
                STYLE_QUICKSILVER, STYLE_DOPPELGANGER, STYLE_COUNT } Style;
+#define STYLE_PROGRESS_COUNT STYLE_QUICKSILVER
+#define STYLE_XP_MAX 129999u
 
 typedef enum {
     ACTION_NONE, ACTION_MELEE, ACTION_GUN, ACTION_STYLE, ACTION_JUMP, ACTION_ROLL,
@@ -189,6 +191,12 @@ const char *player_own_item(int item);
 void player_reset(Player *player, FollowCamera *camera);
 void player_set_capacity(Player *player, int blue_orbs, int purple_orbs);
 void player_gain_dt(Player *player, float runes);
+extern int player_infinite_health;
+void player_take_damage(Player *player, float damage, float minimum);
+extern unsigned int player_style_xp[STYLE_PROGRESS_COUNT];
+int player_style_level(Style style);
+void player_set_style_level(Style style, int level);
+void player_add_style_xp(Style style, unsigned int amount);
 void player_wall_kick(Player *player, float away_yaw);
 /* The fall after a move that ends in the air (motion 0:36, then a landing stop): per 60 fps frame. */
 void player_fall_from_move(Player *player, float vy, float g, float speed);

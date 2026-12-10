@@ -15,14 +15,13 @@
 #define ENEMY_RADIUS 70.0f
 #define ENEMY_HEIGHT 220.0f
 #define PROJECTILE_MAX_SECONDS 2.5f
-/* The Shotgun's shell (FUN_002ee930): 6 / 8 / 10 pellets by its level (0x5a2348; level 0 here [the gun's level isn't
- * carried]): one straight to 2000 cm along the aim, the rest on a ring round that point, evenly spaced from a random
+/* The Shotgun's shell (FUN_002ee930): 6 / 8 / 10 pellets by its level (0x5a2348).
+ * One straight to 2000 cm along the aim, the rest on a ring round that point, evenly spaced from a random
  * angle, each 250-500 cm out across the aim (500-1000 for its shell type 2). */
-#define SHOTGUN_PELLETS 6
 #define SHOTGUN_REACH 2000.0f
 
 typedef struct {
-    int active, kind, moving;
+    int active, kind, moving, upgrade;
     float a[3], b[3];   /* tracer from a to b, or the projectile's tail and head */
     float velocity[3];  /* cm/s */
     float life;
@@ -32,6 +31,16 @@ typedef struct {
 
 static Bullet bullets[MAX_BULLETS];
 static int shots_fired, hits_landed;
+static unsigned char gun_upgrades[BULLET_KIND_COUNT];
+
+int bullets_level(int kind) {
+    return kind >= 0 && kind < BULLET_KIND_COUNT ? 1 + gun_upgrades[kind] : 1;
+}
+
+void bullets_set_level(int kind, int level) {
+    if (kind >= 0 && kind < BULLET_KIND_COUNT && level >= 1 && level <= 3)
+        gun_upgrades[kind] = (unsigned char)(level - 1);
+}
 
 /* Range from the handlers: E&I FUN_002698d0, shotgun FUN_0026c740, Spiral FUN_0026f060.
  * Artemis and Kalina Ann use the E&I range and an estimated speed. */
@@ -129,7 +138,6 @@ void bullets_fire(int kind, const float muzzle[3], const float yaw, int has_targ
  * upgraded), set by main.c's charge state; its flash, impact and damage (the shell's record, 0x5a5a30 + kind * 0x40:
  * kinds 7-9 share record 7). */
 static int next_shot_kind;
-extern float enemy_bullet_damage;
 void bullets_set_shot_kind(int kind) { next_shot_kind = kind; }
 static void bullets_fire_one(int kind, const float muzzle[3], const float yaw, int has_target, const float target[3]) {
     float to[3], d[3], len;
@@ -173,6 +181,7 @@ static void bullets_fire_one(int kind, const float muzzle[3], const float yaw, i
         b->active = 1;
         b->kind = kind;
         b->moving = 1;
+        b->upgrade = gun_upgrades[kind];
         b->color = guns[kind].color;
         b->life = PROJECTILE_MAX_SECONDS;
         memcpy(b->a, muzzle, sizeof(b->a));
@@ -181,7 +190,7 @@ static void bullets_fire_one(int kind, const float muzzle[3], const float yaw, i
         return;
     }
     if (kind == BULLET_SHOTGUN) {
-        int p, any = 0;
+        int p, any = 0, pellets = 6 + 2 * gun_upgrades[kind];
         float aim[3] = {to[0] - muzzle[0], to[1] - muzzle[1], to[2] - muzzle[2]}, len, x[3], y[3], up[3] = {0.0f, 1.0f, 0.0f};
         float centre[3], start = (float)(rand() % 6283) / 1000.0f;
         len = sqrtf(aim[0] * aim[0] + aim[1] * aim[1] + aim[2] * aim[2]);
@@ -193,21 +202,21 @@ static void bullets_fire_one(int kind, const float muzzle[3], const float yaw, i
         for (p = 0; p < 3; ++p) x[p] /= len;
         y[0] = aim[1] * x[2] - aim[2] * x[1]; y[1] = aim[2] * x[0] - aim[0] * x[2]; y[2] = aim[0] * x[1] - aim[1] * x[0];
         any |= hitscan(kind, muzzle, centre);
-        for (p = 0; p < SHOTGUN_PELLETS - 1; ++p) {
-            float a = start + 6.283185f / (float)(SHOTGUN_PELLETS - 1) * (float)p, r = 250.0f + (float)(rand() % 1000) * 0.25f;
+        for (p = 0; p < pellets - 1; ++p) {
+            float a = start + 6.283185f / (float)(pellets - 1) * (float)p, r = 250.0f + (float)(rand() % 1000) * 0.25f;
             float pellet[3];
             int k2;
             for (k2 = 0; k2 < 3; ++k2) pellet[k2] = centre[k2] + r * (x[k2] * cosf(a) + y[k2] * sinf(a));
             any |= hitscan(kind, muzzle, pellet);
         }
-        if (any) { enemy_hit(guns[kind].hit, muzzle[0], muzzle[2]); ++hits_landed; }
+        if (any) { enemy_hit_gun(guns[kind].hit, muzzle[0], muzzle[2], 0.0f, gun_upgrades[kind]); ++hits_landed; }
         return;
     }
     if (hitscan(kind, muzzle, to)) {
         static const float record_damage[10] = {10, 10, 16, 15, 10, 30, 50, 12, 12, 12};   /* 0x5a5a30 +4 */
-        if (kind == BULLET_EBONY_IVORY) enemy_bullet_damage = record_damage[shot_kind_now];
-        enemy_hit(kind==BULLET_EBONY_IVORY?HIT_PISTOL:guns[kind].hit, muzzle[0], muzzle[2]); ++hits_landed;
-        enemy_bullet_damage = 10.0f;
+        enemy_hit_gun(kind == BULLET_EBONY_IVORY ? HIT_PISTOL : guns[kind].hit,
+                      muzzle[0], muzzle[2], record_damage[shot_kind_now], gun_upgrades[kind]);
+        ++hits_landed;
     }
 }
 
@@ -224,7 +233,7 @@ void bullets_update(float dt) {
             for (k = 0; k < 3; ++k) next[k] = b->b[k] + b->velocity[k] * dt;
             t = enemy_segment_hit(b->b, next);
             if (t >= 0.0f) {
-                enemy_hit(guns[b->kind].hit, b->b[0], b->b[2]);
+                enemy_hit_gun(guns[b->kind].hit, b->b[0], b->b[2], 0.0f, b->upgrade);
                 ++hits_landed;
                 done = 1;
             } else if (stage_loaded() && stage_raycast(b->b, next, &s)) {
