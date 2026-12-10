@@ -235,5 +235,6 @@ int combat_selftest_inputs(int *total, int *first_failed_action);
 extern void (*combat_hit_fn)(const Player *player, float reach, int kind);
 /* The current blow's style points, for a target outside combat.c (a combat adjudicator). */
 void combat_style_score(const Combat *c);
+float combat_blow_damage(const Combat *c, int *projectile);   /* the blow's record damage, -1 none */
 
 #endif

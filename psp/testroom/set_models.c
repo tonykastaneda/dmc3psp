@@ -37,6 +37,108 @@ static int init(void) {
     return 1;
 }
 
+/* One mesh at a frame: axes[world][local] (columns the model's x, y, z in the world), at pos. */
+static void draw_mesh_frame(const SetmMesh *m, const float axes[3][3], const float pos[3]) {
+    ScePspFMatrix4 f;
+    int i;
+    f.x.x = axes[0][0]; f.x.y = axes[1][0]; f.x.z = axes[2][0]; f.x.w = 0.0f;
+    f.y.x = axes[0][1]; f.y.y = axes[1][1]; f.y.z = axes[2][1]; f.y.w = 0.0f;
+    f.z.x = axes[0][2]; f.z.y = axes[1][2]; f.z.z = axes[2][2]; f.z.w = 0.0f;
+    f.w.x = pos[0]; f.w.y = pos[1]; f.w.z = pos[2]; f.w.w = 1.0f;
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadMatrix(&f);
+    for (i = 0; i < m->count; ++i) {
+        const SetmBatch *b = &m->batches[i];
+        const SetmTexture *t = &setm_textures[b->texture];
+        sceGuClutLoad(32, t->palette);
+        sceGuTexImage(0, t->width, t->height, t->width, swizzled[b->texture]);
+        sceGuTexFlush();
+        sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, b->count, 0, b->vertices);
+    }
+}
+
+static void textured_state(void) {
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuDisable(GU_LIGHTING);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuColor(0xffffffffu);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexMode(GU_PSM_T8, 0, 0, 1);
+    sceGuClutMode(GU_PSM_8888, 0, 255, 0);
+    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+    sceGuTexScale(1.0f, 1.0f);
+    sceGuTexOffset(0.0f, 0.0f);
+    sceGuTexWrap(GU_REPEAT, GU_REPEAT);
+}
+
+/* A frame whose y runs along up (unit), x and z square to it. */
+static void frame_along(float axes[3][3], const float up[3]) {
+    float side[3] = {up[1], -up[0], 0.0f}, l, fwd[3];
+    if (fabsf(up[0]) < 0.01f && fabsf(up[1]) > 0.99f) { side[0] = 1.0f; side[1] = 0.0f; side[2] = 0.0f; }
+    l = sqrtf(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+    side[0] /= l; side[1] /= l; side[2] /= l;
+    fwd[0] = side[1] * up[2] - side[2] * up[1]; fwd[1] = side[2] * up[0] - side[0] * up[2]; fwd[2] = side[0] * up[1] - side[1] * up[0];
+    if (up[1] < 0.0f) { side[0] = -side[0]; side[1] = -side[1]; side[2] = -side[2]; fwd[0] = -fwd[0]; fwd[1] = -fwd[1]; fwd[2] = -fwd[2]; }
+    { int k; for (k = 0; k < 3; ++k) { axes[k][0] = side[k]; axes[k][1] = up[k]; axes[k][2] = fwd[k]; } }
+}
+
+/* The hanging sphere's meshes (SETM_HANG_<room>.BIN, tools/prepare_set_models.py hang_blob), read by main as Mission
+ * 16's 146 or 109 is entered: the link, then the ball worn 0-4. */
+#define HANG_BATCHES 8
+typedef struct { SetmMesh link, ball[5]; float top; } HangMeshes;
+static HangMeshes hang;
+static SetmBatch hang_batches[6][HANG_BATCHES];
+static const void *hang_blob;
+
+int setm_hang_load(const unsigned char *blob, int size) {
+    const unsigned int *w = (const unsigned int *)blob;
+    int m, b, at = 12;
+    hang_blob = 0;
+    if (!blob || size < 12 || memcmp(blob, "HNG1", 4) || w[2] != 6) return 0;
+    memcpy(&hang.top, blob + 4, 4);
+    for (m = 0; m < 6; ++m) {
+        SetmMesh *mesh = m ? &hang.ball[m - 1] : &hang.link;
+        int n = (int)*(const unsigned int *)(blob + at);
+        at += 4;
+        if (n > HANG_BATCHES) return 0;
+        for (b = 0; b < n; ++b, at += 12) {
+            const unsigned int *e = (const unsigned int *)(blob + at);
+            if ((int)(e[2] + e[1] * sizeof(SetmVertex)) > size || e[0] >= SETM_TEXTURE_COUNT) return 0;
+            hang_batches[m][b].vertices = (const SetmVertex *)(blob + e[2]);
+            hang_batches[m][b].count = (int)e[1];
+            hang_batches[m][b].texture = (int)e[0];
+        }
+        mesh->batches = hang_batches[m];
+        mesh->count = n;
+    }
+    hang_blob = blob;
+    return 1;
+}
+
+int setm_hang_draw(int stage, const float anchor[3], const float ball[3]) {
+    const HangMeshes *h = &hang;
+    float d[3], len, up[3], axes[3][3], top[3], at[3];
+    int i, links;
+    if (!hang_blob || stage < 0 || stage > 4 || !init()) return 0;
+    d[0] = anchor[0] - ball[0]; d[1] = anchor[1] - ball[1]; d[2] = anchor[2] - ball[2];
+    len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (len < 1.0f) { up[0] = 0.0f; up[1] = 1.0f; up[2] = 0.0f; } else { up[0] = d[0] / len; up[1] = d[1] / len; up[2] = d[2] / len; }
+    frame_along(axes, up);
+    textured_state();
+    /* The ball, its model's y along the chain (FUN_00396970's +0xcf0); worn to `stage` (object 10 + stage, FUN_00395ac0). */
+    draw_mesh_frame(&h->ball[stage], axes, ball);
+    /* The chain from the ball's top to the anchor, a link every 150 cm as in the rest pose (the game's rope of 11
+     * segments, FUN_002eb830, isn't run: the links are straight) [inferred]. */
+    top[0] = ball[0] + up[0] * h->top; top[1] = ball[1] + up[1] * h->top; top[2] = ball[2] + up[2] * h->top;
+    links = (int)((len - h->top) / 150.0f);
+    for (i = 0; i < links && i < 40; ++i) {
+        at[0] = top[0] + up[0] * (75.0f + 150.0f * i); at[1] = top[1] + up[1] * (75.0f + 150.0f * i); at[2] = top[2] + up[2] * (75.0f + 150.0f * i);
+        draw_mesh_frame(&h->link, axes, at);
+    }
+    sceGumLoadIdentity();
+    return 1;
+}
+
 int setm_crystal_draw(int room, int type, const float at[3], float yaw) {
     static const int part_of[4] = {1, 2, 0, 3};   /* type 0 start, 1 end, 2 relay, 3 cover -> relay, start, end, cover */
     const SetmMesh *m = 0;

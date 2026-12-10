@@ -7,6 +7,11 @@
  * at `at` facing yaw (radians). 0 if the room has no model for it (the caller's glow stands in). */
 int setm_crystal_draw(int room, int type, const float at[3], float yaw);
 
+/* Mission 16's hanging sphere (CStageSetHang / Hang2's EFM): its meshes from SETM_HANG_<room>.BIN (blob kept by the
+ * caller; 0 forgets them), then its ball worn to stage 0-4 at ball, its chain up to anchor. 0 if none are loaded. */
+int setm_hang_load(const unsigned char *blob, int size);
+int setm_hang_draw(int stage, const float anchor[3], const float ball[3]);
+
 /* The combat adjudicators (CStageSetCombo): a statue that wants one Devil Arm and a style rank. Hit with that weapon
  * it takes the blow (the blow's style points are the caller's to give); with another it turns the blow and gives its
  * hint. Its flames burn one a rank Dante holds; at its rank it's beaten and gives up its Blue Orb Fragment. */

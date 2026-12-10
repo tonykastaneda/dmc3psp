@@ -912,6 +912,19 @@ static void combat_style_blow(const Combat *c) {
 
 void combat_style_score(const Combat *c) { combat_style_blow(c); }
 
+/* The current blow's record damage (+4) and whether it's a shot (+2), for set pieces that take the game's own
+ * numbers (the hanging spheres). No record: -1. */
+float combat_blow_damage(const Combat *c, int *projectile) {
+    int bank = c->script >= 0 ? atoi(script_data[c->script].key) : -1;
+    if (projectile) *projectile = 0;
+    if (bank >= 0 && bank < 34 && c->attack_record >= 0 && c->attack_record < dante_damage_banks[bank].count) {
+        const DanteDamageRecord *r = &dante_damage[dante_damage_banks[bank].first + c->attack_record];
+        if (projectile) *projectile = r->projectile;
+        return r->damage;
+    }
+    return -1.0f;
+}
+
 static void caps_clear(Combat *c) { c->cap_count = 0; c->cap_hit_mask = 0; c->attack_record = 0; }
 static void cap_add(Combat *c, int cap, int frames) {
     int i;

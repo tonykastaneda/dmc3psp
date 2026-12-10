@@ -191,8 +191,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   same fight rise together.
 - **Mission 15**: 212's portal is struck from the walkway and takes 120 frames to rearm [estimate]. The Devilsprout
   Lift uses the room's platform and door heights with the port's elevator speed. `mission15.c`.
-- **Mission 16**: the hanging spheres are plain spheres. Gravity, damage, swing impulse and touch distance are tuned
-  for the port. The shell keeps its damage when the switch expires. The High-fly Zone uses the port's jump-pad arcs
+- **Mission 16**: the hanging spheres are the sets' own EFM models and take the blow's own damage, push, sounds and
+  effects (spheres.c); stand-ins: the chain is straight (the game's rope, FUN_002eb830, isn't run), a lowered ball
+  falls at 1 cm a frame squared [estimate], 109's balls touch within 430 cm [estimate], a switch takes one strike (not
+  the crest switch's charge), and the mass and down time aren't changed by difficulty. The High-fly Zone uses the port's jump-pad arcs
   with a wider airborne trigger at the first pod. Lady (above).
 - **Mission 17**: 128's God-cubes move by their models' motions and carry Dante as Secret Mission 12's blocks do
   (`blocks.c`): their top collision stays flat as they tilt, and their sides don't stop him.

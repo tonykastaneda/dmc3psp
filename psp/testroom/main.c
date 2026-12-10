@@ -3713,7 +3713,12 @@ static void breakable_hit(const Player *player, float reach, int kind) {
     switch_hit(player, reach, kind);
     if (setm_combo_hit(player->x, player->y, player->z, player->yaw, reach, player->melee_weapon) == 1) combat_style_score(&combat);
     sm_hit(player->x, player->y, player->z, player->yaw, reach);
-    if (mission_choice.mission == 16) spheres_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
+    if (mission_choice.mission == 16) {   /* the blow's own damage (its record's +4); none: 100 / 150 [estimate] */
+        int shot;
+        float damage = combat_blow_damage(&combat, &shot);
+        if (damage < 0.0f) damage = kind == HIT_LIGHT || kind == HIT_AIR ? 100.0f : 150.0f;
+        spheres_hit(player->x, player->y, player->z, player->yaw, reach, damage, shot);
+    }
     if (mission_choice.mission == 14) m14_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
     if (mission_choice.mission == 11) m11_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
     if (mission_choice.mission == 6) m6_hit(player->x, player->y, player->z, player->yaw, reach, !(kind == HIT_LIGHT || kind == HIT_AIR));
@@ -4174,6 +4179,27 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     msg_enter(mission_mode ? mission_choice.mission : 0, room_number(room));
     blocks_enter(mission_mode ? room_number(room) : -1);   /* 611's moving blocks */
     spheres_enter(mission_mode && mission_choice.mission == 16 ? room_number(room) : -1);   /* 109's and 146's spheres */
+    {   /* their models (SETM_HANG_<room>.BIN, tools/prepare_set_models.py), only while in one of those rooms */
+        static unsigned char *hang_file;
+        int n = room_number(room);
+        setm_hang_load(0, 0);
+        free(hang_file);
+        hang_file = 0;
+        if (mission_mode && mission_choice.mission == 16 && (n == 146 || n == 109)) {
+            char name[32], path[320];
+            SceUID fd;
+            snprintf(name, sizeof name, "SETM_HANG_%d.BIN", n);
+            path_in_game_dir(path, sizeof path, name);
+            fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+            if (fd >= 0) {
+                int size = (int)sceIoLseek(fd, 0, PSP_SEEK_END);
+                sceIoLseek(fd, 0, PSP_SEEK_SET);
+                hang_file = size > 16 ? memalign(16, (size_t)size) : 0;
+                if (!hang_file || sceIoRead(fd, hang_file, (unsigned int)size) != size || !setm_hang_load(hang_file, size)) { free(hang_file); hang_file = 0; }
+                sceIoClose(fd);
+            }
+        }
+    }
     m19_enter(mission_mode && mission_choice.mission == 19 ? room_number(room) : -1, room_is_cleared(room) || item_state[57] != 0);   /* 404's hourglass */
     wagon_enter(mission_mode ? room_number(room) : -1, previous == 240);   /* 216's ride (wagon.c): backward from 240 */
     if (bp_active()) chess_difficulty_step(0.0f, bp_floor());

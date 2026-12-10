@@ -135,7 +135,7 @@ $SetModelsHeader = Join-Path $Generated "set_models_runtime.h"
 if ($Regenerate -or -not (Test-Path -LiteralPath $SetModelsHeader) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_set_models.py")).LastWriteTime -gt (Get-Item -LiteralPath $SetModelsHeader).LastWriteTime) {
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
-    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_set_models.py"), $Iso.FullName, "--output", $Generated)
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_set_models.py"), $Iso.FullName, "--output", $Generated, "--bins", $Build)
 }
 
 # The enemies' SHW shadow hulls (tools/gen_enemy_shadows.py).

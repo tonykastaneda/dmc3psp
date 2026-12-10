@@ -511,10 +511,13 @@ In the port: the route plays from 106 to Mission Clear in PPSSPP. Stand-ins and 
   its switch lowers it (anchor down 20 a frame, then a push of 3), and when its time's up it rises (10 a frame) and
   the switch must be struck again. A sword hit pushes a lowered ball away by damage / mass. 146's ball has a shell
   of 1200 that wears in steps at 1000, 800, 600, 400 and 200 and breaks below 0 (EventTbl16's flag 35, opening the
-  gates to the Onyx Moonshard); 109's two are done when both are down and touch. The port's: plain spheres of 200 cm
-  (their EFM meshes' width) and posts for the switches, gravity of 1 cm a frame squared, damage 42 / 84, 109's
-  switch 100 for the ball at z 3050 and 101 for the other [estimates]. The swing impulse and touch distance are
-  tuned for the port's gravity. The single sphere keeps its shell damage when it rises after a timeout.
+  gates to the Onyx Moonshard); 109's two are done when both are down and touch. Rising again, the shell is whole
+  (FUN_00396360); broken, the ball rises and is gone (FUN_003968f0). A blow's push is its damage / mass along the line
+  from the blow (y halved), with sound 0x3d and effect V0x91; a shot only sparks (V6, sound 0x95); the shell shows its
+  wear as the model's objects 10-14 (at 1000, 800, 600, 400), each step shedding V0x1ad / V0x39. The model is one EFM:
+  nine links, the link that holds the ball, and the five balls. In the port (`spheres.c`, the models in
+  `SETM_HANG_<room>.BIN` from `tools/prepare_set_models.py`, read only in those rooms): all of that, with the stand-ins in
+  StandIns.md. Played in PPSSPP: 146's shell broke in 18 Rebellion blows, and 109's balls met.
 - **Lady** (em034, GDATA 138, pack 25) has her own model and motions (`lady_boss.c`): she keeps her distance, strafes
   and shoots, lobs grenades that beep and burst, fires Kalina Ann's rocket, and escapes backwards with her repel
   gun when Dante's close. Motions are read from their root paths; timings, damage and health are estimates; her
