@@ -845,8 +845,8 @@ flinch js05, stun js14, launched js04, death js16.
   The throw hold includes its first 30 body frames before the emitter starts, so the trap actually reaches
   its native >180-frame spawn wait instead of being cancelled early. The cross and the bomb play the game's effects from em037 [10] (NFX_JESTER): the cross V0x3f9 once and V0x3f8
   looping on its frame (`0054d610`: at him, facing Dante turned 45 degrees), V0x3fa as it ends (`0054dc70`); the bomb
-  V0x417 in flight (`0054e710`) and V0x41c as it goes off (`0054edc0`). Their P particles aren't ported: the bomb's burst
-  and the trap's warning ring are motes. **G0x1c8 is not this trap's effect**: `0054c1e0` initializes a
+  V0x417 in flight (`0054e710`) and V0x41c as it goes off (`0054edc0`). The trap spawns no effect (its hand and its emitter
+  `0055c200` call no `00208590`): the port's warning ring of motes is gone. **G0x1c8 is not this trap's effect**: `0054c1e0` initializes a
   separate 0x470-byte actor (`0054bf90`, vtable `0x616bb0`), whose sole caller in the exported call graph is
   player weapon routine `0052c4c0`. The Jester's hand is the 0xd40-byte actor `0054c660`
   (vtable `0x616cf0`), initialized by `0054caa0` and updated by `0054ce50`, spawned by emitter `0055c200`.

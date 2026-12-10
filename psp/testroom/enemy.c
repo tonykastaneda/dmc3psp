@@ -7832,7 +7832,8 @@ static void lady_hit_glue(HitKind kind) {
  * the hand plays [28]:0 on its own 18-bone rig at the native floor transform. The cross and the bomb play the game's effects (em037 [10], NFX_JESTER): the cross V0x3f9 once
  * and V0x3f8 looping on its frame (0054d610: at him, facing Dante turned 45 degrees, turning with it), V0x3fa as it
  * ends (0054dc70); the bomb as it goes off: V0x417, the blast (0054e710: P486-P489 with it), and V0x41c (0054edc0: P531
- * and E1616); the P particles are pfx.c's. Stand-in: the trap's warning ring is motes. */
+ * and E1616); the P particles are pfx.c's. The trap has no effect of its own (its hand, 0054caa0 / 0054ce50, and its emitter,
+ * 0055c200, spawn none): its fade-in is the warning. */
 #include "jester_props_runtime.h"
 static Motion jester_hand_motion;
 int jester_projectiles_init(void) {
@@ -7922,10 +7923,9 @@ static void jester_prop_draw(int which, const float pos[3], float yaw, float pit
     sceGuEnable(GU_BLEND);
 }
 void jester_projectiles_draw(const JesterProjectiles *w) {
-    static const float still[3] = {0.0f, 0.0f, 0.0f};
     static int cross_fx, bomb_phase[JESTER_SHOTS];
     static float cross_at[3], cross_yaw;
-    int i, k;
+    int i;
     /* The cross: its effects while it's out, V0x3fa where it was as it ends. */
     if (w->emitting && w->kind == 2) {
         memcpy(cross_at, w->cross, sizeof cross_at);
@@ -7959,11 +7959,6 @@ void jester_projectiles_draw(const JesterProjectiles *w) {
             /* 0054d080/0054d0e0/0054d120: fade to 128 by 12/tick, hold
              * 51 ticks, fade out. Geometry remains animated at its native floor. */
             jester_prop_draw(JESTER_PROP_HAND, p->pos, p->yaw, -1.5707963f, 0.0f, p->animation);
-            if (p->age <= 55.0f)
-                for (k = 0; k < 8; ++k) {
-                    float a = (float)k * 0.7853982f, at[3] = {p->pos[0] + sinf(a) * 75.0f, p->pos[1] + 5.0f, p->pos[2] + cosf(a) * 75.0f};
-                    fx_mote(at, still, 70.0f, 70.0f, 0.06f, 0xffa0f0ffu);
-                }
         }
     }
 }

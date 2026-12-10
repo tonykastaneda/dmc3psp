@@ -70,8 +70,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Shadows**: the Jester, Agni & Rudra, the Arachne, Beowulf and Lady cast their own SHW hulls (`gen_enemy_shadows.py`),
   dropped straight down as Dante's are (the light's direction and the volume draw are estimates). Kinds without SHW
   data in their files keep the round shadow, sized by eye [estimates]; props have none. `enemy.c` shadow_radius.
-- **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (the Jester's
-  trap ring, Geryon's missiles, Cerberus's unported
+- **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (Geryon's missiles, Cerberus's unported
   particle programs). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
 - **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): fake sprite layers face the camera; the
   sheet's top taken as a sprite's top; Line02 (three records on the disc) isn't ported. The 0x41 blend (two passes)
@@ -126,7 +125,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Soul Eater**: dodge action 16 uses the port's gun move classification for Dante's state 0x11. DT drain conversion
   (1000 units per rune) is inferred.
   `enemy.c` soul_*.
-- **Jester**: all three encounters and his second set run. His throws are taken to end on the floor (+0x4818) [inferred], the second set's room flag is absent, and the bomb stays rigid with estimated tumbling. The hand trap plays its native motion and opacity envelope, the cross and bomb play the game's effects (the bomb's with its P particles), and the trap's ring is motes. Ordinary E&I stun uses the native raw 10 x 1.75. G0x1c8 belongs to a separate player-weapon actor, not his hand (ENEMY_SPECS E). `enemy.c` The Jester, `jester.c`, PortJobs.
+- **Jester**: all three encounters and his second set run. His throws are taken to end on the floor (+0x4818) [inferred], the second set's room flag is absent, and the bomb stays rigid with estimated tumbling. The hand trap plays its native motion and opacity envelope, the cross and bomb play the game's effects (the bomb's with its P particles); the trap has none of its own, as in the game. Ordinary E&I stun uses the native raw 10 x 1.75. G0x1c8 belongs to a separate player-weapon actor, not his hand (ENEMY_SPECS E). `enemy.c` The Jester, `jester.c`, PortJobs.
 - **Agni & Rudra**: the opening (state 64) is ported; Rudra's 60-frame delay reads +0x2ee0 as his place in the pair
   (inference); they wait as statues (ar71 / ar72) where the game starts them in state 1 at y 100 (the cutscene's) and
   wake within 900, when struck or after 600 frames [estimate]. The pedestal climb, the guard and the hops are the game's; stand-ins: a blow's "Dante's +5 is 0-2" (a
