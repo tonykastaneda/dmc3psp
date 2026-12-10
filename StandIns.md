@@ -184,7 +184,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   stone boxes, don't stop Dante). `wagon.c`,
   `mission11.c`.
 - **Mission 12**: Mission Clear handling of start 1 [approximation]. `mission12.c`.
-- **Mission 13**: 216 is a static 8 × 4 m deck (the ride doesn't move); Dante leaves 216 at 239 start 1; 201's bridge
+- **Mission 13**: 216's wagon is a flat deck the size of its set's box (10 × 5 m) while the track turns past it; the ride ends on 239's wagon, standing at the station with a deck of its own, at start 2 (the script's start 3 is out on the line; its arrival isn't run); 201's bridge
   isn't turned by item 50; Quicksilver laid as a glow at start 2.
 - **Mission 14**: the adjudicator is the game's (Beowulf and style rank C; the stand-ins above). Hell's
   Highway uses its original trigger areas and panel boxes. Panel travel is linear, and panels that open after the

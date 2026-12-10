@@ -2,13 +2,14 @@
 
 #include "geryon_boss.h"
 
-/* 216's script (EventTbl12): after the waves (groups 2, 3, 4) the ride ends with goto_room 239, start 3. Starts 2
- * and 3 are on the wagon, a gimmick with no collision of its own in 239; the port puts him on the platform it
- * stops by, start 1 [approximation]. */
+/* 216's script (EventTbl12): after the waves (groups 2, 3, 4) the ride ends with goto_room 239, start 3. Start 3
+ * (12913, 1527, 3242) is out on the line, where the wagon comes in from; the port has the wagon (STAY 100) standing
+ * at the station, with a deck of its own (tools/prepare_stage.py), so he's set down on it there, start 2
+ * [approximation: the wagon's arrival isn't run]. */
 int m12_room_done(int room, int *next_room, int *start) {
     if (room != 216) return 0;
     *next_room = 239;
-    *start = 1;
+    *start = 2;
     return 1;
 }
 

@@ -392,9 +392,10 @@ Quicksilver (item 34), door 1 and demo 35, Mission Clear.
 
 **In the port** (`tools/gen_rooms.py` Mission 12, `psp/testroom/mission12.c`, `docs/GERYON_SPEC.md`): the route
 above, start to Mission Clear.
-- 216 has no floor of its own (the wagon is a gimmick over a backdrop): `prepare_stage.py` gives it an 8 x 4 m deck
-  at its start, and the ride doesn't move. Its waves cleared, Dante goes on to 239 at **start 1** (starts 2 and 3
-  are on the wagon, which has no collision in 239) [approximation].
+- 216 has no floor of its own (the wagon is a gimmick over a backdrop): `prepare_stage.py` gives it a deck the size
+  of STAY 4's box (10 x 5 m) at its start, while the track turns past (`wagon.c`). Its waves cleared, Dante goes on to
+  239 at **start 2**, on the wagon at the station (STAY 100, given a 10 x 4 m deck at 1525 by `prepare_stage.py`); the
+  script's start 3 is out on the line where the wagon comes in, and that arrival isn't run [approximation].
 - 240's wagon is a box door into 216 (EXTRA_DOORS).
 - 448: the Jester, his second encounter (room script op ROOM_OP_PARAM carries the encounter to him); his second
   set of moves below 2500 isn't ported (docs/ENEMY_SPECS.md E).

@@ -596,6 +596,13 @@ def main() -> None:
     door_boxes = [tuple(map(float, m)) for m in re.findall(
         r"^BoxIn\s+\S+\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)",
         stage_data[0].decode("latin1").replace("\r", ""), re.M)]
+    # 239's wagon (STAY 100, model 2, x 2450-3575, z 2925-3575) is a gimmick with no floor of its own: a deck the size
+    # of its box (10 m x 4 m) at its starts' height (1525), so the ride back from 216 can set him down on it.
+    if args.slot == 668 and not args.scm:
+        x0, x1, z0, z1, y = 3012.0 - 500.0, 3012.0 + 500.0, 3250.0 - 200.0, 3250.0 + 200.0, 1525.0
+        deck = [(x0, y, z0, x1, y, z0, x1, y, z1), (x0, y, z0, x1, y, z1, x0, y, z1)]
+        floor += deck
+        hit_floors += [d + (0.0, 1.0, 0.0, -y) for d in deck]
     # Rooms whose open edges he's meant to drop from though no floor shows right under them: 114 Heavenrise
     # Chamber's balconies over its shaft (the walkthrough: "drop down to the ground level").
     edge_walls = [] if args.scm or args.slot in NO_EDGE_WALL_SLOTS else open_edge_walls(hit_floors, hit_walls, floor, door_boxes)
@@ -604,8 +611,8 @@ def main() -> None:
         floor = [t[:9] for t in hit_floors]
     if not floor:
         # A room with no floor of its own (216, the Temperance Wagon's ride: the wagon is a gimmick over a backdrop):
-        # the wagon's deck where the room's start is, 8 m x 4 m [approximation: the ride doesn't move].
-        x0, x1, z0, z1, y = sx - 400.0, sx + 400.0, sz - 200.0, sz + 200.0, sy
+        # the wagon's deck where the room's start is, the size of its set's box (STAY 4: 10 m x 5 m).
+        x0, x1, z0, z1, y = sx - 500.0, sx + 500.0, sz - 250.0, sz + 250.0, sy
         floor = [(x0, y, z0, x1, y, z0, x1, y, z1), (x0, y, z0, x1, y, z1, x0, y, z1)]
         hit_floors = [f + (0.0, 1.0, 0.0, -y) for f in floor]
         print(f"{name}: no floor; the wagon's deck at ({sx:.0f}, {sy:.0f}, {sz:.0f})")
