@@ -26,6 +26,7 @@ void stage_set_sky_unfog(int on);
 /* A cutscene: stage triangles reaching behind the near plane are dropped, as the PS2 does (near_clip.h). */
 void stage_set_near_cull(int on);
 void stage_test_sky_off(int off);
+int stage_chunk_total(void);       /* the stage's chunks, all culled each draw */
 int stage_last_chunks_drawn(void);  /* chunks that passed culling last draw */
 /* Highest floor at (x, z) that is no higher than y + step; returns 0 and
  * leaves *out untouched if there is no floor below. */

@@ -159,12 +159,13 @@ static unsigned int *capture_buffer;
 typedef struct {
     unsigned int frames, missed, gap_max;
     unsigned int update_sum, update_max, skin_sum, skin_max;
-    unsigned int draw_sum, draw_max, gpu_sum, gpu_max, chunks_sum;
+    unsigned int draw_sum, draw_max, gpu_sum, gpu_max, chunks_sum, stage_sum;
 } PerfSecond;
 static PerfSecond perf_log[PERF_SECONDS];
 static int perf_count;
 static unsigned int perf_gpu_us;   /* sceGuSync wait in the last render_scene */
 static unsigned int perf_draw_us;  /* display list build in the last render_scene */
+static unsigned int perf_stage_us; /* of which stage_draw (culling and the stage's draws) */
 
 /* Tests: the frame's update by section (0 mission_update, 1 combat, 2 player, 3 enemies, 4 nfx, 5 fx, 6 orbs, 7 music,
  * 8 a room script's spawn, 9 the credits street): total, worst and frames over 4 ms, in the FOCUS log's "upd" line.
@@ -186,6 +187,7 @@ static void perf_add(unsigned int gap, unsigned int update, unsigned int skin) {
     p->draw_sum += perf_draw_us; if (perf_draw_us > p->draw_max) p->draw_max = perf_draw_us;
     p->gpu_sum += perf_gpu_us; if (perf_gpu_us > p->gpu_max) p->gpu_max = perf_gpu_us;
     if (stage_loaded()) p->chunks_sum += (unsigned int)stage_last_chunks_drawn();
+    p->stage_sum += perf_stage_us;
 }
 static Pose pose;
 static int blob_shadow;   /* tests: "blobshadow 1" draws his round shadow, not the hulls (shadow.c) */
@@ -1197,13 +1199,14 @@ static void perf_write(void) {
     path_in_game_dir(path, sizeof(path), "PERF.TXT");
     f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "sec frames missed gap_max | update avg/max | skin avg/max | draw avg/max | gpu avg/max (us) | chunks\n");
+    fprintf(f, "sec frames missed gap_max | update avg/max | skin avg/max | draw avg/max | gpu avg/max (us) | chunks | stage us / chunks tested\n");
     for (i = 0; i < perf_count; ++i) {
         const PerfSecond *p = &perf_log[i];
         unsigned int n = p->frames ? p->frames : 1;
-        fprintf(f, "%3d %3u %3u %6u | %5u %6u | %5u %6u | %5u %6u | %5u %6u | %4u\n", i + 1, p->frames, p->missed,
+        fprintf(f, "%3d %3u %3u %6u | %5u %6u | %5u %6u | %5u %6u | %5u %6u | %4u | %5u %5d\n", i + 1, p->frames, p->missed,
                 p->gap_max, p->update_sum / n, p->update_max, p->skin_sum / n, p->skin_max,
-                p->draw_sum / n, p->draw_max, p->gpu_sum / n, p->gpu_max, p->chunks_sum / n);
+                p->draw_sum / n, p->draw_max, p->gpu_sum / n, p->gpu_max, p->chunks_sum / n, p->stage_sum / n,
+                stage_chunk_total());
     }
     fclose(f);
 }
@@ -1704,7 +1707,9 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
     sceGuDisable(GU_LIGHTING);
     sceGuDisable(GU_ALPHA_TEST);
     if (stage_loaded()) {
+        unsigned int stage_t0 = sceKernelGetSystemTimeLow();
         if (!bench_no_stage) stage_draw();
+        perf_stage_us = sceKernelGetSystemTimeLow() - stage_t0;
         mission_gimmicks_draw();
     {
         /* The real game's soft shadow: on the floor under him, fading as he rises. */

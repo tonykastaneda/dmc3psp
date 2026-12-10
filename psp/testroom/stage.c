@@ -290,25 +290,45 @@ static void to_clip(const float p[3], float out[4]) {
     out[3] = m->x.w * e[0] + m->y.w * e[1] + m->z.w * e[2] + m->w.w * e[3];
 }
 
-/* 1 if the box is entirely outside one side of the view (or behind the eye). */
-static int chunk_hidden(const Chunk *c) {
-    int out_l = 0, out_r = 0, out_b = 0, out_t = 0, out_n = 0, i;
-    for (i = 0; i < 8; ++i) {
-        float p[3], q[4];
-        p[0] = (i & 1) ? c->max[0] : c->min[0];
-        p[1] = (i & 2) ? c->max[1] : c->min[1];
-        p[2] = (i & 4) ? c->max[2] : c->min[2];
-        to_clip(p, q);
-        out_l += q[0] < -q[3];
-        out_r += q[0] > q[3];
-        out_b += q[1] < -q[3];
-        out_t += q[1] > q[3];
-        out_n += q[3] <= 0.0f;
+/* The view's sides and the eye as planes in world space (a x + b y + c z + d >= 0 inside): w + x, w - x, w + y,
+ * w - y and w of to_clip's clip coordinates, set by cull_planes_set each draw. */
+static float cull_planes[5][4];
+
+static void cull_planes_set(void) {
+    float clip[4][4];   /* clip[r] = to_clip's row r: the coefficients of x, y, z and the constant */
+    const float o[3] = {0.0f, 0.0f, 0.0f}, ax[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    float q0[4], q[4];
+    int r, k;
+    to_clip(o, q0);
+    for (r = 0; r < 4; ++r) clip[r][3] = q0[r];
+    for (k = 0; k < 3; ++k) {
+        to_clip(ax[k], q);
+        for (r = 0; r < 4; ++r) clip[r][k] = q[r] - q0[r];
     }
-    return out_l == 8 || out_r == 8 || out_b == 8 || out_t == 8 || out_n == 8;
+    for (k = 0; k < 4; ++k) {
+        cull_planes[0][k] = clip[3][k] + clip[0][k];
+        cull_planes[1][k] = clip[3][k] - clip[0][k];
+        cull_planes[2][k] = clip[3][k] + clip[1][k];
+        cull_planes[3][k] = clip[3][k] - clip[1][k];
+        cull_planes[4][k] = clip[3][k];
+    }
+}
+
+/* 1 if the box is entirely outside one side of the view (or behind the eye): its corner deepest inside that plane is
+ * still outside it. The same answer as testing all eight corners against each plane, at a fraction of the cost. */
+static int chunk_hidden(const Chunk *c) {
+    int i;
+    for (i = 0; i < 5; ++i) {
+        const float *p = cull_planes[i];
+        float best = p[3] + p[0] * (p[0] > 0.0f ? c->max[0] : c->min[0]) + p[1] * (p[1] > 0.0f ? c->max[1] : c->min[1])
+                   + p[2] * (p[2] > 0.0f ? c->max[2] : c->min[2]);
+        if (i == 4 ? best <= 0.0f : best < 0.0f) return 1;
+    }
+    return 0;
 }
 
 int stage_last_chunks_drawn(void) { return stage_chunks_drawn; }
+int stage_chunk_total(void) { return header ? (int)chunk_total : 0; }
 static int stage_double, sky_off, sky_unfog;
 void stage_test_sky_off(int off) { sky_off = off; }   /* tests: "nosky 1", the sky pass's cost */
 void stage_set_double(int on) { stage_double = on; }
@@ -333,6 +353,7 @@ void stage_draw(void) {
     sceGumMatrixMode(GU_PROJECTION);
     sceGumStoreMatrix(&cull_proj);
     stage_chunks_drawn = 0;
+    cull_planes_set();
     for (i = 0; i < chunk_total; ++i) chunk_visible[i] = !chunk_hidden(&chunks[i]);
 
     sceGumMatrixMode(GU_MODEL);
