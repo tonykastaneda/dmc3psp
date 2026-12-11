@@ -180,8 +180,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (game +4, +0x10, vfunc +0x1c); the barrier's effect (vfunc +0x114: "no damage" by the walkthrough); 124's switches'
   and wall's places; the pillars' and stair's rise eased (their Hermite keys aren't sampled) and the camera's length
   before 111 rises [estimate]; messages, cameras and demos 15 / 321.
-- **Mission 7**: 114's jump pads' arc; 105's hanging ball (CStageSetHang decoded: its drop, 1320-frame clock, 1200 HP and five shell stages; stand-ins: its
-  EFM model as blocks, its swing a damped pendulum, the switch lit again to restart it [inferred]); 127's door
+- **Mission 7**: 114's jump pads' arc; 105's hanging ball (CStageSetHang decoded: its drop, 1320-frame clock, 1200 HP and five shell stages, drawn from its own EFM
+  model and chain, SET 200's model 3, as Mission 16's 146; stand-ins: its swing a damped pendulum, the switch lit again to restart it [inferred]); 127's door
   into 114 lands on the ground floor; the rooms' STE effects are read only for 144's rain.
 - **Mission 9**: 203's light beam runs CStageSetCrystal's layout 0 (crystals drawn from the room's own models, set_models.c; the beam is the game's V0x17d / V0x17e); 205's / 207's bladed
   pillars' 700 damage [estimate] (their blades turn by their models' own motion);

@@ -4193,7 +4193,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
         setm_hang_load(0, 0);
         free(hang_file);
         hang_file = 0;
-        if (mission_mode && mission_choice.mission == 16 && (n == 146 || n == 109)) {
+        if (mission_mode && ((mission_choice.mission == 16 && (n == 146 || n == 109)) || (mission_choice.mission == 7 && n == 105))) {
             char name[32], path[320];
             SceUID fd;
             snprintf(name, sizeof name, "SETM_HANG_%d.BIN", n);

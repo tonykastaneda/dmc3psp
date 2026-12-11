@@ -30,7 +30,7 @@ COLOURS = {0: (0x80, 0, 0), 1: (0x60, 0x80, 0x90), 2: (0xa0, 0x40, 0x10), 3: (0x
 FLAME_JOINTS = (5, 6, 4, 7, 3, 2, 8)   # FUN_00467500's cascade, first to last; rank r lights the last r
 
 
-HANG_MODELS = {146: 0, 109: 1}   # CStageSetHang / Hang2's EFM (the set's "model")
+HANG_MODELS = {146: 0, 109: 1, 105: 3}   # CStageSetHang / Hang2's EFM (the set's "model"); 105 is Mission 7's SET 200 HANG
 HANG_LINK_STEP = 150.0           # the rest pose's links, 150 apart
 
 
@@ -195,8 +195,8 @@ def main():
                 crystal_rows.append((number, row))
             if number in HANG_MODELS:
                 link, stages, top = hang_parts(props[10 * HANG_MODELS[number]])
-                # only 146's ball wears (CStageSetHang); Hang2's stay whole, the one mesh stored once
-                balls = [batches_of(t, texture_of) for t in stages] if number == 146 else [batches_of(stages[0], texture_of)] * 5
+                # only 146's and 105's balls wear (CStageSetHang); Hang2's stay whole, the one mesh stored once
+                balls = [batches_of(t, texture_of) for t in stages] if number in (146, 105) else [batches_of(stages[0], texture_of)] * 5
                 hangs.append((number, [batches_of(link, texture_of)] + balls, top))
             for model, rank, weapon, pos, rot, set_number, item in combo_fields(game):
                 data = props[10 * model] if 10 * model < len(props) else b""

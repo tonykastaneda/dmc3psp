@@ -7,6 +7,7 @@
 #include "gimmick_models.h"
 #include "fx.h"
 #include "enemy.h"
+#include "set_models.h"
 
 /* Room 105, from EventTbl07: gimmick_bind_flag 100 (the crest switch) -> 35; with flag 35 set and 38 clear, flag
  * 36 (the ball, HANG 200, starts) and 38; flag 37 (its shell broken) -> flag 4, the key item's stay (400/401) and
@@ -20,7 +21,7 @@
  * that and pushes it by damage / 15 along the blow, plays 0x3d; gun hits only spark (0x95). Its shell shows one of
  * five stages by what's left (over 1000 / 800 / 600 / 400 / 200, 0x5b62a0); under 0 it breaks (FUN_00396740: flag 37,
  * 0x3e) and rises away; risen, its switch must be struck again (as spheres.c's, Mission 16's decoded CStageSetHang).
- * Stand-ins: the ball's EFM model (blocks), its swing a plain pendulum (spheres.c holds the chain's length as the
+ * Stand-ins: its swing a plain pendulum (spheres.c holds the chain's length as the
  * game does), the blow's own damage; the switch lights after SWITCH_HITS hits. */
 #include "sfx.h"
 #define SWITCH_HITS 8
@@ -197,10 +198,12 @@ void m7_draw(void) {
     box(sw_at[0], sw_at[1] - 25.0f, sw_at[1] + 25.0f, sw_at[2], 25.0f, switch_lit ? 0xff3050ffu : 0xff606870u,
         switch_lit ? 0xff2030c0u : 0xff404850u);
     if (ball_drop <= 0.0f || ball_broken) return;
-    /* ...and the ball: a blue core in its grey shell pieces (fewer by its stage), on its chain from the ceiling. */
+    /* ...and the ball: its own EFM (SETM_HANG_105.BIN, set_models.c, worn by its stage as FUN_00395ac0 shows it) on
+     * its chain from its root; without the file, a blue core in grey shell pieces. */
     {
         float at[3];
         ball_where(at);
+        if (setm_hang_draw(stage_of(ball_hp), ball_root, at)) return;
         y = at[1];
         box(at[0], y + BALL_R, BALL_TOP, at[2], 6.0f, 0xff404040u, 0xff303030u);
         box(at[0], y - 60.0f, y + 60.0f, at[2], 60.0f, 0xffff6020u, 0xffc04010u);
