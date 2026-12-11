@@ -215,6 +215,35 @@ def gate_parts(game_text, pnst):
         k += 1
     return out
 
+# Mission 18's bingo board (403's BINGO set, CStageSetBingo): its SCM's objects 0-1 are the board, 2-10 the nine
+# cells' lights and 11-22 the twelve links' (0x5dfd94 / 0x5dfd60; flags 0x4000, shown by FUN_001a1fc0 as they light).
+BINGO_TAG = 272   # + 0-8 the cells, + 9-20 the links (403 has no spinning parts: SPIN_TAG's range is free there)
+
+
+def bingo_parts(game_text, pnst):
+    """[(set, "BINGO", tag, [(tri, texture)])]: the board baked (tag 0), each cell and link light under its tag."""
+    found = models(pnst)
+    out = []
+    for s in parse_game(game_text):
+        if s["kind"] != "BINGO" or s["model"] is None or found.get(s["model"], b"")[:4] != b"SCM ":
+            continue
+        r, p = _rotation(s["rot"]), s["pos"]
+        parts = {}
+        for k, obj in enumerate(parse_scm(found[s["model"]], True)["objects"]):
+            tag = 0 if k < 2 else BINGO_TAG + k - 2 if k <= 22 else 0
+            for m in obj["submeshes"]:
+                for f in m["faces"]:
+                    vs = []
+                    for i in f:
+                        v = m["positions"][i]
+                        vs.append((p[0] + r[0][0] * v[0] + r[0][1] * v[1] + r[0][2] * v[2],
+                                   p[1] + r[1][0] * v[0] + r[1][1] * v[1] + r[1][2] * v[2],
+                                   p[2] + r[2][0] * v[0] + r[2][1] * v[1] + r[2][2] * v[2]) + tuple(m["uvs"][i]) + tuple(m["colors"][i]))
+                    parts.setdefault(tag, []).append((tuple(vs), m["texture"]))
+        out.extend((s, "BINGO", tag, tris) for tag, tris in sorted(parts.items()))
+    return out
+
+
 def breakables(game_text, pnst):
     """The breakables in order: [(number from 1, set, centre (x, y, z), radius, height)] from the placed model's
     bounds. Number n is the group prepare_stage.py tags the prop's triangles with."""

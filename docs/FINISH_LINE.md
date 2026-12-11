@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (5 of 22)
+## Must fix (6 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -16,7 +16,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 3. Style meter: the taunts' and evades' points (FUN_00340dc0's callers), and the taunt by rank (2:0-2:3).
 - [x] 4. Mission 7: 105's hanging ball drawn from its own EFM model and chain (as Mission 16's spheres now are).
 - [x] 5. Mission 13: 201's bridge turned by item 50; Quicksilver given as the script gives it (no pickup in the game).
-- [ ] 6. Mission 18: the bingo board drawn lit.
+- [x] 6. Mission 18: the bingo board drawn lit.
 - [ ] 7. Mission 19: the hourglass's own HUD and turn; the groups it brings back.
 - [ ] 8. Mission 6: 124's switches' flames turning blue.
 - [ ] 9. Mission 3: the unlock camera event.

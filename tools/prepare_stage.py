@@ -701,6 +701,7 @@ def main() -> None:
         for tag, pivot, rate, tris in spin_parts:
             gim_batches.append((None, "SPIN", tag, tris))
         gim_batches.extend(gimmicks.gate_parts(game_text, stage[5]))   # the Netherworld's mirrors
+        gim_batches.extend(gimmicks.bingo_parts(game_text, stage[5]))   # 403's bingo board
         needle = gimmicks.needle_model(game_text, stage[5])
         if needle:
             gim_batches.append((None, "NEEDLE", gimmicks.NEEDLE_TAG, needle))
