@@ -3,13 +3,18 @@
  * (FUN_004845c0), for each of actions 1000, 1001 and 1002; 1003 calls them back. A coffin (update FUN_00484ec0)
  * flies through four timed turns and a final descent. After it reaches 100 cm below the floor, it
  * makes its selected summon 110 cm above itself while the encounter population is under its limit.
- * A hit in flight breaks it in the original.
+ * Its one effect is V0x1b7 (the Hells' pack), made on its first frame and riding its frame (+0xbb0; freed with
+ * it). Landed, it makes no burst: it flies on for 60 frames (+0xb58, state 10 at 60) while FUN_001a28d0 starts a
+ * 60-frame colour change of its model (mode 10, a colour the game keeps in memory, not on the disc), then is
+ * freed. A hit doesn't break it: its hit method is the base one (0x259cc0), which only hands the hit to +0x118,
+ * which the coffin never sets, and its update has no damage state.
  * The release starts above the owner's root [approximation: its companion model's matrix].
  * The ordinary spawn path sets the summon on the sampled floor. The EFM is drawn in its rest pose. */
 #define COFFIN_MAX 12
+#define COFFIN_FADE 60.0f
 typedef struct {
-    int active, summon, phase, first;
-    float pos[3], age, pitch, yaw, sound_time;
+    int active, summon, phase, first, fx;
+    float pos[3], age, pitch, yaw, sound_time, landed;   /* landed: frames since it reached its depth, -1 before */
 } GreedCoffin;
 
 static GreedCoffin coffins[COFFIN_MAX];
@@ -44,8 +49,10 @@ static void coffin_throw(int first) {
             .summon = greed_summon_kind(e->greed_summon_mode),
             .pos = {e->pos[0], e->pos[1] + 150.0f, e->pos[2]},
             .pitch = -14563.0f,
+            .landed = -1.0f,
         };
         c->yaw = floorf(ai_unit() * 65536.0f + 0.5f);
+        c->fx = nfx_spawn(NFX_HELLS, 0x1b7, c->pos, c->yaw * (2.0f * PI / 65536.0f), 1);   /* FUN_00484ec0's +0xbb0 */
         if (first) enemy_sound(0x4e);  /* FUN_00484910, first coffin only */
         return;
     }
@@ -93,11 +100,24 @@ static void coffins_update(float f) {
                 sfx_enemy(enemy_sound_bank(ENEMY_GREED), 0x4f);  /* FUN_00484ec0 */
             }
         }
+        if (c->landed >= 0.0f) {
+            /* Landed: on at 3 a frame along its heading for 60 frames as its model fades, then freed. */
+            c->pos[1] -= sinf(c->pitch * turn) * 3.0f * f;
+            c->pos[0] += sinf(c->yaw * turn) * 3.0f * f;
+            c->pos[2] += cosf(c->yaw * turn) * 3.0f * f;
+            if (c->fx) nfx_move(c->fx, c->pos, c->yaw * turn);
+            if ((c->landed += f) >= COFFIN_FADE) {
+                c->active = 0;
+                if (c->fx) { nfx_kill(c->fx); c->fx = 0; }
+            }
+            continue;
+        }
         c->pitch += pitch_rate[c->phase] * f;
         c->yaw += yaw_rate[c->phase] * f;
         c->pos[1] -= sinf(c->pitch * turn) * 5.0f * f;
         c->pos[0] += sinf(c->yaw * turn) * speed[c->phase] * f;
         c->pos[2] += cosf(c->yaw * turn) * speed[c->phase] * f;
+        if (c->fx) nfx_move(c->fx, c->pos, c->yaw * turn);
         c->age += f;
         if (c->phase < 4) {
             if (c->age > 40.0f) {
@@ -108,9 +128,8 @@ static void coffins_update(float f) {
         } else if (floor_under(c->pos[0], c->pos[1], c->pos[2], &ground) && c->pos[1] < ground - 100.0f) {
             float spawn_y = spawn_search_y;
             int alive = enemy_alive_count();
-            c->active = 0;
+            c->landed = 0.0f;   /* no burst: it flies on and fades (above) */
             giga_note("greed_floor", (int)ground, c->pos[1] - ground);
-            fx_explosion((float[]){c->pos[0], ground, c->pos[2]});
             enemy_spawn_height(c->pos[1] + 110.0f);
             if (alive < greed_summon_limit && enemy_add_kind(c->summon, c->pos[0], c->pos[2]))
                 giga_note("greed_summon", c->summon, (float)(alive + 1));
@@ -120,10 +139,13 @@ static void coffins_update(float f) {
         } else if (c->age > 600.0f) {
             /* A flight entirely outside the port's floor polygons can never land. */
             c->active = 0;
+            if (c->fx) { nfx_kill(c->fx); c->fx = 0; }
         }
     }
 }
 static void coffins_reset(void) {
+    int i;
+    for (i = 0; i < COFFIN_MAX; ++i) if (coffins[i].active && coffins[i].fx) nfx_kill(coffins[i].fx);
     memset(coffins, 0, sizeof coffins);
 }
 
@@ -146,6 +168,10 @@ static void coffins_draw(void) {
             sceGuTexImage(0, tex->width, tex->height, tex->width, tex->rgba + 1024);
             sceGuTexFlush();
             drawing = 1;
+        }
+        {   /* landed: its model's 60-frame colour change (FUN_001a28d0 mode 10) as a fade out [its colour isn't on the disc] */
+            float k = c->landed >= 0.0f ? 1.0f - c->landed / COFFIN_FADE : 1.0f;
+            sceGuColor(((unsigned int)(fmaxf(0.0f, k) * 255.0f) << 24) | 0x00ffffffu);
         }
         sceGumPushMatrix();
         sceGumLoadIdentity();

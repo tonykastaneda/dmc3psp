@@ -424,8 +424,8 @@ def main():
     summary.append(write_bank(lines, 29, records(read(870)), (487,), ()))
     # 30 the brothers' sword flashes (FUN_003ac670), from room 121's effects. Both rematches carry these too.
     summary.append(write_bank(lines, 30, records(read(410)), (0x3b3, 0x3b4), ()))
-    # 31 em000 [41]: Wrath's detonation.
-    summary.append(write_bank(lines, 31, records(pac_list(read(117))[41]), (0x54,), ()))
+    # 31 em000 [41]: Wrath's detonation; V0x1b7, a Hell Greed's coffin in flight (CEm005Shl01, FUN_00484ec0 +0xbb0).
+    summary.append(write_bank(lines, 31, records(pac_list(read(117))[41]), (0x54, 0x1b7), ()))
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "native_fx_runtime.h").write_text("\n".join(lines) + "\n", encoding="ascii")
     # The blade trails' models (docs/NATIVE_FX.md "Blade trails"): M34 (Dante's pack), M30 / M31 (A&R's), 33 bones in a

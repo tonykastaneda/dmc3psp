@@ -333,7 +333,11 @@ From the class set-ups and the factory table, decoded in `docs/ENEMY_SPECS.md`:
   stages and then flies down until 100 cm below the floor (`00484ec0`). Its starting point and
   airborne spawn use the port's approximation of the companion matrix and floor placement.
   The additive coffin mesh and texture are em000 [23] and [32]. Bone motion and UV scrolling
-  are pending, along with the separate V0x1b7 element that follows it.
+  are pending. V0x1b7 (em000 [41], the port's bank 31) is made on its first frame and rides it
+  (+0xbb0) until it's freed. Landed (summon made), it makes no burst: it flies on at 3 a frame for
+  60 frames while FUN_001a28d0 changes its model's colour (mode 10, its colour a value in memory, not
+  on the disc), then it's freed. A hit doesn't break it: its hit method is the base one (0x259cc0),
+  which only passes the hit to +0x118, never set for a coffin.
   Bank 0 plays 0x4d before release, 0x4e when the first coffin is made and 0x4f every 70 frames
   for that coffin. The latter cue's record has zero volume on the disc.
 - **Hell Wrath:** plan 26 runs script 53 and turns toward Dante. A full gauge picks list 0 or 1 at

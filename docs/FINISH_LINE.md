@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (10 of 22)
+## Must fix (11 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -25,7 +25,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       event's door_unlock opens the seal (as 203's, with its end crystal's flag 34).
 - [x] 10. Mission 9 and the adjudicators: beaten, the statue goes as its model is hidden, with V0x230 / V0x22f and sound
        0x45 (FUN_004679a0), not an explosion; 206's rifle is STAY 500's own model and glint (G 100), hidden once taken.
-- [ ] 11. Hell Greeds: their coffins break on a hit; the landing burst.
+- [x] 11. Hell Greeds: a hit doesn't break a coffin in the game (base hit method, no damage state) and landing makes
+       no burst: it flies on 60 frames fading, with its own V0x1b7 riding it throughout.
 - [ ] 12. Fallen: the higher-rank spear throw (action 0x16).
 - [ ] 13. Beowulf: his feathers' burst drawn.
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes).
