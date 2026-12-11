@@ -79,6 +79,7 @@ ITEM_PRICES = 0x5DB680    # in SLUS_213.61: 8 items x 8 prices, rising with each
 ITEM_MAX_HELD, ITEM_MAX_BUYS = 0x61A868, 0x61A870   # s8 each: how many can be held, and bought (< 1: no limit)
 # The pause menu's Status (CUIDStatusIndex): laid out like Customize, its Item page is the item shop's screen.
 STATUS = 2637
+GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS)
 IMAGES += [
     # Chunk 6's second quad is a rotated brush stroke, which a box of its corners can't draw.
@@ -122,6 +123,13 @@ GROUPS = [
     ("GROUP_STATUS_LABELS", STATUS, 2, True),
     ("GROUP_STATUS_BOX", STATUS, 4, True),
     ("GROUP_STATUS_BARS", STATUS, 8, True),
+    # The Game Over screen (CUIDGoldOrb: FUN_001afd50 id 0x125 = id293, through FUN_004392b0's table 0x5c6f70 slot
+    # 1708 in English, 1709 in Gold Orb mode). 0: the dark wash, then two digits of the orbs held (bottom right); 2: the
+    # Yellow Orb's face, its name, the small orb by the count, the face again; 4: REBIRTH, CONTINUE, RESTART THE
+    # MISSION, END, then each one's YES and NO (in that order).
+    ("GROUP_GAMEOVER_COUNT", GAMEOVER, 0, True),
+    ("GROUP_GAMEOVER_ORB", GAMEOVER, 2, True),
+    ("GROUP_GAMEOVER_WORDS", GAMEOVER, 4, True),
 ]
 
 

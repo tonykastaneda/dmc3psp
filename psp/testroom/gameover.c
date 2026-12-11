@@ -1,11 +1,11 @@
 /* The Game Over prompt and menu (gameover.h). Layout and timing are measured off PCSX2's screen (Mission 2's street,
  * the 100% save, three Yellow Orbs): the orb's face at the screen's middle, a fifth of its height, "REBIRTH YES NO"
- * under it, the orbs held at the bottom right; the menu's three rows left of the middle. The lettering is the port's
- * menu font (the menus' labels are, menu.c), not the game's own art for these words, which isn't located yet. The
- * Game Over object the game's task factory makes (FUN_0023ef80 case 9: vtable 0x6078d0, update FUN_00359120 ->
- * FUN_003591b0 / FUN_00359380) plays GameOver.sfd (the movie table 0x58e1f0, entry 3; 4-7 the other languages) and
- * loops it until it's told continue (1) or quit (-1); the port has no conversion of that movie, so End goes straight
- * to the menus [the movie isn't shown]. */
+ * under it, the orbs held at the bottom right; the menu's three rows left of the middle. The art, its lettering and
+ * its places are the game's own: CUIDGoldOrb (vtable 0x6156b0) loads id293 (FUN_001afd50 -> FUN_004392b0's table
+ * 0x5c6f70: slot 1708, 1709 in Gold Orb mode), menu.c's GROUP_GAMEOVER_*. The Game Over object the game's task
+ * factory makes (FUN_0023ef80 case 9: vtable 0x6078d0, update FUN_00359120 -> FUN_003591b0 / FUN_00359380) plays
+ * GameOver.sfd (the movie table 0x58e1f0, entry 3; 4-7 the other languages; MDATA1 entry 2), START skipping it:
+ * main.c plays it (MOVIES/GAMEOVER.MOV) as End is taken. */
 #include <pspctrl.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +15,6 @@
 
 enum { GO_OFF, GO_FALL, GO_REBIRTH, GO_MENU };
 enum { ROW_CONTINUE, ROW_RESTART, ROW_END, ROWS };
-static const char *const row_text[ROWS] = {"CONTINUE", "RESTART THE MISSION", "END"};
 
 static int phase, cursor, confirm, yes, orbs;
 static float clock;
@@ -82,26 +81,25 @@ void gameover_draw(void) {
         return;
     }
     if (phase == GO_REBIRTH) {
-        char text[16];
-        float x = 176.0f;
-        menu_draw_yellow_orb(240.0f, 122.0f, 56.0f, BRIGHT);
-        x += menu_font_draw(x, 156.0f, 18.0f, "REBIRTH", BRIGHT) + 14.0f;
-        x += menu_font_draw(x, 156.0f, 18.0f, "YES", yes ? BRIGHT : DIM) + 10.0f;
-        menu_font_draw(x, 156.0f, 18.0f, "NO", yes ? DIM : BRIGHT);
-        menu_draw_yellow_orb(366.0f, 228.0f, 22.0f, BRIGHT);
-        snprintf(text, sizeof text, "%02d", orbs > 99 ? 99 : orbs);
-        menu_font_draw(380.0f, 219.0f, 18.0f, text, BRIGHT);
+        /* The disc's layout (slot 1708): the face, REBIRTH with its YES / NO under it, the small orb and the two
+         * digits of the orbs held at the bottom right. */
+        int n = orbs > 99 ? 99 : orbs;
+        menu_draw_gameover(1, 0, BRIGHT, -1);
+        menu_draw_gameover(2, 0, BRIGHT, -1);
+        menu_draw_gameover(2, 4, yes ? BRIGHT : DIM, -1);
+        menu_draw_gameover(2, 5, yes ? DIM : BRIGHT, -1);
+        menu_draw_gameover(1, 2, BRIGHT, -1);
+        menu_draw_gameover(0, 1, BRIGHT, n / 10);
+        menu_draw_gameover(0, 2, BRIGHT, n % 10);
         return;
     }
     {
         int i;
         for (i = 0; i < ROWS; ++i) {
-            float y = 100.0f + 17.0f * (float)i;
-            float w = menu_font_draw(150.0f, y, 15.0f, row_text[i], i == cursor ? BRIGHT : DIM);
+            menu_draw_gameover(2, 1 + i, i == cursor ? BRIGHT : DIM, -1);
             if (confirm && i == cursor) {
-                float x = 150.0f + w + 14.0f;
-                x += menu_font_draw(x, y, 15.0f, "YES", yes ? BRIGHT : DIM) + 8.0f;
-                menu_font_draw(x, y, 15.0f, "NO", yes ? DIM : BRIGHT);
+                menu_draw_gameover(2, 6 + 2 * i, yes ? BRIGHT : DIM, -1);
+                menu_draw_gameover(2, 7 + 2 * i, yes ? DIM : BRIGHT, -1);
             }
         }
     }

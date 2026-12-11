@@ -35,6 +35,9 @@ MOVIES = {
     "D325": ("MDATA2.AFS", 7),   # m13_c00: Mission 13's clear
     "D327": ("MDATA2.AFS", 9),   # m14_s00: Mission 14's opening
     "D328": ("MDATA2.AFS", 10),  # m19_c00: Mission 19's clear
+    # GameOver.sfd (MDATA1's names; the movie table 0x58e1f0 entry 3, 4-7 the other languages' at entries 3-6 here):
+    # "REST IN PEACE", played as the Game Over menu's End is taken (FUN_00359120).
+    "GAMEOVER": ("MDATA1.AFS", 2),
 }
 WIDTH, HEIGHT = 480, 272       # the whole screen; sceJpeg rejects widths that aren't multiples of 16
 FPS = 30

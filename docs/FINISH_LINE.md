@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (16 of 22)
+## Must fix (17 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -47,7 +47,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Left open: Holy Water traced to state
        0x2b and the shared state handler (StandIns.md); the three pages' classes (CUIDStatusWeapon / Map / File) not
        decoded.
-- [ ] 20. Game Over: the GameOver.sfd movie on End; the game's lettering.
+- [x] 20. Game Over: the GameOver.sfd movie on End (MDATA1 entry 2, converted with the others); the game's lettering
+       and art (slot 1708, CUIDGoldOrb's id293).
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI.
 - [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
       0x10 / 0x20).

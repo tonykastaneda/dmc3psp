@@ -645,17 +645,34 @@ PauseAction pause_update(unsigned int pressed) {
     return PAUSE_NONE;
 }
 
-/* The Yellow Orb's face (the item shop's bottom bar, GROUP_ITEM_YELLOW quad 2) and a dark wash over the screen, for
- * the Game Over prompt (gameover.c): centred at cx, cy in PSP pixels, h tall, its aspect kept. */
+/* The Yellow Orb's face (the Game Over screen's own, GROUP_GAMEOVER_ORB quad 0) and a dark wash over the screen, for
+ * the Game Over's rising orb (gameover.c): centred at cx, cy in PSP pixels, h tall, its aspect kept. */
 void menu_draw_yellow_orb(float cx, float cy, float h, unsigned int color) {
     const Quad *q;
     float w;
     if (!header) return;
-    q = group_quad(GROUP_ITEM_YELLOW, 2);
+    q = group_quad(GROUP_GAMEOVER_ORB, 0);
     w = h * (q->x1 - q->x0) / (q->y1 - q->y0);
     begin_2d();
     bind_atlas(q->atlas);
     sprite(q->u0, q->v0, q->u1, q->v1, cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f, color);
+    end_2d();
+}
+/* The Game Over screen's own pieces (slot 1708, GROUP_GAMEOVER_*): part 0 the count, 1 the orb, 2 the words; drawn
+ * at their places on the disc, the 4:3 layout kept whole in the middle. A count quad with digit >= 0 shows that
+ * digit: the sheet's 0-4 on its first row and 5-9 on its second, a cell the quad's own size. */
+void menu_draw_gameover(int part, int index, unsigned int color, int digit) {
+    static const int groups[3] = {GROUP_GAMEOVER_COUNT, GROUP_GAMEOVER_ORB, GROUP_GAMEOVER_WORDS};
+    const Quad *q;
+    float du = 0.0f, dv = 0.0f, spread = layout_spread;
+    if (!header || part < 0 || part > 2) return;
+    q = group_quad(groups[part], index);
+    if (digit >= 0) { du = (float)(digit % 5) * (q->u1 - q->u0); dv = (float)(digit / 5) * (q->v1 - q->v0); }
+    begin_2d();
+    bind_atlas(q->atlas);
+    layout_spread = 1.0f;
+    unit_quad(q->u0 + du, q->v0 + dv, q->u1 + du, q->v1 + dv, q->x0, q->y0, q->x1, q->y1, color, 0);
+    layout_spread = spread;
     end_2d();
 }
 void menu_draw_wash(unsigned int color) {

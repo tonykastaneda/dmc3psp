@@ -60,6 +60,9 @@ float menu_font_draw(float x, float y, float height, const char *text, unsigned 
 float menu_font_width(float height, const char *text);
 void menu_draw_yellow_orb(float cx, float cy, float h, unsigned int color);   /* gameover.c: the Yellow Orb's face */
 void menu_draw_wash(unsigned int color);   /* a full-screen colour (ABGR) over what's drawn */
+/* gameover.c: the Game Over screen's own art (slot 1708): part 0 the orbs held (digit >= 0 on quads 1-2), 1 the orb,
+ * 2 the words (0 REBIRTH, 1 CONTINUE, 2 RESTART THE MISSION, 3 END, then YES / NO pairs for each in that order). */
+void menu_draw_gameover(int part, int index, unsigned int color, int digit);
 float menu_font_draw_scaled(float x, float y, float height, float width_scale, const char *text, unsigned int color);
 void shop_open(ShopState *state);
 int shop_update(unsigned int pressed);   /* 1 when the player leaves */

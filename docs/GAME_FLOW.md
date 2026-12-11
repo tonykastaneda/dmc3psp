@@ -784,7 +784,14 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
    - The world holds while it's up.
    - Continue restores full health and restarts the room from Dante's original entrance with his current mission items and equipment. Restart begins the mission again. End returns to Mission Select.
    - Tests: `yelloworbs N`, plus `death 1` and `hitme`. Stills: `analysis/testroom/go_rebirth_*.png`, `go_menu_*.png`.
-   - Not modelled: Gold Orb mode (`0x1d0d740`); End's GameOver movie.
+   - The art is the game's: CUIDGoldOrb (vtable `0x6156b0`) loads id293 through `FUN_001afd50` → `FUN_004392b0`
+     (table `0x5c6f70`: slot 1708, 1709 in Gold Orb mode) and id820 (slot 2647, a grey haze). 1708's MODs: 0 the
+     wash and the count's two digits, 2 the orb's face, its name and the small orb, 4 REBIRTH / CONTINUE / RESTART THE
+     MISSION / END and each one's YES / NO (`prepare_menu.py` GROUP_GAMEOVER_*).
+   - End plays GameOver.sfd (MDATA1 entry 2, "REST IN PEACE", 9 s; `prepare_movies.py` GAMEOVER), START skipping it,
+     then Mission Select. Stills: `analysis/testroom/go_art_330.png` (rebirth), `_420` (menu), `_462` (End's
+     YES / NO), `go_art_menu_movie0.png` (the movie).
+   - Not modelled: Gold Orb mode (`0x1d0d740`).
 - **Doors** during a fight follow the mission's event script (`gen_rooms.fight_doors` -> `room_fight_doors`): in a room
   that spawns, the doors it `door_lock`s are shut and show the seal board `door_attach_seal` gave them (its SEAL set's
   own model, tinted by the colour, fading in and out with the fight; 37 rooms across the 20 missions), the doors it

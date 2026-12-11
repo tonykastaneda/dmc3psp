@@ -5686,6 +5686,8 @@ int main(int argc, char *argv[]) {
                 } else if (action == GAMEOVER_RESTART) start_mission(&mission_choice, &player, &camera);
                 else if (action == GAMEOVER_END) {
                     menu_draw_buffer = draw_buffer;
+                    /* The Game Over object (FUN_00359120 -> FUN_003591b0) plays GameOver.sfd, START skipping it. */
+                    play_movie("MOVIES/GAMEOVER.MOV");
                     music_menu(129);
                     menu_run_from_mission_select(&mission_choice, NULL, NULL);
                     play_intro(mission_choice.mission);
