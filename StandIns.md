@@ -48,14 +48,25 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   page on the item shop's screen, with the game's messages and item effects (FUN_00427450 / FUN_00427660 in
   SLUS_213.61). Stand-ins: Equip, Map and File are shown locked; the list is the held items without the game's paging
   or its own name places (the names sit where the shop's price digits are); Blue and Purple Orbs say "This item is
-  used automatically." because the port already counts them when bought; Holy Water kills every regular enemy and
-  leaves bosses and 17's chess pieces alone, with the port's explosion, in place of Dante's throw and its blast; the
-  item-use count the game keeps (+200 / +400, likely for the ranking) isn't kept. Traced so far (Dec 2026): FUN_00427660
-  case 3 calls FUN_0021f080(Dante, 0), which (unless his state +0x2848 is 0x2c, 0x2d or 0x2f, or +0x28aa is 2) sets
-  +0x28b4 = 1, +0x28cc = 40.0 and puts him in state 0x2b (FUN_0021e5e0; in the air, FUN_0021df00 first); state 0x2b
-  runs the shared state handler (jump table 0x5f2de0 → FUN_00240d20 → FUN_002424f0 / 00242800 / 00243590), where
-  the throw's action, motion, shell and blast are picked: not traced. The pages are CUIDStatusWeapon (Equip),
-  CUIDStatusMap and CUIDStatusFile / FileSec / FileIpu (RTTI in SLUS_213.61): not decoded.
+  used automatically." because the port already counts them when bought; the item-use count the game keeps (+200 /
+  +400, likely for the ranking) isn't kept. **Holy Water** is the game's (Dec 2026): FUN_00427660 case 3 calls
+  FUN_0021f080(Dante, 0): +0x28b4 = 1, a 40-frame clock at +0x28cc, and on the ground state 0x2b (in the air
+  FUN_0021df00 instead). State 0x2b has no action of its own (the action dispatch is keyed by +0x2998): its handler
+  FUN_00240d20 only checks the cancels (jump, move, ...), so Dante stands and can act at once; the port leaves him
+  as he is. The clock ticks each frame (FUN_002e0930); while it runs the pause menu won't open (FUN_0023cdd0 via
+  FUN_002e0c70). At 0: FUN_002e09b0 calls every live enemy's damage handler (vfunc +0xcc) with Dante's attack record
+  0x5a6a70 + difficulty × 0x40 (10000 Easy and Normal, 7500, 5000, 2500), and player effect 0x52 (FUN_00331f90 ->
+  FUN_00332240) plays V0x36e on his bone 0. In the port the regular enemies die of it (their health is in hits; the
+  Fallen, the Dullahan and the Soul Eater through their own brains). Stand-ins: the bosses' and the chessmen's own
+  handlers aren't decoded, so Holy Water leaves them alone; V0x36e is placed 100 up from his feet and plays its own
+  length once (the game holds it until bit 0x52 of 0x1e58e30 ends it, not traced). **The pages** aren't ported (shown
+  locked). Mapped (Dec 2026): Equip is CUIDStatusWeapon (vtable 0x612910: update 0x4c3bd0, draw 0x4c4210): a turning
+  3D weapon (its matrix at +0x3da0), two sides swapped by the shoulder buttons (+0x3de5, sound 0xc) with a fade
+  (DAT_00618ab8), circle / cross / triangle leave (sound 3); FUN_004c44a0 builds the held-weapon bit masks (+0x3dea,
+  +0x3de8). Map is CUIDStatusMap (0x610de0: 0x489c90 / 0x48a000): three loaded files (+0x3c..+0x44), 20 piece objects
+  of 0x600 from +0x1280, and up to 16 rooms at +0x9850 with the one Dante is in (+0x9798) picked out. File is
+  CUIDStatusFile (0x60ddf0: 0x42d6b0 / 0x42dc90): five model elements from its UI pack (+0x13c) with motions
+  0x5c1860, and its sub-pages CUIDStatusFileSec / FileIpu. Their art slots, text and layout aren't read.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2, with the game's own art, lettering and places (slot 1708, CUIDGoldOrb's id293), and GameOver.sfd played as End is taken. Stand-ins: the orb's rise (its path and size over the 90 frames) is the port's; whether the game plays the movie a second time (FUN_00359380, by a global at gp-0x54cc) isn't decoded, the port plays it once. Rebirth's burst of light rays is the port's explosion. Gold Orb mode isn't modelled: Yellow Orbs only (its art is slot 1709).
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.

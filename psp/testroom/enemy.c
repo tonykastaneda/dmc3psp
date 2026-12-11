@@ -420,6 +420,7 @@ static void trace_row(int did_land);
 static void arrows_update(float f, float px, float py, float pz);
 static void fallen_spears_update(float f, float px, float py, float pz);
 static void fallen_spears_clear(void);
+static int holy_water_brain(void);
 static void arrows_draw(void);
 static void arrows_clear(int i);
 static int giga_init(void);
@@ -898,8 +899,11 @@ void enemy_mirror_kill(void) {
     e = was;
 }
 
-/* Holy Water (Status > Item): the game starts Dante's throw (FUN_0021f080, action 0x2b) and its blast does the harm.
- * Until that's in, every regular enemy dies; bosses are left alone [stand-in]. Returns how many died. */
+/* Holy Water's blow (FUN_002e09b0, 40 frames after the item is used): every live enemy (+0x18 == 2) gets its
+ * damage handler (vfunc +0xcc) called with Dante's attack record 0x5a6a70 + difficulty x 0x40: 10000 on Easy and
+ * Normal (7500 Hard, 5000 Very Hard, 2500 Dante Must Die). The regular enemies' health is in hits here (the Pride's
+ * 250 is ENEMY_HEALTH), so that's more than any of them has: they die. The bosses' and the chessmen's own handlers
+ * aren't decoded, so they're left alone [stand-in]. Returns how many died. */
 int enemy_holy_water(void) {
     Enemy *was = e;
     int i, n = 0;
@@ -912,10 +916,11 @@ int enemy_holy_water(void) {
             k == ENEMY_RUDRA || k == ENEMY_NEVAN || k == ENEMY_BEOWULF || k == ENEMY_LADY || k == ENEMY_PAWN ||
             k == ENEMY_BISHOP || k == ENEMY_KNIGHT || k == ENEMY_QUEEN || k == ENEMY_KING || k == ENEMY_ROOK) continue;
         e = &enemies[i];
+        ++n;
+        if (holy_water_brain()) continue;   /* the kinds that run their own brains die through them */
         e->health = 0; e->air = 0;
         plan_set(P_DEATH);
         died();
-        ++n;
     }
     e = was;
     return n;
@@ -8170,3 +8175,30 @@ void jester_projectiles_draw(const JesterProjectiles *w) {
 #include "knight.inc"
 
 #include "rook.inc"
+
+/* Holy Water's blow on the kinds whose own brains run their deaths (the plan alone leaves them going): a killing
+ * heavy hit from behind (past the Fallen's wings and the Dullahan's front), whatever the test room's mortal says. */
+static int holy_water_brain(void) {
+    float bx = e->pos[0] - sinf(e->yaw) * 100.0f, bz = e->pos[2] - cosf(e->yaw) * 100.0f;
+    int was = mortal;
+    mortal = 1;
+    if (e->kind == ENEMY_FALLEN) {
+        FallenBrain *b = &fallen_brain[e - enemies];
+        b->health = 1;
+        if (fallen_hit(b, 1, bx, bz, 1)) { e->plan = P_DEATH; died(); }
+        fallen_play(b->want, b->restart); b->restart = 0;
+    } else if (e->kind == ENEMY_DULLAHAN) {
+        DullahanBrain *b = &dullahan_brain[e - enemies];
+        b->health = 1;
+        if (dullahan_hit(b, 1, bx, bz, 1)) { e->plan = P_DEATH; died(); }
+        dullahan_play(b->want, b->restart); b->restart = 0;
+    } else if (e->kind == ENEMY_SOUL) {
+        e->health = 1;
+        soul_hit_glue(HIT_HEAVY);
+    } else {
+        mortal = was;
+        return 0;
+    }
+    mortal = was;
+    return 1;
+}

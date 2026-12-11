@@ -47,9 +47,12 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 18. Bloody Palace: the bosses' entrance and defeat cameras: EventTbl21's already played; its trigger blocks now
        wait for the game's trigger bits (evt+0x5c) where the bosses' code sets them, not the clear (435's climb
        cameras checked in PPSSPP). Left: the Jester's bits 1 / 2 need his own moves 0x14 / 0x15 (StandIns.md).
-- [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Left open: Holy Water traced to state
-       0x2b and the shared state handler (StandIns.md); the three pages' classes (CUIDStatusWeapon / Map / File) not
-       decoded.
+- [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Holy Water is now the game's: no throw
+       move (state 0x2b only waits on his cancels); a 40-frame clock (+0x28cc), then every enemy takes Dante's record
+       0x5a6a70 for the difficulty (10000 on Easy / Normal) and V0x36e plays on him (FUN_002e0930). Left open: the
+       bosses' and chessmen's handlers for that blow, and the three pages, whose classes are mapped (StandIns.md) but
+       not ported: each is a screen of its own (Equip a turning 3D weapon, Map 20 pieces and a room list, File five
+       models and two sub-pages).
 - [x] 20. Game Over: the GameOver.sfd movie on End (MDATA1 entry 2, converted with the others); the game's lettering
        and art (slot 1708, CUIDGoldOrb's id293).
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. Left open: Vergil's player moveset

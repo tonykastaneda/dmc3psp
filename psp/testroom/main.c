@@ -671,6 +671,9 @@ static void enemy_died(int kind, float x, float y, float z) {
 }
 static int debug_open, debug_cursor, game_turbo = 1;
 static int pause_active;
+/* Holy Water's clock (Dante +0x28b4 / +0x28cc, FUN_0021f080: 40 frames): at 0 its blow and V0x36e (FUN_002e0930). */
+static float holy_water_clock;
+static int holy_water_fx;
 static int dummy_count = 1, dummy_attacks, dummy_kind;
 static const char *const kind_names[] = {"PRIDE", "GLUTTONY", "LUST", "SLOTH", "WRATH", "GREED", "ENIGMA", "BLOOD-GOYLE", "JESTER", "AGNI", "RUDRA", "ENVY", "ARACHNE", "NEVAN", "PAWN", "DULLAHAN", "BEOWULF", "FALLEN", "LADY", "BISHOP", "ABYSS", "SOUL", "KNIGHT", "QUEEN", "KING", "ROOK"};
 static unsigned int debug_pressed;   /* buttons pressed this frame */
@@ -5114,6 +5117,7 @@ static int new_hook(MenuChoice *c) {
 
 static void start_mission(const MenuChoice *choice, Player *player, FollowCamera *camera) {
     gameover_reset();
+    holy_water_clock = 0.0f; holy_water_fx = 0;
     bp_reset(choice->mission==BLOODY_PALACE_MISSION);
     enemy_set_attack_slot_limit(1);   /* Includes the Debug Room path, which skips enter_room. */
     if (focus_cmp) bp_test_start(cmp_bp_floor,cmp_bp_visits,cmp_bp_boss,cmp_bp_group);
@@ -5639,9 +5643,9 @@ int main(int argc, char *argv[]) {
                     else if (item == 1) player.health = player.health_max;
                     else if (item == 2) player.dt_energy = fminf(player.dt_max, player.dt_energy + 10.0f);
                     else if (item == 3) {
-                        float chest[3] = {player.x, player.y + 100.0f, player.z};
-                        enemy_holy_water();
-                        fx_explosion(chest);   /* the game's Holy Water blast [stand-in] */
+                        /* FUN_0021f080(Dante, 0): +0x28b4 = 1 and +0x28cc = 40 frames; on the ground state 0x2b, a stand
+                         * that any input cancels (FUN_00240d20), so he plays no move of his own. Back in the game. */
+                        holy_water_clock = 40.0f;
                         pause_active = 0;
                     }
                 }
@@ -5701,7 +5705,8 @@ int main(int argc, char *argv[]) {
                     last_time = sceKernelGetSystemTimeLow();
                 }
                 was_open = 1;
-            } else if (mission_mode && !debug_open && (debug_pressed & PSP_CTRL_START)) {
+            } else if (mission_mode && !debug_open && (debug_pressed & PSP_CTRL_START) && holy_water_clock <= 0.0f) {
+                /* FUN_0023cdd0: not while Holy Water's clock runs (FUN_002e0c70). */
                 pause_open();
                 pause_active = 1;
             } else {
@@ -6084,6 +6089,17 @@ int main(int argc, char *argv[]) {
             PROF_MARK();
             if (!credits_fight_frozen()) {
                 chess_difficulty_step(dt * 60.0f, bp_active() ? bp_floor() : 0);
+                if (holy_water_clock > 0.0f && (holy_water_clock -= dt * 60.0f) <= 0.0f) {
+                    /* FUN_002e0930: the blow on every enemy (FUN_002e09b0), and V0x36e (player effect 0x52, FUN_00331f90 ->
+                     * FUN_00332240) on his bone 0 (+0x1384[0x5f47d8[+0x28a0]]) [taken 100 up from his feet]; the game holds
+                     * it until a flag bit (0x1e58e30, bit 0x52) ends it, which isn't traced: here it plays its own length once. */
+                    float root[3] = {player.x, player.y + 100.0f, player.z};
+                    holy_water_clock = 0.0f;
+                    enemy_holy_water();
+                    holy_water_fx = nfx_spawn(NFX_STATIC, 0x36e, root, player.yaw, 0);
+                    if (!holy_water_fx) fx_explosion(root);
+                }
+                if (holy_water_fx && nfx_alive(holy_water_fx)) { float root[3] = {player.x, player.y + 100.0f, player.z}; nfx_move(holy_water_fx, root, player.yaw); }
                 enemy_update(player.quicksilver ? dt * 0.1f : dt, player.x, player.y, player.z);
             }
             PROF_END(3);
