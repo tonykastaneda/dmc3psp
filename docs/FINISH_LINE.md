@@ -1,0 +1,48 @@
+# Finish line
+
+StandIns.md lists everything that isn't the game's own code or data yet. This file freezes which of those get fixed:
+the stand-ins a player would notice and that the disc and the game's code can settle. It doesn't grow unless the
+owner adds to it. Done is every box ticked, and Missions 1-20 each playing from start to Mission Clear on the PSP.
+
+Sorted 2026-12-10 from StandIns.md's 60 entries.
+
+## Must fix (1 of 22)
+
+- [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
+      Pride's 250 rather than down (a Gluttony's 700 had been 666).
+- [ ] 2. Ordinary enemies' hurt shapes from their own caps (now a 48 cm cylinder), and the bosses' 260 cm reach.
+- [ ] 3. Style meter: the taunts' and evades' points (FUN_00340dc0's callers).
+- [ ] 4. Mission 7: 105's hanging ball drawn from its own EFM model and chain (as Mission 16's spheres now are).
+- [ ] 5. Mission 13: 201's bridge turned by item 50; Quicksilver as its own pickup, not a glow.
+- [ ] 6. Mission 18: the bingo board drawn lit.
+- [ ] 7. Mission 19: the hourglass's own HUD and turn; the groups it brings back.
+- [ ] 8. Mission 6: 124's switches' flames turning blue.
+- [ ] 9. Mission 3: the unlock camera event.
+- [ ] 10. Mission 9 and the adjudicators: the statue's beaten motion (not an explosion); 206's rifle pickup.
+- [ ] 11. Hell Greeds: their coffins break on a hit; the landing burst.
+- [ ] 12. Fallen: the higher-rank spear throw (action 0x16).
+- [ ] 13. Beowulf: his feathers' burst drawn.
+- [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes).
+- [ ] 15. P effects: Line02.
+- [ ] 16. Moving blocks' and God-cubes' sides stop Dante (Mission 17, Secret Missions 12 / 611).
+- [ ] 17. Secret Mission 608: the wagons' shots stop at walls.
+- [ ] 18. Bloody Palace: the bosses' entrance and defeat cameras.
+- [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw.
+- [ ] 20. Game Over: the GameOver.sfd movie on End; the game's lettering.
+- [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI.
+- [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
+      0x10 / 0x20).
+
+## Needs a PS2 capture to settle (off the line unless captured)
+
+- Cutscenes' glow / depth of field and colour; the fog and brightness fits (Mission 20's street, the cutscenes).
+- Nevan's V0x38e dome, the model elements' blend; Mission 19's mirror glow (E0x2e0's scroll; tried, docs/NATIVE_FX.md).
+- The enemies' round shadow sizes (CEfcShadow's caller not found; docs/NATIVE_FX.md); the light's direction.
+- The Bloody Palace's remaining blend and particle differences.
+
+## Accepted
+
+Everything else in StandIns.md: by design (the PSP's own save screens, Best floor's sidecar), or internal numbers and
+readings a player can't see (hit shapes, model blend bits, the held guard, Royalguard's internals, the bosses' and
+chessmen's decoded-but-inferred fields, rooms data, motions picked by reading, timing estimates in Missions 6, 14, 15,
+16 and the Secret Missions, Lady's and the ending street's internals).

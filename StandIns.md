@@ -56,8 +56,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   `main.c` ~4296, EVENT_SCRIPTS.md.
 - **Style meter** (style.c, the game's FUN_00340930-FUN_003414e0): ranks, gauge, drain, repetition windows and the drop on a hit are the game's; blows score their attack records' points (+0x24 / +0x28). Stand-ins: a blow with no record (bosses' reach hits) scores 150 / 200 over 300 frames [estimate]; the taunts' and evades' points (FUN_00340dc0's callers) aren't wired; the HUD's rank sits at its meshes' own place with the sword cut to the gauge [inferred], without the game's pop-in; the mission-end style average (FUN_00340fd0) isn't kept.
 - **Enemy health and Dante's damage**: a sword blow does its attack record's damage (`enemy_blow_damage`; 42 light / 84 heavy only
-  where it has none) (×1.1, Easy ×2, guns 20%) for every boss [inferred], a bullet its record's 10 (Ebony & Ivory's, 0x5a5a30 +4) against every enemy, kept in fractions of a unit by the Hells and the like; health is the Pride's 6 light hits by eye and
-  the rest in proportion to their parameter blocks. `enemy.c`, `vergil_boss.c`, `geryon_boss.c`.
+  where it has none) (×1.1, Easy ×2, guns 20%) for every boss [inferred], a bullet its record's 10 (Ebony & Ivory's, 0x5a5a30 +4) against every enemy, kept in fractions of a unit by the Hells and the like; health is each kind's own (its parameter block's +0x2c,
+  read as health [inferred]), kept in sixths of the Pride's 250. `enemy.c`, `vergil_boss.c`, `geryon_boss.c`.
 - **Hit detection on Dante's moves**: his moves hit with their own attack caps (GDATA 0 chunks 6 / 7, switched on by
   the scripts' ops 0x10-0x1F), but the ordinary enemies' bodies are the port's 48 cm cylinder (their hurt caps aren't
   read), bosses and the big enemies still take the old 260 cm reach; the attack records' damage (ops 6 / 7, the bank's

@@ -528,36 +528,35 @@ static void spawn_site(float *x, float *z) {
 
 static void script_play(int n);
 
-/* How much each takes, in units of a light hit. Estimates: the game's health and damage values aren't
- * read yet. On the HD Collection a maxed Dante kills a Pride in about three to five hits on Easy. */
+/* Each kind's health, the game's own (its parameter block's +0x2c), in units of a sixth of the Pride's 250 (blows'
+ * record damage fills bullet_hp in the same units), rounded to the nearest. */
 static int kind_health(int kind) {
-    /* In proportion to the parameter blocks' health (inferred): Pride 250, Gluttony 700, Sloth 1200,
-     * Enigma 600 (build/hdref/enemy_specs.md). */
+    /* Pride 250, Gluttony 700, Sloth 1200, Enigma 600 (ENEMY_SPECS.md B; +0x2c read as health [inferred]). */
     switch (kind) {
-    case ENEMY_GLUTTONY: return ENEMY_HEALTH * 700 / 250;
-    case ENEMY_LUST: return ENEMY_HEALTH * 750 / 250;    /* 0x5ac100 +0x2c (class 2, FUN_002c5d90) */
-    case ENEMY_GREED: return ENEMY_HEALTH * 1000 / 250;  /* 0x5b0080 +0x2c (class 5, FUN_00356538) */
-    case ENEMY_WRATH: return ENEMY_HEALTH * 500 / 250;   /* 0x5b10f0 +0x2c (class 4, FUN_00354560) */
-    case ENEMY_DULLAHAN: return ENEMY_HEALTH * 300 / 250;   /* 0x5ccad0 +0x2c (class 12, FUN_003cc200) */
-    case ENEMY_SLOTH: return ENEMY_HEALTH * 1200 / 250;
-    case ENEMY_ENVY: return ENEMY_HEALTH * 400 / 250;
-    case ENEMY_ABYSS: return ENEMY_HEALTH * 1500 / 250;   /* its block 0x5ce060 +0x2c (0x61a678 +4) */
-    case ENEMY_ENIGMA: return ENEMY_HEALTH * 600 / 250;
-    case ENEMY_GOYLE: return ENEMY_HEALTH * 600 / 250;   /* 0x5bf4c0 +0x2c (class 14, FUN_0039c608) */
-    case ENEMY_JESTER: return ENEMY_HEALTH * 1500 / 250;
-    case ENEMY_ARACHNE: return ENEMY_HEALTH * 1400 / 250;  /* its parameter block 0x5c3870 +0x2c (FUN_003f2f10 copies it) */
-    case ENEMY_NEVAN: return ENEMY_HEALTH * NEVAN_MAX / 250;   /* 0x5bc300 +0x2c (class 31, FUN_003b356c) */
-    case ENEMY_BISHOP: return ENEMY_HEALTH * 1000 / 250; /* 5c0bd0+2c */
-    case ENEMY_ROOK: return ENEMY_HEALTH * 1800 / 250; /* 5c0410+2c */
-    case ENEMY_KNIGHT: return ENEMY_HEALTH * 1000 / 250; /* 5c07f0+2c */
-    case ENEMY_PAWN: return ENEMY_HEALTH * 700 / 250;   /* 0x5c1030 + 0x2c */
-    case ENEMY_QUEEN: return ENEMY_HEALTH * 1800 / 250;   /* 0x5c0030 +0x2c (CEm021 kind 0) */
-    case ENEMY_KING: return ENEMY_HEALTH * 2300 / 250;    /* 0x5bfc90 +0x2c (kind 1) */
-    case ENEMY_FALLEN: return ENEMY_HEALTH * 1300 / 250;   /* 0x5c32a0 +0x2c (class 11, copied by FUN_00342450) */
-    case ENEMY_BEOWULF: return ENEMY_HEALTH * BEOWULF_MAX / 250;   /* 0x5b84e0 +0x2c (class 33, FUN_002d95a4) */
+    case ENEMY_GLUTTONY: return (ENEMY_HEALTH * 700 + 125) / 250;
+    case ENEMY_LUST: return (ENEMY_HEALTH * 750 + 125) / 250;    /* 0x5ac100 +0x2c (class 2, FUN_002c5d90) */
+    case ENEMY_GREED: return (ENEMY_HEALTH * 1000 + 125) / 250;  /* 0x5b0080 +0x2c (class 5, FUN_00356538) */
+    case ENEMY_WRATH: return (ENEMY_HEALTH * 500 + 125) / 250;   /* 0x5b10f0 +0x2c (class 4, FUN_00354560) */
+    case ENEMY_DULLAHAN: return (ENEMY_HEALTH * 300 + 125) / 250;   /* 0x5ccad0 +0x2c (class 12, FUN_003cc200) */
+    case ENEMY_SLOTH: return (ENEMY_HEALTH * 1200 + 125) / 250;
+    case ENEMY_ENVY: return (ENEMY_HEALTH * 400 + 125) / 250;
+    case ENEMY_ABYSS: return (ENEMY_HEALTH * 1500 + 125) / 250;   /* its block 0x5ce060 +0x2c (0x61a678 +4) */
+    case ENEMY_ENIGMA: return (ENEMY_HEALTH * 600 + 125) / 250;
+    case ENEMY_GOYLE: return (ENEMY_HEALTH * 600 + 125) / 250;   /* 0x5bf4c0 +0x2c (class 14, FUN_0039c608) */
+    case ENEMY_JESTER: return (ENEMY_HEALTH * 1500 + 125) / 250;
+    case ENEMY_ARACHNE: return (ENEMY_HEALTH * 1400 + 125) / 250;  /* its parameter block 0x5c3870 +0x2c (FUN_003f2f10 copies it) */
+    case ENEMY_NEVAN: return (ENEMY_HEALTH * NEVAN_MAX + 125) / 250;   /* 0x5bc300 +0x2c (class 31, FUN_003b356c) */
+    case ENEMY_BISHOP: return (ENEMY_HEALTH * 1000 + 125) / 250; /* 5c0bd0+2c */
+    case ENEMY_ROOK: return (ENEMY_HEALTH * 1800 + 125) / 250; /* 5c0410+2c */
+    case ENEMY_KNIGHT: return (ENEMY_HEALTH * 1000 + 125) / 250; /* 5c07f0+2c */
+    case ENEMY_PAWN: return (ENEMY_HEALTH * 700 + 125) / 250;   /* 0x5c1030 + 0x2c */
+    case ENEMY_QUEEN: return (ENEMY_HEALTH * 1800 + 125) / 250;   /* 0x5c0030 +0x2c (CEm021 kind 0) */
+    case ENEMY_KING: return (ENEMY_HEALTH * 2300 + 125) / 250;    /* 0x5bfc90 +0x2c (kind 1) */
+    case ENEMY_FALLEN: return (ENEMY_HEALTH * 1300 + 125) / 250;   /* 0x5c32a0 +0x2c (class 11, copied by FUN_00342450) */
+    case ENEMY_BEOWULF: return (ENEMY_HEALTH * BEOWULF_MAX + 125) / 250;   /* 0x5b84e0 +0x2c (class 33, FUN_002d95a4) */
     case ENEMY_SOUL: return (ENEMY_HEALTH * 200 + 125) / 250;   /* 0x5c1440 +0x2c (class 16, FUN_0049ad90) */
-    case ENEMY_LADY: return ENEMY_HEALTH * LADY_MAX / 250;   /* 0x5cbe40 +0x2c (class 37, FUN_00444a8c) */
-    case ENEMY_AGNI: case ENEMY_RUDRA: return ENEMY_HEALTH * 1200 / 250;
+    case ENEMY_LADY: return (ENEMY_HEALTH * LADY_MAX + 125) / 250;   /* 0x5cbe40 +0x2c (class 37, FUN_00444a8c) */
+    case ENEMY_AGNI: case ENEMY_RUDRA: return (ENEMY_HEALTH * 1200 + 125) / 250;
     default: return ENEMY_HEALTH;
     }
 }
