@@ -306,7 +306,13 @@ Weapon placement checked against PCSX2 (`analysis/testroom/demo3_weapons_compare
 Rebellion in demo 3 (overhead, thrown, pointed at the end) matches; demo 59's sword was missing from the desk (now
 held there). Still open in demo 59: the book (in `ss506_00`, slot 8) is missing from the desk at frame 3040 and open in
 Dante's hand at 3580 where the PS2's is closed: how long a per-object `.hid` clip's keys last after its Life isn't
-known (the port keeps the last clip begun).
+known (the port keeps the last clip begun). Traced (Dec 2026): CHideClip (vtable `0x602040`, update `FUN_0024d4a0`)
+finds its track's running clip with `FUN_002122e0` / `FUN_00212300` → `FUN_00212320`, and a clip runs only while
+CutFrame (+4) ≤ t < CutFrame + ClipScale (+0x10) × Life (`FUN_00211c70`; Life is CHideClip's +0x50, `FUN_0024e4e0`),
+Life 10 included, so the port's "10 is a placeholder for until the next clip" isn't the game's test. While running it
+sets the model's objects through the model's +0x9c / +0xa0 calls (kind +0x5b = 3), or blends colours (kind 2). What an
+object shows once no clip runs (the last state written, or reset by the model each frame) isn't traced: that decides
+the book.
 
 **The rest of the cast** against the PS2 (PCSX2 from `m20_credits_start.p2s` / `m20_vergil_start.p2s`): Lady, the
 credits' Prides and Dante in the ending street (`analysis/testroom/cast_credits_compare.png`) and the ending model in

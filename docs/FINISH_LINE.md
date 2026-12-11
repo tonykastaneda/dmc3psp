@@ -52,7 +52,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. Left open: Vergil's player moveset
        (CPlVergil, pl001) is a whole character's; the Legions' eleven states are mapped (StandIns.md), not ported.
 - [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
-      0x10 / 0x20).
+      0x10 / 0x20). Left open: a hide clip runs only inside its Life (FUN_00211c70), but what an object shows after
+      isn't traced (CUTSCENES.md); the blend byte still isn't traced to the packet.
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 
