@@ -191,7 +191,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   `mission11.c`.
 - **Mission 12**: Mission Clear handling of start 1 [approximation]. `mission12.c`.
 - **Mission 13**: 216's wagon is a flat deck the size of its set's box (10 × 5 m) while the track turns past it; the ride ends on 239's wagon, standing at the station with a deck of its own, at start 2 (the script's start 3 is out on the line; its arrival isn't run); 201's bridge
-  isn't turned by item 50; Quicksilver laid as a glow at start 2.
+  turns as Mission 10's (item 50 from 217, EVE area 2; area 3 toggles it; the same 45-degree rigid turn and deck);
+  Quicksilver is given 30 frames after Geryon, as the script does, without demo 34.
 - **Mission 14**: the adjudicator is the game's (Beowulf and style rank C; the stand-ins above). Hell's
   Highway uses its original trigger areas and panel boxes. Panel travel is linear, and panels that open after the
   same fight rise together.

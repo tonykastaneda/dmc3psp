@@ -41,7 +41,7 @@ static int height(float x,float z,float *h){
 int mission10_floor(float x,float y,float z,float step,float *h){float q;if(!height(x,z,&q)||q>y+step+60)return 0;*h=q;return 1;}
 int mission10_bridge(float x,float y,float z){float h;return height(x,z,&h)&&fabsf(y-h)<220;}
 
-void mission10_control(float x,float y,float z){
- float dx=x-1255,dz=z-3617;
+void mission10_control(float x,float y,float z,int area){
+ float dx=x-(area==3?3763:1255),dz=z-(area==3?1388:3617);   /* the areas' middles */
  if(room==201 && generator && (bridge==0 || bridge==600) && dx*dx+dz*dz<180*180 && y>=-111 && y<=289)bridge_target=!bridge_target;
 }

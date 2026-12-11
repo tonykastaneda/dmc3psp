@@ -241,10 +241,9 @@ KEY_ITEMS += [(13,51,"233",-1)]
 # record, so each lies at a place given here. Mission 3: the Shotgun, 003's STAY 300 (2168, 183, 1624), behind the
 # blue seal (EventTbl03 room 3 blocks 4 and 5: give_item 29, gimmick 300 off). Mission 6: Artemis on the statue's
 # stand in 122 (STAY 200, "the laser and its stand"; its area 0's middle), shown once the third Essence is set
-# (mission6.c). Mission 12: Quicksilver in 228; the script gives it straight after Geryon (wait 30, give_item 34),
-# the port lays it at start 2, where the fight below the bridge goes on, and holds Mission Clear until it's taken.
-KEY_ITEMS += [(3, 29, "003", -1, (2168.0, 183.0, 1624.0)), (6, 30, "122", -1, (2551.0, 400.0, 2505.0)),
-              (12, 34, "228", -1, (1437.8, 0.0, 2004.2))]
+# (mission6.c). Mission 12's Quicksilver isn't laid: the script gives it straight after Geryon (228: wait 30,
+# give_item 34), as main.c does.
+KEY_ITEMS += [(3, 29, "003", -1, (2168.0, 183.0, 1624.0)), (6, 30, "122", -1, (2551.0, 400.0, 2505.0))]
 ITEM_USES += [(13,51,"232",0)]
 ITEM_GATES += [(13,"232","234",51)]
 ITEM_OPENS += [(13,"232",51,[100])]
@@ -260,6 +259,8 @@ EXTRA_DOORS["239"] = [((3005.5, 1451.0, 3527.5, 263.0, 3000.0, 131.0), "216", 0,
 # (Torture Chamber) at start 1 -> 240 -> the Temperance Wagon ride (216: the wagon's waves 2-4) -> 239 -> 214 (group 1)
 # -> 213 Altar of Evil (group 0) -> 212 (group 2) -> 211 Gears of Madness (group 0) -> 201 The Rotating Bridge -> 218
 # -> 228 Underground Arena: Geryon (group 0, EST 50 = CEm029; psp/testroom/geryon_boss.c), whose fall clears it.
+# 201's bridge as in Mission 10: item 50 (given in 217) at EVE area 2 turns it, area 3 toggles it (mission10.c).
+ITEM_USES += [(12, 50, "201", 2)]
 SLOTS.update({"211": 556, "212": 560, "213": 564, "214": 568, "216": 576, "217": 580, "218": 584, "228": 624,
               "239": 668, "240": 672})
 MISSIONS[12] = ("217", None, {"214": [1], "213": [0], "212": [2], "211": [0], "216": [2, 3, 4], "228": [0], "448": [1]})

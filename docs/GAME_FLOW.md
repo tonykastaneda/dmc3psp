@@ -399,10 +399,10 @@ above, start to Mission Clear.
 - 240's wagon is a box door into 216 (EXTRA_DOORS).
 - 448: the Jester, his second encounter (room script op ROOM_OP_PARAM carries the encounter to him); his second
   set of moves below 2500 isn't ported (docs/ENEMY_SPECS.md E).
-- 201's bridge isn't turned by item 50; door 3 is walked to as it stands [approximation].
+- 201's bridge: item 50 (given on entering 217, EventTbl12 give_item [50, 1]) at EVE area 2 sends Dante to start 0
+  and turns the bridge, area 3 toggles it: Mission 10's blocks with item 50 (`mission10.c`).
 - 228: Geryon both phases; at 80% Dante is put at start 2. No cutscenes. The script gives Quicksilver (item 34) by
-  itself after demo 34; the port lays it as a glow at start 2 (where the fight below goes on) and holds Mission
-  Clear until it's taken [approximation]. Taken, the style is his (L + up).
+  itself after demo 34 (wait 30, give_item); so does the port, 30 frames after the fight, then Mission Clear. Taken, the style is his (L + up).
 
 ### Mission 14: "Drive!"
 

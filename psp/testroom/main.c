@@ -3445,14 +3445,14 @@ static void settle_bodies_and_walls(Player *player) {
 static int on_bridge(float x, float z, float y) {
     /* Riding one of Mission 7's elevators down its shaft: the floors' edge walls round the shaft don't push him off. */
     if (lift_index >= 0 && room_lifts[lift_index].mission && lift_on && over_lift(&room_lifts[lift_index], x, z)) return 1;
-    if(mission_mode && mission_choice.mission==10 && mission10_bridge(x,y,z))return 1;
+    if(mission_mode && (mission_choice.mission==10 || mission_choice.mission==12) && mission10_bridge(x,y,z))return 1;
     return bridge_up() && x > 2150.0f && x < 2850.0f && z > 2450.0f && z < 4450.0f && y > 2950.0f;
 }
 /* The stage's floor, or the lift's top when that's higher and under the feet. */
 static int mission_floor(float x, float y, float z, float step, float *out) {
     const RoomLift *l = room_lift();
     int found = stage_floor(x, y, z, step, out);
-    if(mission_mode && mission_choice.mission==10) {
+    if(mission_mode && (mission_choice.mission==10 || mission_choice.mission==12)) {   /* 201's bridge, in both */
         float h;if(mission10_floor(x,y,z,step,&h)&&(!found || h>*out)){*out=h;found=1;}
     }
     {
@@ -4225,7 +4225,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     player_spawn[1] = s[1];
     player_spawn[2] = s[2];
     player_spawn[3] = s[3];
-    if(mission_choice.mission==10)mission10_enter(room_number(room),previous);
+    if(mission_choice.mission==10 || mission_choice.mission==12)mission10_enter(room_number(room),previous);
     if(mission_choice.mission==13)mission13_enter(room_number(room),previous);
     combat_reset(&combat);
     player->x = s[0];
@@ -4276,13 +4276,17 @@ static int boss_exit_reached(int mission, const Player *player) {
 static int mission_update(float dt, unsigned int pressed, Player *player, FollowCamera *camera) {
     const MissionInfo *info = &missions[mission_choice.mission - 1];
     if(mission_choice.mission==13)mission13_update(dt*60);
-    if(mission_choice.mission==10) {
-        mission10_update(dt*60,item_is(48,2),item_is(49,2));
-        if(pressed & PSP_CTRL_CIRCLE)mission10_control(player->x,player->y,player->z);
-        /* The Neo-Generator reacts automatically on crossing EVE area 1. */
-        if(room_number(mission_room)==201 && item_is(49,1)) {
-            int u;for(u=0;u<ROOM_ITEM_USE_COUNT;++u)if(room_item_uses[u].mission==10 && room_item_uses[u].item==49 && item_area_inside(&room_item_uses[u],player->x,player->y,player->z)) {
-                const float *start=rooms[mission_room].starts[0];item_state[49]=2;
+    if(mission_choice.mission==10 || mission_choice.mission==12) {
+        /* 201's bridge: Mission 10's Neo-Generator (item 49, EVE area 1; the switch area 0), Mission 13's item 50
+         * (EventTbl12: area 2; the switch area 3), the same blocks of script. */
+        int m10=mission_choice.mission==10, gen=m10?49:50;
+        mission10_update(dt*60,m10 && item_is(48,2),item_is(gen,2));
+        if(pressed & PSP_CTRL_CIRCLE)mission10_control(player->x,player->y,player->z,m10?0:3);
+        /* The generator reacts by itself as he crosses its area: back to start 0, the bridge turns. */
+        if(!m10 && room_number(mission_room)==217 && item_is(50,0))item_state[50]=1;   /* EventTbl12 217: give_item [50, 1] */
+        if(room_number(mission_room)==201 && item_is(gen,1)) {
+            int u;for(u=0;u<ROOM_ITEM_USE_COUNT;++u)if(room_item_uses[u].mission==mission_choice.mission && room_item_uses[u].item==gen && item_area_inside(&room_item_uses[u],player->x,player->y,player->z)) {
+                const float *start=rooms[mission_room].starts[0];item_state[gen]=2;
                 player->x=start[0];player->y=start[1];player->z=start[2];player->yaw=start[3]*.0174532925f;player->on_ground=1;player->vy=0;
                 combat_reset(&combat);start_camera(player,camera);
             }
@@ -4393,7 +4397,18 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         }
     }
     if (mission_choice.mission == 12) {
+        static float give_wait;
         float to[4];
+        /* EventTbl12 228, after Geryon (demo 34): wait 30, give_item [34, 1], no pickup to walk to. Mission Clear
+         * waits for it below. */
+        if (room_number(mission_room) == 228 && done && enemy_alive_count() == 0 && item_is(34, 0)) {
+            give_wait += dt * 60.0f;
+            if (give_wait >= 30.0f) {
+                const char *name = player_own_item(34);
+                item_state[34] = 1;
+                if (name) { pickup_caption = name; pickup_caption_time = 3.0f; }
+            }
+        } else give_wait = 0.0f;
         if (m12_warp(room_number(mission_room), to)) {   /* mission12.c: the bridge falls */
             pending_room_demo = 33;   /* its demo (Geryon off the bridge, it falls), then on at start 2 */
             player->x = to[0]; player->y = to[1]; player->z = to[2];
