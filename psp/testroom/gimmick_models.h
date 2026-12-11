@@ -33,6 +33,7 @@ void gim_seal_hands_draw(void);
 /* Key items: the game's own effect (V160) at each one lying, named every frame it's shown (0 if it couldn't start:
  * the caller's glow stands in). gim_items_end_frame stops the rest; gim_items_reset after nfx_reset. */
 int gim_key_item(const float at[3]);
+int gim_key_item_fx(const float at[3], int v);   /* with another static_effect.pac effect (V, or G | 0x8000) */
 void gim_items_end_frame(void);
 void gim_items_reset(void);
 

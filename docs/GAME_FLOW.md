@@ -439,10 +439,14 @@ up, FUN_00466a60 runs it):
 - **Rank**: sss..c = 7..2 (the parser). Each frame, one flame burns for each style rank Dante holds, up to the statue's
   (FUN_00467f10's embers G0x10e, FUN_00467a90's lit G0x10f in the weapon's colour, FUN_002fd1c0), from joint 8 back
   along 2, 3, 7, 4, 6, 5. Its glow V0x1e5 sits on joint 0.
-- **Beaten** (FUN_004673e0): his rank reaches the statue's. It plays its motion 1, puts its room in the save's list of
-  beaten sets (room | 0x200, so it isn't made again), drops its glow and frees the item it holds: a **Blue Orb
-  Fragment** (kind 9) numbered by `item` (FUN_002f2f00, unless already taken). Set 200 in 237 sets flag 32, which
-  opens door 0 (Mission 14).
+- **Beaten** (FUN_004673e0): his rank reaches the statue's. FUN_00466ca0's state 0: FUN_004679a0 frees the glow,
+  plays sound 0x45 (bank 0x22) and starts V0x230 (in the weapon's colour) and V0x22f on joint 0 (bank 3, every
+  adjudicator room's pack has them): a cloud of dust where the statue stood. The statue's model is set to motion 1
+  and hidden (FUN_001a20e0 clears its +0xa0 bit 0, which the draw at 0x1a6338 tests). It puts its room in the
+  save's list of beaten sets (room | 0x200, so it isn't made again) and frees the item it holds: a **Blue Orb
+  Fragment** (kind 9) numbered by `item` (FUN_002f2f00, unless already taken); the statue is freed once motion 1
+  has run and the fragment is gone. (128's and 206's statue models have no motion 1 in their packs.) Set 200 in
+  237 sets flag 32, which opens door 0 (Mission 14). Shots: `analysis/testroom/m9combo.mp4` (206).
 
 In the port (`set_models.c`, the style meter in `style.c`): all of the above, with the stand-ins in StandIns.md.
 
@@ -673,7 +677,7 @@ test scenes and Bloody Palace start with the equipment available by that point. 
 | 23 | Cerberus | Mission 3, 006, as he falls | clearing Mission 3 |
 | 24 | Agni & Rudra | Mission 5, 121, as they fall | clearing Mission 5 |
 | 30 | Artemis | Mission 6, 122, the third Essence | picked up in Mission 6 |
-| 31 | Spiral | Mission 9 or 10, 206 Subterranean Lake | picked up at the rifle stand |
+| 31 | Spiral | Mission 9 or 10, 206 Subterranean Lake | picked up at the rifle stand: STAY 500 (the rifle, with its "eff G 100" glint from static_effect.pac), area 1 + O gives it and hides the set (EventTbl09 / 10) |
 | 26 | Nevan | Mission 9, 210, as she falls | clearing Mission 9 |
 | 34 | Quicksilver | Mission 12, 228, after Geryon | picked up in Mission 12 |
 | 27 | Beowulf | Mission 14, 237, where the mission starts | Mission 14 (given on arrival) |

@@ -299,7 +299,9 @@ void gim_seal_hands_draw(void) {
 #define KEY_FX_MAX 8
 static struct { float at[3]; int handle, seen; } key_fx[KEY_FX_MAX];
 
-int gim_key_item(const float at[3]) {
+int gim_key_item(const float at[3]) { return gim_key_item_fx(at, 0xa0); }
+/* The same, with another effect of static_effect.pac (a weapon stand's own "eff G 100": 100 | 0x8000). */
+int gim_key_item_fx(const float at[3], int v) {
     int i, free_slot = -1;
     for (i = 0; i < KEY_FX_MAX; ++i) {
         if (key_fx[i].handle && !nfx_alive(key_fx[i].handle)) key_fx[i].handle = 0;
@@ -308,7 +310,7 @@ int gim_key_item(const float at[3]) {
         if (!key_fx[i].handle && free_slot < 0) free_slot = i;
     }
     if (free_slot < 0) return 0;
-    key_fx[free_slot].handle = nfx_spawn(NFX_STATIC, 0xa0, at, 0.0f, 1);
+    key_fx[free_slot].handle = nfx_spawn(NFX_STATIC, v, at, 0.0f, 1);
     if (!key_fx[free_slot].handle) return 0;
     memcpy(key_fx[free_slot].at, at, sizeof key_fx[free_slot].at);
     key_fx[free_slot].seen = 1;

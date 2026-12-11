@@ -4013,8 +4013,18 @@ static void mission_gimmicks_draw(void) {
     if (info->goal_room == mission_room && room_is_cleared(info->goal_after)) key_item_draw(info->goal);
     {
         int i;
-        for (i = 0; i < ROOM_KEY_ITEM_COUNT; ++i)
-            if (key_item_shown(&room_key_items[i])) key_item_draw(&room_key_items[i].x);
+        for (i = 0; i < ROOM_KEY_ITEM_COUNT; ++i) {
+            const RoomKeyItem *k = &room_key_items[i];
+            if (k->item == 31 && k->mission == mission_choice.mission && k->room == mission_room) {
+                /* 206's rifle stand (EventTbl09 / 10: STAY 500, the rifle's own model, tag 243 in prepare_stage.py):
+                 * its own "eff G 100" (static_effect.pac) while it stands; Spiral given, gimmick_cmd10 [500] hides
+                 * it (also on entering once he has it). */
+                if (key_item_shown(k)) gim_key_item_fx(&k->x, 100 | 0x8000);
+                else stage_hide_group(243);
+                continue;
+            }
+            if (key_item_shown(k)) key_item_draw(&k->x);
+        }
     }
     gim_items_end_frame();
     sceGuEnable(GU_TEXTURE_2D);

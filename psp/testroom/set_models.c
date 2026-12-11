@@ -256,10 +256,7 @@ int setm_combo_update(float frames) {
     int k, level;
     if (combo_now < 0) return 0;
     c = &setm_combos[combo_now];
-    if (combo_gone >= 0.0f) {
-        /* Beaten: its motion 1 isn't ported; it goes at once (FUN_00466ca0 ends in FUN_001ad290) [stand-in]. */
-        return 0;
-    }
+    if (combo_gone >= 0.0f) return 0;   /* beaten: its model hidden, its effects playing out on their own */
     if (!combo_glow || !nfx_alive(combo_glow)) {   /* V0x1e5 on joint 0 (FUN_00467500) */
         float at[3];
         joint_at(c, 0, at);
@@ -274,14 +271,23 @@ int setm_combo_update(float frames) {
     (void)frames;
     /* FUN_004673e0: his rank at the statue's: beaten (FUN_00466f70). */
     if (style_rank() >= c->rank) {
-        float at[3];
-        joint_at(c, 1, at);
+        /* FUN_00466ca0, state 0: FUN_004679a0 frees the glow (+0x694), plays sound 0x45 (bank 0x22) and starts
+         * V0x230 in the weapon's colour and V0x22f on joint 0's frame (FUN_002086e0, bank 3: the room's pack, as
+         * every adjudicator room's has them); then motion 1 is set on the statue's model and FUN_001a20e0 clears
+         * its +0xa0 bit 0, which its draw tests (0x1a6338): the statue is no longer drawn. The model is freed once
+         * the motion has run and its fragment is gone (states 2-3). */
+        float at[3], yaw = c->yaw_deg * 0.0174533f;
+        int h;
+        joint_at(c, 0, at);
         combo_gone = 0.0f;
         if (c->item > 0 && c->item < 32) combo_beaten |= 1u << c->item;
         nfx_kill(combo_glow);
         combo_glow = 0;
+        sfx_play_room(0x45, 0x22, 0.0f, 1.0f);
+        h = nfx_spawn(NFX_ROOM, 0x230, at, yaw, 0);
+        if (h) nfx_tint(h, c->rgb[0], c->rgb[1], c->rgb[2]);
+        nfx_spawn(NFX_ROOM, 0x22f, at, yaw, 0);
         stage_hide_group(COMBO_TAG);
-        fx_explosion(at);   /* the statue's own motion and exit aren't ported [stand-in] */
         return c->item > 0 ? c->item : -1;
     }
     return 0;

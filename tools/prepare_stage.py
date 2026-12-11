@@ -678,6 +678,9 @@ def main() -> None:
             numbers[s["index"]] = 239 + s["number"]
         if args.slot == 536 and s["kind"] == "STAY" and s["number"] == 100:
             numbers[s["index"]] = 242
+        # 206's rifle stand (STAY 500, the rifle): hidden once Spiral is taken (psp/testroom/main.c, key items).
+        if args.slot == 536 and s["kind"] == "STAY" and s["number"] == 500:
+            numbers[s["index"]] = 243
         by_texture = {}
         for tri, texture in tris:
             by_texture.setdefault(texture, []).extend(subdivide(tri, play))
