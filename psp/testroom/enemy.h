@@ -157,7 +157,9 @@ const char *enemy_boss_name(void);
 void enemy_hit(HitKind kind, float from_x, float from_z);
 void enemy_hit_gun(HitKind kind, float from_x, float from_z, float pistol_damage, int upgrade);
 float enemy_scale_gun_hit(float damage);
-float enemy_blow_damage(int kind);   /* a sword blow's damage: its record's, else 42 / 84 */
+float enemy_blow_damage(int kind);
+/* The selected enemy's hurt caps against a sphere: 1 touching, 0 not, -1 the kind has none of its own. */
+int enemy_hurt_touch(const float p[3], float r);   /* a sword blow's damage: its record's, else 42 / 84 */
 /* Keep Dante (cylinder radius r at x,z) out of the dummy. */
 void enemy_push_out(float *x, float *z, float y, float r);
 

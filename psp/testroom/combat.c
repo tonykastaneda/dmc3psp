@@ -845,6 +845,8 @@ void (*combat_hit_fn)(const Player *player, float reach, int kind);
  * middle, feet to 180 cm [estimate]: the enemies' own hurt caps aren't read); bosses and the big enemies keep the
  * old reach in front of him. */
 #define CAP_BODY_RADIUS 48.0f
+int combat_test_cylinder;   /* tests: 1 hits every enemy as the old 48 cm cylinder */
+int combat_hurt_cap_hits, combat_hurt_cap_misses;   /* tests: blows that touched / missed an enemy's own hurt caps */
 int combat_no_caps;   /* tests: "nocaps 1", the old reach for every enemy */
 static const float (*cap_bone_pos)[3];
 static const float (*cap_bone_rot)[3][3];
@@ -870,7 +872,8 @@ static int cap_world(const Player *player, int cap, float out[3]) {
 static int cap_body_kind(int kind) {
     return kind == ENEMY_PRIDE || kind == ENEMY_GLUTTONY || kind == ENEMY_LUST || kind == ENEMY_SLOTH || kind == ENEMY_WRATH
         || kind == ENEMY_GREED || kind == ENEMY_ENIGMA || kind == ENEMY_GOYLE || kind == ENEMY_ENVY || kind == ENEMY_PAWN
-        || kind == ENEMY_DULLAHAN || kind == ENEMY_ABYSS || kind == ENEMY_SOUL || kind == ENEMY_KNIGHT || kind == ENEMY_FALLEN;
+        || kind == ENEMY_DULLAHAN || kind == ENEMY_ABYSS || kind == ENEMY_SOUL || kind == ENEMY_KNIGHT || kind == ENEMY_FALLEN
+        || kind == ENEMY_AGNI || kind == ENEMY_RUDRA || kind == ENEMY_BEOWULF || kind == ENEMY_ARACHNE;   /* their own hurt caps */
 }
 /* Does any attack cap on now touch the selected enemy (at e)? */
 static int caps_touch(const Combat *c, const Player *player, const float e[3]) {
@@ -879,6 +882,10 @@ static int caps_touch(const Combat *c, const Player *player, const float e[3]) {
         float p[3], dx, dz, dy, r = dante_caps[c->cap_on[i]].radius + CAP_BODY_RADIUS;
         if (!cap_world(player, c->cap_on[i], p)) continue;
         dx = p[0] - e[0]; dz = p[2] - e[2];
+        if (combat_test_cylinder == 0 && dx * dx + dz * dz < 600.0f * 600.0f) {   /* near: its own hurt caps, where it has them */
+            int touch = enemy_hurt_touch(p, dante_caps[c->cap_on[i]].radius);
+            if (touch >= 0) { if (touch) { ++combat_hurt_cap_hits; return 1; } ++combat_hurt_cap_misses; continue; }
+        }
         dy = p[1] < e[1] ? e[1] - p[1] : p[1] > e[1] + 180.0f ? p[1] - (e[1] + 180.0f) : 0.0f;
         if (dx * dx + dz * dz + dy * dy < r * r) return 1;
     }

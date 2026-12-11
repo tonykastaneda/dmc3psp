@@ -1241,6 +1241,41 @@ static const ScriptBank *script_bank(void) {
 static int script_event;   /* the last script event the runner met this frame, + 1 (0: none) */
 static const EnemyAiOp *script_ops(void) { const ScriptBank *k = script_bank(); return k ? k->ops : e->kind == ENEMY_ENVY ? envy_ai_ops : e->kind == ENEMY_ABYSS ? abyss_ai_ops : enemy_ai_ops; }
 
+/* Is the point p (radius r) inside one of the selected enemy's hurt caps? The cap table's first byte is flags
+ * (FUN_00294590: bit 0 an attack cap, taking its record); bit 1 is read as "can be hit" [inferred: Envy's body and
+ * torso caps have it, its attack caps don't]. Every one is taken as on (the scripts switch them on for good). -1: the
+ * kind has no caps of its own here (the other Hells run the Pride's scripts on their own bones). */
+int enemy_hurt_touch(const float p[3], float r) {
+    const EnemyAiCap *caps;
+    int count, k, any = 0, posed = 0;
+    float c = cosf(e->yaw), s = sinf(e->yaw);
+    if (script_bank()) { caps = script_bank()->caps; count = script_bank()->caps_count; }   /* Agni, Rudra, Beowulf, the Soul Eater, the Arachne, the Knight */
+    else if (e->kind == ENEMY_ENVY) { caps = envy_ai_caps; count = (int)(sizeof envy_ai_caps / sizeof envy_ai_caps[0]); }
+    else if (e->kind == ENEMY_ABYSS) { caps = abyss_ai_caps; count = (int)(sizeof abyss_ai_caps / sizeof abyss_ai_caps[0]); }
+    else if (e->kind == ENEMY_PRIDE) { caps = enemy_ai_caps; count = (int)(sizeof enemy_ai_caps / sizeof enemy_ai_caps[0]); }
+    else return -1;
+    for (k = 0; k < count; ++k) {
+        const EnemyAiCap *cap = &caps[k];
+        float l[3], x, y, z, reach;
+        if (!(cap->kind & 2) || cap->radius <= 0.0f) continue;
+        any = 1;
+        if (cap->bone) {
+            const float (*m)[3];
+            const float *t;
+            if (!posed) { evaluate_pose(); posed = 1; }
+            m = world_rot[cap->bone].m; t = world_pos[cap->bone];
+            l[0] = t[0] + m[0][0] * cap->x + m[0][1] * cap->y + m[0][2] * cap->z;
+            l[1] = t[1] + m[1][0] * cap->x + m[1][1] * cap->y + m[1][2] * cap->z;
+            l[2] = t[2] + m[2][0] * cap->x + m[2][1] * cap->y + m[2][2] * cap->z;
+        } else { l[0] = cap->x; l[1] = cap->y; l[2] = cap->z; }
+        x = e->pos[0] + l[0] * c + l[2] * s - p[0];
+        y = e->pos[1] + l[1] - p[1];
+        z = e->pos[2] + l[2] * c - l[0] * s - p[2];
+        reach = cap->radius + r;
+        if (x * x + y * y + z * z < reach * reach) return 1;
+    }
+    return any ? 0 : -1;
+}
 static void enemy_script_sound(float from, float to) {
     int track = e->kind == ENEMY_RUDRA ? 27 : enemy_sound_bank(e->kind);
     if (e->sound_motion >= 0) sfx_enemy_motion(track, e->sound_motion, from, to);

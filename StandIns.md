@@ -59,8 +59,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   where it has none) (×1.1, Easy ×2, guns 20%) for every boss [inferred], a bullet its record's 10 (Ebony & Ivory's, 0x5a5a30 +4) against every enemy, kept in fractions of a unit by the Hells and the like; health is each kind's own (its parameter block's +0x2c,
   read as health [inferred]), kept in sixths of the Pride's 250. `enemy.c`, `vergil_boss.c`, `geryon_boss.c`.
 - **Hit detection on Dante's moves**: his moves hit with their own attack caps (GDATA 0 chunks 6 / 7, switched on by
-  the scripts' ops 0x10-0x1F), but the ordinary enemies' bodies are the port's 48 cm cylinder (their hurt caps aren't
-  read), bosses and the big enemies still take the old 260 cm reach; the attack records' damage (ops 6 / 7, the bank's
+  the scripts' ops 0x10-0x1F), against the enemies' own hurt caps where the port has their cap tables (the Pride, Envy,
+  the Abyss, the Soul Eater, the Knight, Agni & Rudra, Beowulf, the Arachne: `enemy_hurt_touch`; flag bit 1 read as
+  "can be hit" and every one taken as always on [inferred]); the other Hells (on the Pride's scripts but their own
+  bones), the Enigma, the Blood-goyle, the Pawn, the Dullahan and the Fallen keep a 48 cm cylinder; the rest of the
+  bosses take the move's reach; the attack records' damage (ops 6 / 7, the bank's
   records at 0x5a7240) reaches the ordinary enemies that count health (his attack power, +0x2a18, taken as 1), but
   not the bosses or the enemies with their own health code, and the records' other fields (reaction kind, hit stop)
   aren't applied. Quicksilver and Doppelganger styles aren't compared with the game; the Shotgun's pellets are its

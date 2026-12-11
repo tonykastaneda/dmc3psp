@@ -2883,6 +2883,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "dummies ", 8) == 0) { dummy_count = atoi(line + 8); if (dummy_count < 0 || dummy_count > ENEMY_MAX) dummy_count = 1; }
         else if (strncmp(line, "killuntil ", 10) == 0) cmp_kill_until = atoi(line + 10);   /* killevery stops at this frame */
         else if (strncmp(line, "royalcmd ", 9) == 0) { if (cmp_royal_count < 8 && sscanf(line + 9, "%d %d", &cmp_royal_at[cmp_royal_count][0], &cmp_royal_at[cmp_royal_count][1]) == 2) ++cmp_royal_count; }
+        else if (strncmp(line, "cylinder ", 9) == 0) { extern int combat_test_cylinder; combat_test_cylinder = atoi(line + 9); }
         else if (strncmp(line, "m18beaten ", 10) == 0) m18_test_beaten((unsigned int)strtoul(line + 10, 0, 16));   /* tests: 403's bosses beaten (hex bits) */
         else if (strncmp(line, "smlayout ", 9) == 0) sm_test_layout(atoi(line + 9));   /* tests: Secret Mission 10's crystals */
         else if (strncmp(line, "breakall ", 9) == 0) cmp_breakall_at = atoi(line + 9);   /* tests: every prop in the room breaks */
@@ -6470,7 +6471,7 @@ int main(int argc, char *argv[]) {
         fprintf(report, "cmp done, frames=%d enemy_poses=%d pfx_started=%d pfx_dropped=%d pfx_peak=%d nfx_seqs=%d nfx_elements=%d\narm_fx %s\n", cmp_frames, enemy_poses_done(), pfx_started(), pfx_dropped(), pfx_peak(), nfx_live_seqs(), nfx_live_elements(), arm_fx_log);
                     { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
-                    fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits());
+                    { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses); }
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);
                     if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",
                               mission_choice.mission, mission_choice.difficulty, savegame.cleared[0], savegame.cleared[1],
