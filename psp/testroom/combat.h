@@ -58,7 +58,7 @@ typedef enum {
     /* Not decoded yet: hand-made. */
     MOVE_RG_BLOCK, MOVE_RG_HOLD, MOVE_RG_END, MOVE_RG_AIR_BLOCK,
     MOVE_RG_BREAK, MOVE_RG_BREAK_AIR,             /* a guard break (state 0x15, FUN_00225a00): 24:4, in the air 24:9 */
-    MOVE_TAUNT,                                   /* SELECT: script 2:0 */
+    MOVE_TAUNT, MOVE_TAUNT_B, MOVE_TAUNT_C, MOVE_TAUNT_D,   /* SELECT: scripts 2:0-2:3 by style rank (FUN_0027e930) */
     MOVE_QUICKSILVER, MOVE_DOPPELGANGER,          /* R1 + CIR in those styles: 25:0, 26:0 */
     MOVE_DEVIL_ON,                                /* turning Devil Trigger on: 0:50 */
     MOVE_HIT, MOVE_HIT_HEAVY, MOVE_HIT_AIR,       /* Dante hit: 3-00, 3-02, 3-04 */
@@ -110,6 +110,7 @@ typedef struct {
     int hits_dealt;
     int dashes;            /* Trickster dashes in a row (player+0x3c75; reset in neutral) */
     int flag;              /* script window 0 byte 4 this frame (player+0x24d5, one-shot) */
+    int taunt_near;        /* the taunt began with an enemy within 900 cm: its points at its flag (player+0x2866) */
     int air;               /* the move owns Dante's height */
     float air_v[4];        /* speed, speed accel, vy, gravity, per 60 fps frame */
     float charge_frames;   /* frames in the current charge phase */

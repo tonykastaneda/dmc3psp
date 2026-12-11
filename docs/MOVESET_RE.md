@@ -286,7 +286,8 @@ Known to differ from the game (each one is still to do):
   ported); the charge tiers in action 121 / 122 are a best reading.
 - **Agni & Rudra 58-60 and other rows sharing an input**: the first table row wins;
   rows may really be gated by style level or weapon upgrades.
-- **Taunt** is SELECT on the real game (script 2:0); timing matches. Its turn of the facing
+- **Taunt** is SELECT on the real game: 2:0 at D-C, 2:1 at B-A, 2:2 at S-SS, 2:3 at SSS (`FUN_0027e930`, by
+  player+0x3d90); 500 style points at its flag if it began within 900 cm of an enemy. Timing of 2:0 matches. Its turn of the facing
   isn't ported.
 - **Quicksilver and Doppelganger** (L + up / down, then CIR) are stand-ins, not compared with
   the real game: they're locked in Mission 2. Quicksilver runs the enemy at quarter speed under

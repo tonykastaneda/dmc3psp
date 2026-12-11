@@ -193,6 +193,9 @@ static const MoveDef moves[MOVE_COUNT] = {
     [MOVE_RG_BREAK] = {S("24:4"), "GUARD BREAK", MOVE_NONE, 0, 0, 0, 0, -1},
     [MOVE_RG_BREAK_AIR] = {H("s44-09"), "GUARD BREAK", MOVE_NONE, NEXT_LAND, 0, 0, 0, -1, 1},
     [MOVE_TAUNT] = {S("2:0"), "TAUNT", MOVE_NONE, 0, 0, 0, 0, -1},
+    [MOVE_TAUNT_B] = {S("2:1"), "TAUNT", MOVE_NONE, 0, 0, 0, 0, -1},
+    [MOVE_TAUNT_C] = {S("2:2"), "TAUNT", MOVE_NONE, 0, 0, 0, 0, -1},
+    [MOVE_TAUNT_D] = {S("2:3"), "TAUNT", MOVE_NONE, 0, 0, 0, 0, -1},
     [MOVE_DEVIL_ON] = {H("2-50"), "DEVIL TRIGGER", MOVE_NONE, 0, 0, 0, 0, -1},
     /* Ground motions seen on the HD Collection (state 44). Their roots say which way each throws
      * him: 3-00 back 72 cm, 3-02 back 201, while 3-01 and 3-03 go forward, for hits from behind.
@@ -820,7 +823,11 @@ static int run_events(Combat *c) {
     while (c->next_event < sd->count && sd->events[c->next_event].frame + SCRIPT_LAG <= c->frame) {
         const ScriptEvent *e = &sd->events[c->next_event++];
         if (e->kind == EV_GATE) c->gates[e->a & 0x0F] = e->b;
-        else if (e->kind == EV_FLAG) c->flag = e->a;
+        else if (e->kind == EV_FLAG) {
+            c->flag = e->a;
+            /* FUN_0027e930: the taunt's points at its flag (+0x24d5 = 1), if it began near an enemy. */
+            if (e->a == 1 && c->taunt_near && c->move >= MOVE_TAUNT && c->move <= MOVE_TAUNT_D) { c->taunt_near = 0; style_action(0x13e, 500.0f, 300.0f); }
+        }
         else if (e->kind == EV_PLACE) c->place_state = e->a;
         else if (e->kind == EV_ACTIVE) {
             if (e->a && !c->active) ++hits;
@@ -1198,6 +1205,26 @@ static void update_gun_layers(Combat *c, Player *player, const PlayerInput *inpu
     }
 }
 
+/* Style points for an evade or a taunt (FUN_00340dc0): only near an enemy. The game measures from Dante to the
+ * one FUN_002fbcf0 picks within 100 m; here, the nearest. Distances, points and windows are pl000's chunk 9
+ * (+0x283c): roll +0x84/+0x88/+0x8c, dash and Sky Star +0x6c/+0x70 or +0x74/+0x7c, Wall Hike +0x5c/+0x60/+0x64,
+ * taunt +0x94; the taunt's points are chunk 11's +0x224.. (500 each) and window +0x220 (300). */
+static int enemy_within(const Player *player, float reach) {
+    int i;
+    for (i = 0; i < ENEMY_MAX; ++i) {
+        float e[3], dx, dy, dz;
+        enemy_select(i);
+        if (!enemy_active()) continue;
+        enemy_position(e);
+        dx = e[0] - player->x; dy = e[1] - player->y; dz = e[2] - player->z;
+        if (dx * dx + dy * dy + dz * dz < reach * reach) return 1;
+    }
+    return 0;
+}
+static void style_evade(const Player *player, int id, float reach, float points) {
+    if (enemy_within(player, reach)) style_action(id, points, 150.0f);
+}
+
 /* Trickster states (FUN_00225c90 dash, FUN_002261b0 Sky Star, FUN_00226550
  * Air Trick, FUN_00227fb0 Wall Hike): pick the script and the facing. */
 static void start_trickster(Combat *c, Player *player, const PlayerInput *input, int action) {
@@ -1231,10 +1258,12 @@ static void start_trickster(Combat *c, Player *player, const PlayerInput *input,
             player->yaw = wrap_pi(sy + (float)M_PI);   /* face away, dash backward */
         }
         start_move(c, base, 0);
+        style_evade(player, 0x142, 300.0f, 180.0f);
     } else if (action == 181) {
         if (pushed) player->yaw = sy;
         snap_to_target(player, SNAP_SKY_STAR);
         start_move(c, MOVE_TR_SKY_STAR, 0);
+        style_evade(player, 0x143, 300.0f, 180.0f);
     } else if (action == 182) {
         start_move(c, player->on_ground ? MOVE_TR_AIR_TRICK : MOVE_TR_AIR_TRICK_AIR, 0);
         c->warp_time = 0.0f;
@@ -1250,6 +1279,7 @@ static void start_trickster(Combat *c, Player *player, const PlayerInput *input,
             if (pushed) player->yaw = sy;   /* into the wall */
             start_move(c, MOVE_TR_WALL_HIKE, 0);
         }
+        style_evade(player, 0x14b, 500.0f, 180.0f);   /* FUN_00227fb0, its run along the wall too */
         c->base_y = player->y;
     }
     c->action = 0;   /* states, not actions: player+0x2998 = 0 */
@@ -1308,7 +1338,10 @@ static void start_handmade(Combat *c, Player *player, const PlayerInput *input) 
     int guard = input->style_action && player->style == STYLE_ROYALGUARD &&
                 (player->on_ground || player_style_level(STYLE_ROYALGUARD) >= 2);
     if (input->taunt && player->on_ground) {
-        start_move(c, MOVE_TAUNT, 0);
+        /* FUN_0027e930: D-C 2:0, B-A 2:1, S-SS 2:2, SSS 2:3 (the style rank, player+0x3d90). */
+        int rank = style_rank();
+        start_move(c, rank >= 7 ? MOVE_TAUNT_D : rank >= 5 ? MOVE_TAUNT_C : rank >= 3 ? MOVE_TAUNT_B : MOVE_TAUNT, 0);
+        c->taunt_near = enemy_within(player, 900.0f);
     } else if (input->devil && !player->devil && player->dt_energy >= 3.0f && player->on_ground) {
         start_move(c, MOVE_DEVIL_ON, 0);
     } else if (input->style_action && input->lock_on && player->on_ground && player->style == STYLE_QUICKSILVER) {
@@ -1333,6 +1366,7 @@ static void start_handmade(Combat *c, Player *player, const PlayerInput *input) 
             if (fwd < -0.6f || fwd > 0.6f) { player->flip_request = fwd > 0.0f ? 1 : -1; player->yaw = ref; }
             else if (side > 0.5f) start_move(c, MOVE_ROLL_RIGHT, 0);
             else if (side < -0.5f) start_move(c, MOVE_ROLL_LEFT, 0);
+            if (c->move == MOVE_ROLL_LEFT || c->move == MOVE_ROLL_RIGHT) style_evade(player, 0x13b, 300.0f, 300.0f);   /* FUN_00224660 */
             if (c->move != MOVE_NONE) { c->base_y = player->y; player->yaw = ref; }
         }
     } else if (guard) {

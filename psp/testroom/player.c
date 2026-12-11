@@ -686,6 +686,7 @@ void player_update(Player *player, FollowCamera *camera, const PlayerInput *inpu
          * everything (FUN_0021e1a0 mode 4). Otherwise the one Air Hike. */
         if (player->enemy_close && player->step_cooldown <= 0.0f) {
             air_kick(player, AIR_STEP, stick_world);
+            style_action(0x14d, 150.0f, 150.0f);   /* FUN_00228950: always, pl000 chunk 9 +0x54 / +0x58 */
             player->step_cooldown = ENEMY_STEP_COOLDOWN;
             player->air_hikes = 1;
             player->air_stars = 1;
