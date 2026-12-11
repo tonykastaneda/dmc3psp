@@ -60,7 +60,23 @@ The hover point follows Dante's yaw. The gauge uses the distance columns only: 1
   takes the hit. After 600 frames on the ground he rises (0x1f). The health parameter is 1300 (`0x5c32a0+0x2c`).
 - **His attacks:** the thrust, lunge and slashes use four radius-40 spheres at 80, 160, 240 and 320 along bone 9
   (caps 10–13, `0x5af870` / `0x5af8b0`), with their script windows and damage records. The separate higher-rank
-  action 0x16 launches CEm011Shl00 at 50 cm per frame (`00347610`, `0045a1c0`). This action is unported.
+  action 0x16 launches CEm011Shl00 at 50 cm per frame (`00347610`, `0045a1c0`). This action is unported: see
+  "The spear throw" below.
+
+### The spear throw (action 0x16, `00347610`; decoded 2026-12-10, not ported)
+
+- Step 0: a 112-frame wait (+0x1368 = 112; `FUN_00348950(this, 1)` first), turning 0x400 a frame toward Dante
+  (`FUN_003441f0`). Then script 3:6.
+- Step 2 (the next frame): the spear (CEm011Shl00, `FUN_0045a1c0`) starts 100 in front of him along his facing and
+  250 up, and flies at 50 a frame toward a point 10 further along his facing and lower by a value from Dante's
+  ground distance (`+0x150`): under 100, 20; under 300, 16; under 500, 12; under 700, 8; else 4. So it's thrown
+  down along his facing, steeper the closer Dante is.
+- Step 3: 1 frame; step 4: 54 frames; then script 3:7 and effect 0x3bf (`FUN_00208590(3, 0x3bf)`) on the frame at
+  +0x684 (mode 3), and after 8 more frames and the script's end, vfunc +0x304 with 0x20.
+- When: only the rank-1 lists (AI value over 400, `0x619a38`) hold it. The AI value is `FUN_0032b370`: +0x14, plus
+  (when +0x8c is set) the count at +0x90 times a rate, clamped to 1199. What sets those isn't traced, so the port
+  runs every enemy at rank 0, where no list holds the throw. Not decoded either: which rank-1 state (0x21, 0x28 or
+  0x29) runs action 0x16, and the shell's own update (its hit, effect and life: vtable set by `FUN_0045a0c0`).
 - **Walls:** he doesn't pass through them; the appearing motion plays where the EST puts him.
 - The cloth wings are rigid.
 

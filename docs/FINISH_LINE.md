@@ -27,7 +27,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        0x45 (FUN_004679a0), not an explosion; 206's rifle is STAY 500's own model and glint (G 100), hidden once taken.
 - [x] 11. Hell Greeds: a hit doesn't break a coffin in the game (base hit method, no damage state) and landing makes
        no burst: it flies on 60 frames fading, with its own V0x1b7 riding it throughout.
-- [ ] 12. Fallen: the higher-rank spear throw (action 0x16).
+- [ ] 12. Fallen: the higher-rank spear throw (action 0x16). Decoded (FALLEN_SPEC.md), not ported: only rank 1 holds
+       it, and the AI value that picks the rank (FUN_0032b370) isn't traced (StandIns.md).
 - [ ] 13. Beowulf: his feathers' burst drawn.
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes).
 - [ ] 15. P effects: Line02.
