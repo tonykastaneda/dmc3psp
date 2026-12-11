@@ -100,8 +100,13 @@ Sections 3-5 at rank 0. Approximations:
   straight on; they steer at 182 units a frame only from rank 2): on the bridge (type 0, `4bddf0`) two, 100 to each
   side, 20 a frame along his facing, 180 frames; on the ground (type 1, `4be160`) three at −90 / 0 / +90 degrees
   (five, 45 apart, above rank 0) from 200 out, 30 a frame, 90 frames. On the ground 0xb first lets out 3 red spheres
-  (`4cbdb0` type 3, while fewer than 40). Their hit (300, heavy) and their V0xfc / G0x215 aren't the game's [estimate,
-  not drawn]: the shells' cap record isn't read. The missiles rise 30 frames and home at 18 a
+  (`4cbdb0` type 3, while fewer than 40). Their V0xfc / G0x215 aren't drawn (below). Their hit is read: the shell set-up (`4bd9d0`, by type +0x4c4)
+  gives type 0x81 (the missile, update `4bee60`) a collider (`4bdc30`) on Geryon's attack table `0x5d69b0` record 5:
+  1000, kind 0 (+0x18), reaction 500 (+0x1c), a sphere (shape 2) of radius 170 offset 150 along its frame's second axis;
+  type 0x80 (the launch burst, `4bebe0`) gets record 4 (1500, reaction 750; shape 6, 500 / 150) with mask 0x40.
+  Types 0-3 (the launchers, the spheres) take no collider there. The port uses record 5 for the missiles, centred on
+  the missile [inferred: the offset's axis]; its bridge-phase missiles fly level at the cart bone's height, so in
+  PPSSPP (`germissiles`, 2026-12-11) none reached a grounded Dante: the flight is the stand-in. The missiles rise 30 frames and home at 18 a
   frame; the spheres drift at Dante at 7 a frame and hurt (they don't stop time).
   Their effects (decoded 2026-12-10, all in em029 [2], GDATA 134 entry 2): G0x215 at the launcher's bone first
   (`FUN_00208590(2, 0x215)`, 4c04b4 / 4c059c); the launcher (state machine `4bebe0`, timer +0x4d8 from 60): sound
@@ -109,7 +114,7 @@ Sections 3-5 at rank 0. Approximations:
   Tried in the port (bank 34, 2026-12-10) and backed out: V0xea / V0x36f and V0xfc draw their model elements as
   flat blue sheets (the model elements' blend, FINISH_LINE.md's "needs a PS2 capture"), and G0x215 as a tall pink
   curtain not checked against the game. Test control: `germissiles frame` starts 0xb.
-- **Damage he deals** (the attack records aren't decoded): running into Dante 600, heavy; a missile 300, heavy; a
+- **Damage he deals** (only the missiles' record is read): running into Dante 600, heavy; a missile 1000, heavy (record 5); a
   sphere 150; the shockwave 500, heavy.
 - **Damage he takes:** as Vergil's (each blow's record damage, × 1.1; Easy × 2; guns 20%). Swords hit the point of his body
   (the horse's spine, then the carriage) nearest Dante.

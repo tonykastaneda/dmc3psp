@@ -33,7 +33,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
        Geryon's effects are decoded (GERYON_SPEC.md) but their model elements draw wrong in the port, and the shells'
-       hit record isn't read: open (StandIns.md).
+       hit is now read (record 5 of 0x5d69b0: 1000, heavy, a 170 sphere) and used: open for the elements' look and the
+       missiles' flight (StandIns.md).
 - [x] 15. P effects: Line02 (FUN_001f7c50 / 001f7d80): 24 lines laid back along a C record's B-spline (FUN_001f7880),
        the C records exported with their P. The just block's V0x265 shows its rays (P0); Vergil's P425 waits on his
        deflect, which isn't played (StandIns.md).

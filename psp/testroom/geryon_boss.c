@@ -242,9 +242,21 @@ static void shells_update(float frames) {
             for (int j = 0; j < 3; ++j) s->vel[j] = to[j] / d * 7.0f;
         }
         for (int j = 0; j < 3; ++j) s->pos[j] += s->vel[j] * frames;
-        if (d < (s->kind == PART_MISSILE ? 60.0f : 90.0f) + DANTE_RADIUS) {
+        if (s->kind == PART_MISSILE) {
+            /* Its collider (FUN_004bd9d0 type 0x81 -> FUN_004bdc30): Geryon's attack record 5 (table 0x5d69b0:
+             * 1000, kind 0, reaction 500, so heavy as the records read elsewhere) on a sphere of radius 170 (+0x3f0),
+             * offset 150 along its frame's second axis (+0x3e4): which way that points isn't read, so the sphere is
+             * centred on the missile [inferred]. */
+            float cy = s->pos[1] - (gb.dante[1] + 100.0f);
+            float dm = sqrtf((gb.dante[0] - s->pos[0]) * (gb.dante[0] - s->pos[0]) + cy * cy + (gb.dante[2] - s->pos[2]) * (gb.dante[2] - s->pos[2]));
+            if (dm < 170.0f + DANTE_RADIUS) {
+                fx_hit_spark(s->pos);
+                land(s->pos[0], s->pos[2], 1000.0f, 1);
+                s->on = 0;
+            }
+        } else if (d < 90.0f + DANTE_RADIUS) {
             fx_hit_spark(s->pos);
-            land(s->pos[0], s->pos[2], s->kind == PART_MISSILE ? 300.0f : 150.0f, s->kind == PART_MISSILE);
+            land(s->pos[0], s->pos[2], 150.0f, 0);
             s->on = 0;
         }
     }
@@ -253,7 +265,7 @@ static void shells_update(float frames) {
  * at motion frame 107, 11 at 226) that after 30 frames lets out its missiles (FUN_004bd7d0's types): on the bridge
  * (type 0, 4bddf0) two, 100 to each side, 20 a frame along his facing, for 180 frames; on the ground (type 1,
  * 4be160) three at rank 0 (five above), at -90, 0 and +90 degrees from his facing (45 apart above), from 200 out,
- * 30 a frame, for 90 frames. Their hit, 300 heavy, is the port's [estimate: the shells' record isn't read]. */
+ * 30 a frame, for 90 frames. Their hit is attack record 5 (shells_update). */
 static void fire_missiles(int bone) {
     float at[3], local[3];
     int i, n;
