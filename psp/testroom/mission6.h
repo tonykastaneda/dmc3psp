@@ -20,6 +20,7 @@ void m6_hit(float x, float y, float z, float yaw, float reach, int heavy, float 
 void m6_draw(void);                     /* world space, no texture or lighting */
 const char *m6_caption(float *alpha);
 int m6_artemis_shown(void);
+void m6_test_light(void);               /* tests: light both of 124's switches */
 void m6_test_got(unsigned int bits);    /* a test starts holding these Essences (bits: 40, 41, 42) */             /* the third Essence is set: Artemis lies on the statue's stand */   /* a line to show, or 0 */
 void m6_status(char *out, int size);    /* for tests */
 

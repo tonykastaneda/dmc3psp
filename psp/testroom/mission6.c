@@ -408,6 +408,14 @@ void m6_status(char *out, int size) {
 }
 
 void m6_test_got(unsigned int bits) { got = bits & 7u; }
+void m6_test_light(void) {   /* tests: both of 124's switches charged and burning, so they light */
+    int i;
+    if (room_now != 124) return;
+    for (i = 0; i < 2; ++i) {
+        sw[i].charge = SW_CHARGE; sw[i].wing = 201.0f; sw[i].flames = SW_FLAMES;
+        sw[i].lit = 1; sw[i].lit_left = lit_time();
+    }
+}
 
 int m6_artemis_shown(void) { return room_now == 122 && placed == 7u; }
 

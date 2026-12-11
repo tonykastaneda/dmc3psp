@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (7 of 22)
+## Must fix (8 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -19,7 +19,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 6. Mission 18: the bingo board drawn lit.
 - [x] 7. Mission 19: the hourglass run from EventTbl19's own blocks: its timer has no HUD in the game (op 80
       never shows it); the turn (motion 2, set 102's sand), groups 1 then 0 with op 42's removals, the white flash.
-- [ ] 8. Mission 6: 124's switches' flames turning blue.
+- [x] 8. Mission 6: 124's switches' flames: red in the game too (FUN_00306870 makes them blue only in 202, 212, 226
+      and 227, and never recolours one); the port already drew them so. Checked lit in PPSSPP (`m6lit`).
 - [ ] 9. Mission 3: the unlock camera event.
 - [ ] 10. Mission 9 and the adjudicators: the statue's beaten motion (not an explosion); 206's rifle pickup.
 - [ ] 11. Hell Greeds: their coffins break on a hit; the landing burst.

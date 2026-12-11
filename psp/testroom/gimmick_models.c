@@ -368,7 +368,9 @@ void gim_spins_update(float frames) {
 
 /* CStageSetSwitch's effects, from the room's own pack (the game's bank 3: NFX_ROOM). A lit flame i is V0x181 (FUN_00306870): looping, x0.3, at
  * Rz(-45 i) (0, 85 + push, 8) on the switch and following it, red (0x80, 0x30, 0x30) or blue (0x30, 0x30, 0x80) in rooms
- * 202, 212, 226 and 227. Lit (FUN_003065a0): E0xf4 once at (0, -6, 0), and E0x10b staying on it. */
+ * 202, 212, 226 and 227 (the room at 0x1d0d738, read as the flame is made: its colour bytes +0x9c-0x9e are written
+ * nowhere else, so a flame never changes colour, and Mission 6's 124 is red). Lit (FUN_003065a0): E0xf4 once at
+ * (0, -6, 0), and E0x10b staying on it. */
 void gim_switch_effects(GimSwitchFx *fx, const float at[4], const float push[8], int lit, int blue) {
     float a = at[3] * 0.0174533f, ux = sinf(a), uz = cosf(a), sx = uz, sz = -ux;
     int i;
