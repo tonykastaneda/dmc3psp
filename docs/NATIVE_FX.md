@@ -13,7 +13,8 @@ path). Times are 60 Hz frames and distances are centimetres.
 | E kind 2 | yes | Quad in its frame's XZ plane, turning about its normal (+0x148). E153's frost lies flat at rotation 0. |
 | E kind 5 | yes | MOD mesh (+0x28 names the M entry): scale curves, colour keys and turn rates (+0x144). |
 | G (generator) | yes | An emitter (`FUN_001b1970` / `FUN_001b1cd0`); see Generators below. |
-| P (particle program) | yes | `pfx.c`: Line00, Poly00, Poly01, Sprt00, Line01 and their fake layers; see P effects below. Line02 no. |
+| P (particle program) | yes | `pfx.c`: Line00, Poly00, Poly01, Sprt00, Line01, Line02 and their fake layers; see P effects below. |
+| C (curve) | yes | Line02's path: u32 points, f32 length, then the points (vec3); exported in the A table with id \| 0x8000. |
 
 The layouts are those already used for em008: scale curves at `+0x88/+0x8e/+0xa8/+0xb4`, colour keys from
 `+0x174` (20 bytes each, 0x80 = 1.0), life `+0x80` (0 = while the owner lasts) and spread `+0x5c`.
@@ -111,7 +112,6 @@ in the paw's frame and doesn't ride it, as the game's mode 0. Both take the body
 
 ## Not done
 
-- P class Line02 (no pack the port loads uses it).
 - Element velocities and gravity: elements stay where they're placed.
 - The GS blend mode per element.
 - The 16-byte texture references.
@@ -176,7 +176,7 @@ Classes (vtables in SLUS_213.61; RTTI names from the decompilation's `rtti.txt`;
 | 2 | CPtclPoly01 | `001bd810` / `00601800` | `001bda50` / `001bdc40` | 16 triangles: a ring |
 | 3 | CPtclSprt00 | `001bbe10` / `00601760` | `001bc050` / `001bca90` | 12 sprites |
 | 4 | CPtclLine01 | `001f6490` / `006018f0` | `001f66d0` / `001f6e40` | 12 streaks of two lines |
-| 5 | CPtclLine02 | `001f7a10` / `00601990` | `001f7c50` / `001f7d80` | 24 line points (not ported) |
+| 5 | CPtclLine02 | `001f7a10` / `00601990` | `001f7c50` / `001f7d80` | 24 lines along a curve |
 
 `FUN_001b4680(this, prim, count)` sets the GS primitive (+0xa0: 0 lines, 1 triangles, 2 sprites, table `0058e9e0`)
 and the count (+0xa1). Each sub-record makes a "fake" (CFPtcl*, `FUN_001b60c0` / `001bb980` / `001bd2a0` ...): it
@@ -237,6 +237,19 @@ Two lines a particle: head to +0xd4 behind it, head to +0xd6 ahead. Two colours.
 Single streaks (class 0): gravity +0xd0 (world with +0xe8), the tail +0xd4 behind the head, speed +0xd6, base +0xdc,
 box +0xe2, inner box +0xea, no drag; one line a particle, head to tail. Two colours.
 
+Lines along a curve (class 5, Line02): s16 +0xd8 names a C record, which the pack loader registers in a table of ten
+(`FUN_002091e0` 'C' → `FUN_0021cbf0` at 0x1e56c60; looked up by `FUN_0021cba0`; none found, the start ends the
+instance). A C record: u32 n points, f32 the curve's length, then n points (vec3). `FUN_001f7880` evaluates it at t
+(held to 0..1) as a uniform cubic B-spline (`FUN_001f77b0`'s weights) over u = (n + 1) t - 1, the point indices held to
+0..n - 1. The head t starts at 0 and moves f32 +0xd4 a frame; each of the 24 lines is (f32 +0xd0 / the curve's length)
+/ 24 of t long, laid back from the head: line 0 from t - step to t, line j from t - j step to t - (j - 1) step for
+j >= 2, and line 1 a point (the MIPS, 0x1f7f98-0x1f8004, saves the point before it steps). Two colours, the first on
+each line's older end. Its fake (CFPtclLine02, vtable 0x601940: `001f8230` / `001f82f0`) is as the others'. Only two
+on the disc: P0 (C8) in the shared pack, which the just block's V0x265 (G326) starts, and P425 (C7) in GDATA 108,
+111 and Vergil's pack (GDATA 139 [57]: V887 = V0x377 → G488), which his hit handler plays when a blow is turned aside
+in state 0x41 (`4e6ff0` / `4e7610`; V0x32d in the other states). Vergil's state 0x41 isn't ported, nor the deflect
+effects.
+
 Sub-records (fakes): translation, rotation, scale at +0 / +0x10 / +0x20, rates at +0x30 / +0x36 / +0x3c, colour keys
 at +0x48 (flags +0x98). A sprite fake takes its parent's T and A.
 
@@ -278,6 +291,7 @@ a port of them calls `nfx_spawn_p(bank, id, pos, yaw, 0)` (the P must be in the 
 | Agni & Rudra's state 55 (`003a8c60`) and `003aa960` | P44, V0x30f / V0x2f6 | their landings and steps remain unported |
 | Nevan's swarm bats as she's struck (`003c8ab0`) | V0x386 (P339) | the swarm's break on her hit isn't ported |
 | Dante's own moves and shells (`002d...`, `002fbf20`, CPl000Shl10 ...) | many | the moveset's owners' code |
+| Vergil's blow turned aside (`004e6d20`: `4e6ff0` / `4e7610`) | V0x377 (G488: Line02 P425) in state 0x41, V0x32d otherwise | the deflect plays no effect in `vergil_boss.c`; state 0x41 isn't ported |
 | CUIDStatusFile (`0042f3d0` ...) | V0x198 / 1be / 36d | the status screen isn't ported |
 
 ### Atlases (A records, `FUN_001ec360`)
@@ -300,7 +314,9 @@ y, width, height, then an s8 centre. UVs are x / width .. (x + width - 1) / widt
   (`pfx_set_camera_up`, main.c: sin(roll) right + cos(roll) up, as the view is Rz(roll) x LookAt), as `FUN_001b2dc0`
   builds them with FUN_00131920 from the camera's eye, target and up, then turns them half round x
   (`FUN_00105668` = sceVu0RotMatrixX: right, screen-up, toward the camera).
-- Line02 (type 5) is used by three P records on the disc: P425 in GDATA 108 and 111, and the shared pack's P0. Not ported.
+- Line02 (type 5): ported with its C records (above). Seen in PPSSPP (`fxtest 200 0 0 613` in Mission 1: V0x265's
+  white rays, P0 and its ten turned fakes, beside P23's cyan streaks; `analysis/testroom/line02_204.png`); no PS2
+  capture to compare. Host check: `run_pfx_logic.py` (a straight curve's head, lines 0-2, the end held).
 - Stand-ins: a fake sprite
   layer faces the camera though the game's are turned by the parent's emitter; the sheet's top is taken as the
   sprite's top.

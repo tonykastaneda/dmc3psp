@@ -80,12 +80,16 @@ def records(pack):
 
 
 G_FLAG = 0x8000
+# C records (the curves CPtclLine02 runs along: FUN_002091e0 'C' -> FUN_0021cbf0) go in the A table with C_FLAG.
+C_FLAG = 0x8000
 
 
 def record(recs, kind, number):
-    """A record by its table id: in the V table, an id with G_FLAG is a G record."""
+    """A record by its table id: in the V table, an id with G_FLAG is a G record; in the A table, C_FLAG a C."""
     if kind == "V" and number & G_FLAG:
         return recs["G", number & ~G_FLAG]
+    if kind == "A" and number & C_FLAG:
+        return recs["C", number & ~C_FLAG]
     return recs[kind, number]
 
 
@@ -137,10 +141,12 @@ def p_param(rec):
 
 
 P_SPRITE = 3   # CPtclSprt00 (FUN_001bbe10): its T at block +0xd0, its A (atlas) at +0xf6
+P_LINE02 = 5   # CPtclLine02 (FUN_001f7a10): its C (curve) at block +0xd8 (FUN_001f7c50)
 
 
 def particles(recs, vs, p_ids=()):
-    """(P ids, T ids, A ids) the V / G ids (G with G_FLAG) reach, plus p_ids: P records and what their sprites draw."""
+    """(P ids, T ids, A ids) the V / G ids (G with G_FLAG) reach, plus p_ids: P records and what their sprites draw.
+    The A ids include, with C_FLAG, the curves the Line02 records run along."""
     ps = set(p for p in p_ids if ("P", p) in recs)
     for v in vs:
         data = record(recs, "V", v)
@@ -156,6 +162,10 @@ def particles(recs, vs, p_ids=()):
             if ("T", t) in recs and ("A", a) in recs:
                 ts.add(t)
                 As.add(a)
+        elif rec[at + 1] == P_LINE02:
+            c = struct.unpack_from("<h", rec, at + 0xd8)[0]
+            if ("C", c) in recs:
+                As.add(c | C_FLAG)
     return sorted(ps), sorted(ts), sorted(As)
 
 

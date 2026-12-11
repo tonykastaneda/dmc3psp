@@ -8,7 +8,7 @@
  *   3 CPtclSprt00: 12 sprites cut from a sheet by an A record                    FUN_001bc050 / FUN_001bca90
  *   4 CPtclLine01: 12 streaks, two lines each, along their velocity              FUN_001f66d0 / FUN_001f6e40
  *   0 CPtclLine00: 24 streaks, one line each                                    FUN_001b55c0 / FUN_001b5cb0
- *   5 CPtclLine02 isn't ported (no pack the port loads uses it).
+ *   5 CPtclLine02: 24 lines along a C record's curve, its head running from 0 to 1 FUN_001f7c50 / FUN_001f7d80
  * An instance is one burst: its particles all start together (from a hollow box, FUN_001b4990), move, slow and fall
  * for the block's life, then it ends (or starts again, as the game's +0x98, while a looping owner lasts). */
 #include "pfx.h"
@@ -44,7 +44,9 @@ typedef struct {
     int tex;
     short frame;
     float atimer;
-    float pos[MAX_PARTS][9];      /* sprites: the position; streaks: the head; triangles: their three corners */
+    const unsigned char *curve;   /* Line02: its C record (+0xac0) and where its head is on it, 0..1 (+0xac4) */
+    float head;
+    float pos[MAX_PARTS][9];     /* sprites: the position; streaks: the head; triangles: their three corners */
     float vel[MAX_PARTS][3];
 } Inst;
 
@@ -194,6 +196,47 @@ static void normal_of(const float v[3], float n[3]) {
     int k;
     for (k = 0; k < 3; ++k) n[k] = l > 1e-6f ? v[k] / l : 0.0f;
 }
+/* ---- Line02's curve (a C record: u32 points, f32 its length, then the points, vec3 each; FUN_0021cbf0) ---------- */
+/* FUN_001f77b0: the uniform cubic B-spline's weight at distance x from a point. */
+static float bspline(float x) {
+    if (x < 0.0f) x = -x;
+    if (x < 1.0f) return (x * x * 3.0f * x - x * 6.0f * x + 4.0f) / 6.0f;
+    if (x < 2.0f) { float y = x - 2.0f; return y * -y * y / 6.0f; }
+    return 0.0f;
+}
+/* FUN_001f7880: the point at t (held to 0..1); the n points' indices held to the ends, so the curve starts and ends
+ * near its first and last points. */
+static void curve_at(const unsigned char *c, float t, float out[3]) {
+    int last = rd32(c) - 1, i, k;
+    float u;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    u = ((float)(last + 1) + 1.0f) * t - 1.0f;
+    out[0] = out[1] = out[2] = 0.0f;
+    for (i = -2; i <= last + 2; ++i) {
+        int at = i < 0 ? 0 : i > last ? last : i;
+        float w = bspline(u - (float)i);
+        for (k = 0; k < 3; ++k) out[k] += w * rdf(c + 8 + 12 * at + 4 * k);
+    }
+}
+/* FUN_001f7d80's points: line 0 runs from t - step to the head t; each later line j from t - j step to the line
+ * before's start, as the MIPS orders its two saved points (0x1f7f98-0x1f8004), so line 1 is a point. pos[i]: the
+ * line's start (vertex 0), then its end (vertex 1). */
+static void line02_points(Inst *s) {
+    const unsigned char *p = s->p;
+    float len = rdf(s->curve + 4), step, t = s->head, a[3], b[3];
+    int i;
+    step = len != 0.0f ? rdf(p + 0xd0) / len / (float)s->count : 0.0f;
+    curve_at(s->curve, t, a);
+    curve_at(s->curve, t - step, b);
+    for (i = 0; i < s->count; ++i) {
+        t -= step;
+        memcpy(s->pos[i], b, sizeof(b));
+        memcpy(s->pos[i] + 3, a, sizeof(a));
+        memcpy(a, b, sizeof(a));
+        curve_at(s->curve, t, b);
+    }
+}
 static void picture(Inst *s, const unsigned char *p) {
     s->atlas = nfx_record(s->bank, 'A', rs16(p + 0xf6));
     s->tex = rs16(p + 0xd0);
@@ -257,6 +300,12 @@ static void start_main(Inst *s) {
             for (k = 0; k < 3; ++k) s->pos[i][k] += n[k] * a;   /* the head, +0xd4 ahead of the start */
         }
         break;
+    case 5:   /* lines along a curve (FUN_001f7c50): the C record +0xd8 names; without it the game ends the instance */
+        s->count = 24; s->colours = 2;
+        s->curve = nfx_record(s->bank, 'C', rs16(p + 0xd8));
+        s->head = 0.0f;
+        if (s->curve) line02_points(s);
+        break;
     }
 }
 static void start_fake(Inst *s) {
@@ -288,7 +337,9 @@ int pfx_spawn(int bank, const unsigned char *rec, const PfxFrame *place, int own
     if (!enabled || !rec || rd32(rec) != 2) return 0;
     p = rec + 0x10 + rd32(rec + 0x10);
     type = p[1];
-    if (type > 4) return 0;   /* Line02: not ported */
+    if (type > 5) return 0;
+    /* Line02 without its curve: the game's start ends it at once (FUN_001f7c50) */
+    if (type == 5 && !nfx_record(bank, 'C', rs16(p + 0xd8))) return 0;
     n = sub_count(rec, p);
     i = new_inst();
     if (i < 0) { ++dropped; return 0; }
@@ -421,6 +472,11 @@ static void tick_main(Inst *s, float dt) {
         gravity(s, rdf(p + 0xd0) * dt, p[0xea] == 1, g);
         for (i = 0; i < s->count; ++i)
             for (k = 0; k < 3; ++k) { s->pos[i][k] += s->vel[i][k] * dt; s->vel[i][k] += g[k]; }
+        break;
+    case 5:   /* FUN_001f7d80: the head moves +0xd4 along the curve a frame (0..1 over its whole length) */
+        keys_step(s, dt, 2);
+        s->head += rdf(p + 0xd4) * dt;
+        line02_points(s);
         break;
     }
 }
@@ -583,6 +639,14 @@ static void draw_untextured(const Inst *s, const Inst *m, const PfxFrame *f) {
             for (k = 0; k < 3; ++k) tail[k] = m->pos[i][k] - nrm[k] * a;
             v[n].color = col[0]; apply(f, m->pos[i], &v[n].x); ++n;
             v[n].color = col[1]; apply(f, tail, &v[n].x); ++n;
+        }
+    } else if (m->type == 5) {
+        /* Line02: each line's start (c0, the older point) to its end (c1, toward the head), in the emitter's frame */
+        prim = GU_LINES;
+        v = sceGuGetMemory(sizeof(ColVertex) * 2 * m->count);
+        for (i = 0; i < m->count; ++i) {
+            v[n].color = col[0]; apply(f, m->pos[i], &v[n].x); ++n;
+            v[n].color = col[1]; apply(f, m->pos[i] + 3, &v[n].x); ++n;
         }
     } else if (m->type == 4) {
         /* two lines a streak: head (c0) to tail (c1), head (c1) to front (c0) (FUN_001f6e40's four points) */

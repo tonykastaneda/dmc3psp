@@ -286,6 +286,8 @@ const unsigned char *nfx_record(int bank, int kind, int id) {
     const NfxBank *b = bank_of(bank);
     if (kind == 'P') return b->p ? find(b->p, b->p_count, id) : 0;
     if (kind == 'A') return b->a ? find(b->a, b->a_count, id) : 0;
+    /* C records (Line02's curves) ride in the A table with 0x8000 on their id (native_fx.py C_FLAG) */
+    if (kind == 'C') return b->a ? find(b->a, b->a_count, (id & 0x7fff) | 0x8000) : 0;
     return 0;
 }
 static const NfxTexture *texture(const NfxBank *b, int id);

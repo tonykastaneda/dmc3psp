@@ -81,8 +81,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   G0x215 / V0xea / V0x36f / V0xfc are decoded but their model elements draw wrong in the port, GERYON_SPEC.md; Cerberus's
   are the game's P records now, through pfx.c). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
 - **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): fake sprite layers face the camera; the
-  sheet's top taken as a sprite's top; Line02 (three records on the disc) isn't ported. The 0x41 blend (two passes)
-  and the camera's own up are now the game's.
+  sheet's top taken as a sprite's top. Line02 (lines along a C record's curve: the just block's V0x265 rays) is the
+  game's now, as are the 0x41 blend (two passes) and the camera's own up; Vergil's deflect effects (V0x32d, and
+  V0x377's Line02 in state 0x41) aren't played.
 - **The Devil Arms' effects** (`update_arm_fx`, NATIVE_FX.md "Dante's effects"): on their bones' positions, turned by
   the ones the PS2 hangs on a bone (+0x90) ride that bone's whole frame (`arm_frame`, `nfx_move_frame`); those it only
   places keep Dante's yaw; A&R's on the weapon placement's bone, not the weapon object's own frames;
