@@ -77,8 +77,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Shadows**: the Jester, Agni & Rudra, the Arachne, Beowulf and Lady cast their own SHW hulls (`gen_enemy_shadows.py`),
   dropped straight down as Dante's are (the light's direction and the volume draw are estimates). Kinds without SHW
   data in their files keep the round shadow, sized by eye [estimates]; props have none. `enemy.c` shadow_radius.
-- **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (Geryon's missiles, Cerberus's unported
-  particle programs). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
+- **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (Geryon's missiles: their own
+  G0x215 / V0xea / V0x36f / V0xfc are decoded but their model elements draw wrong in the port, GERYON_SPEC.md; Cerberus's
+  are the game's P records now, through pfx.c). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
 - **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): fake sprite layers face the camera; the
   sheet's top taken as a sprite's top; Line02 (three records on the disc) isn't ported. The 0x41 blend (two passes)
   and the camera's own up are now the game's.

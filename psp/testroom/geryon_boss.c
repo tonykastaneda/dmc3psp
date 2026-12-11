@@ -815,6 +815,12 @@ void geryon_boss_update(float frames, float px, float py, float pz, int attacks)
     }
     if (trace_on && (gb.tick % 30) == 0) trace("tick");
 }
+void geryon_boss_test_missiles(void) {   /* tests: his missiles (0xb) now, as S_ABOUT starts them */
+    if (!gb.active || gb.dying) return;
+    set_action(A_MISSILES, 0);
+    set_state(S_MISSILES);
+    gb.fired[0] = gb.fired[1] = 0;
+}
 int geryon_boss_take_warp(float out[4]) {
     if (!gb.warp_ready) return 0;
     gb.warp_ready = 0;

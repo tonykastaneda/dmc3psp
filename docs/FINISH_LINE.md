@@ -30,7 +30,9 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [ ] 12. Fallen: the higher-rank spear throw (action 0x16). Decoded (FALLEN_SPEC.md), not ported: only rank 1 holds
        it, and the AI value that picks the rank (FUN_0032b370) isn't traced (StandIns.md).
 - [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
-- [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes).
+- [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
+       Geryon's effects are decoded (GERYON_SPEC.md) but their model elements draw wrong in the port, and the shells'
+       hit record isn't read: open (StandIns.md).
 - [ ] 15. P effects: Line02.
 - [ ] 16. Moving blocks' and God-cubes' sides stop Dante (Mission 17, Secret Missions 12 / 611).
 - [ ] 17. Secret Mission 608: the wagons' shots stop at walls.

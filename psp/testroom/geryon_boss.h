@@ -25,6 +25,7 @@ void geryon_boss_push_out(float *x, float *z, float y, float r);
 int geryon_boss_attack_landed(float *from_x, float *from_z, int *heavy, float *damage);
 /* Once, as phase 1 starts: where Dante goes (228's start 2, below the fallen bridge). */
 int geryon_boss_take_warp(float out[4]);
+void geryon_boss_test_missiles(void);   /* tests: his missiles (action 0xb) now */
 void geryon_boss_trace(const char *path);
 void geryon_boss_set_floor(int (*floor_fn)(float x, float y, float z, float *out));
 /* Mission 18's 417 is 228's ground again: with this on, a spawn starts in phase 1 there (no bridge). */

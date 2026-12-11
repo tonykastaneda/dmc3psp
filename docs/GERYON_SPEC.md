@@ -103,6 +103,12 @@ Sections 3-5 at rank 0. Approximations:
   (`4cbdb0` type 3, while fewer than 40). Their hit (300, heavy) and their V0xfc / G0x215 aren't the game's [estimate,
   not drawn]: the shells' cap record isn't read. The missiles rise 30 frames and home at 18 a
   frame; the spheres drift at Dante at 7 a frame and hurt (they don't stop time).
+  Their effects (decoded 2026-12-10, all in em029 [2], GDATA 134 entry 2): G0x215 at the launcher's bone first
+  (`FUN_00208590(2, 0x215)`, 4c04b4 / 4c059c); the launcher (state machine `4bebe0`, timer +0x4d8 from 60): sound
+  0x4c and V0xea on its frame, V0x36f once under 57, missiles out at 30; each missile (`4bee60`) V0xfc riding it.
+  Tried in the port (bank 34, 2026-12-10) and backed out: V0xea / V0x36f and V0xfc draw their model elements as
+  flat blue sheets (the model elements' blend, FINISH_LINE.md's "needs a PS2 capture"), and G0x215 as a tall pink
+  curtain not checked against the game. Test control: `germissiles frame` starts 0xb.
 - **Damage he deals** (the attack records aren't decoded): running into Dante 600, heavy; a missile 300, heavy; a
   sphere 150; the shockwave 500, heavy.
 - **Damage he takes:** as Vergil's (each blow's record damage, × 1.1; Easy × 2; guns 20%). Swords hit the point of his body
