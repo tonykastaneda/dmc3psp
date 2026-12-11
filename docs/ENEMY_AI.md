@@ -243,6 +243,25 @@ Past the threshold (100 at rank 0) it resets the gauge and picks from a weighted
 
 Higher ranks add the wide swing (28) and side steps (33, 34).
 
+**The rank: the AI value (CDifficult, traced 2026-12-11).** Every enemy's base class reads its rank value through
+`FUN_0032b370` (a virtual in all the enemy vtables): its own +0x14, plus (once +0x8c is set) the count +0x90 times a
+rate from its parameter block, held to 0..1199. +0x14 is taken as it's made (`FUN_0032a290`) from the mission
+record's (0x1d0d710) +0x10, the scene's embedded **CDifficult** (RTTI `CDifficult` / `IDifficult`, vtable
+`0x60d750`, at scene +0xd54): its value +4 (`FUN_004256d0`, vfunc +0x1c). CDifficult:
+- Set at a mission's start (+0x14, `FUN_004255f0`, from 0x2311e0) from the table at `0x599730` + mission × 0x298 +
+  difficulty (0x1d0d73c) × 0x84 + 4 (+0x3910 when 0x1d0d741 is 3): {start, cap, rate a frame}; its floor is the start
+  less 100 (not below 0). Easy / Normal, start-cap-rate: M1 100-200-0.0028 / 0.0056, M2 120-220, M5 140-290,
+  M9 230-380, M12 280-430, M16 340-490 0.0004 / 0.0008, M19 390-540, M20 600 flat; the Bloody Palace 300-1000.
+- Each frame (+0x10, `FUN_00425490`): + rate × the frame step, ×1.5 / ×3 / ×5 at style ranks 2 / 3 / 4
+  (`FUN_003410b0` on Dante +0x3d90); in the Palace (0x1d0d748 = 1) it's set to floor × 700 / 9000 + 300 instead;
+  held to the cap.
+- +0x18 (`FUN_00425690`): the start drops 20 (not below the floor) and the value goes back to it. +0x20
+  (`FUN_00425640`, from `FUN_00239760` when the scene's type is 0xc): start 100, rate 0.001, cap 110.
+- Per enemy, `FUN_0032b9f0` / `FUN_0032bc50` add the count: each time +0x84 passes +0x88 it counts one more (what
+  feeds +0x84 isn't traced).
+Rank thresholds are per class (the Fallen's lists turn at 400, `0x619a38`). The port doesn't keep the value yet:
+every enemy runs at rank 0 (the specs that say so).
+
 **The attack token.** `00369180` reserves the first free slot on the manager at enemy-manager +0x840
   and selects list 0 on success, list 1 otherwise. Its setter (`004257f0`) caps the budget at ten.
   Each occupied slot loses the simulation frame step divided by 60 from its timer and frees when it goes

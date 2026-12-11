@@ -74,9 +74,11 @@ The hover point follows Dante's yaw. The gauge uses the distance columns only: 1
 - Step 3: 1 frame; step 4: 54 frames; then script 3:7 and effect 0x3bf (`FUN_00208590(3, 0x3bf)`) on the frame at
   +0x684 (mode 3), and after 8 more frames and the script's end, vfunc +0x304 with 0x20.
 - When: only the rank-1 lists (AI value over 400, `0x619a38`) hold it. The AI value is `FUN_0032b370`: +0x14, plus
-  (when +0x8c is set) the count at +0x90 times a rate, clamped to 1199. What sets those isn't traced, so the port
-  runs every enemy at rank 0, where no list holds the throw. Not decoded either: which rank-1 state (0x21, 0x28 or
-  0x29) runs action 0x16, and the shell's own update (its hit, effect and life: vtable set by `FUN_0045a0c0`).
+  (when +0x8c is set) the count at +0x90 times a rate, clamped to 1199. +0x14 is CDifficult's value as he's made
+  (traced: ENEMY_AI.md "The rank"): on Normal it can pass 400 in Missions 11-20 (their caps are over 400; M10's is 400: M12 280-430, M16 340-490 at 0.0008 a
+  frame, faster at high style ranks; M19 starts at 390), and on Easy it can too, slowly. The port doesn't keep the
+  value, so it runs every enemy at rank 0, where no list holds the throw. Not decoded: which rank-1 state (0x21,
+  0x28 or 0x29) runs action 0x16, and the shell's own update (its hit, effect and life: vtable set by `FUN_0045a0c0`).
 - **Walls:** he doesn't pass through them; the appearing motion plays where the EST puts him.
 - The cloth wings are rigid.
 

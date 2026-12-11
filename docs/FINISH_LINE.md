@@ -28,7 +28,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 11. Hell Greeds: a hit doesn't break a coffin in the game (base hit method, no damage state) and landing makes
        no burst: it flies on 60 frames fading, with its own V0x1b7 riding it throughout.
 - [ ] 12. Fallen: the higher-rank spear throw (action 0x16). Decoded (FALLEN_SPEC.md), not ported: only rank 1 holds
-       it, and the AI value that picks the rank (FUN_0032b370) isn't traced (StandIns.md).
+       it. The AI value (FUN_0032b370) is now traced to CDifficult (ENEMY_AI.md "The rank"): it passes 400 in the
+       later missions. Left: the port keeping that value, which rank-1 state runs 0x16, the spear shell's update.
 - [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
        Geryon's effects are decoded (GERYON_SPEC.md) but their model elements draw wrong in the port, and the shells'

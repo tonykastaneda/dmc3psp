@@ -135,8 +135,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   `enemy.c` The Arachne, PortJobs.
 - **Fallen**: its damage handler, 3 cm per frame ground approach, and front-hit wing guard are approximations. The
   higher-rank spear throw (action 0x16) is decoded (FALLEN_SPEC.md "The spear throw") but unported: only the rank-1
-  lists hold it, and the AI value that picks them (FUN_0032b370's +0x14 / +0x90 terms) isn't traced, so the port runs
-  rank 0; the state that runs it and the spear's own update are still to read. `fallen.c`, `enemy.c` ~5383.
+  lists hold it. The AI value that picks them (FUN_0032b370) is traced to the game's dynamic difficulty, CDifficult
+  (ENEMY_AI.md "The rank"; on Normal it can pass 400 from Mission 11), but the port doesn't keep it and runs every
+  enemy at rank 0; the state that runs the throw and the spear's own update are still to read. `fallen.c`, `enemy.c`
+  ~5383.
 - **Dullahan**: the attack choice and shield collision volume are approximations. `dullahan.c`, MISSION10_SPEC.md.
 - **Soul Eater**: dodge action 16 uses the port's gun move classification for Dante's state 0x11. DT drain conversion
   (1000 units per rune) is inferred.
