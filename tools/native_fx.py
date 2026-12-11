@@ -390,8 +390,9 @@ def main():
     summary.append(write_bank(lines, 8, records(pac_list(read(138))[28]), (0x179, 0x21f), ()))
     # 9 em010's pack (GDATA 121, PNST chunk 21): the Arachne's web (CEm010Shl00).
     summary.append(write_bank(lines, 9, records(pnst_entries(read(121))[21]), (0x29e, 0x2a3, 0x308, 0x309, 0x2a2, 0x304), ()))
-    # 10 em011's pack (GDATA 122, PNST chunk 8): the Fallen's spear (CEm011Shl00: V0x367, V0x368).
-    summary.append(write_bank(lines, 10, records(pnst_entries(read(122))[8]), (0x367, 0x368), ()))
+    # 10 em011's pack (GDATA 122, PNST chunk 8): the Fallen's spear (CEm011Shl00: V400 in flight, V0x368 where it stops,
+    # V0x367 before it bursts) and his throw's V0x3bf.
+    summary.append(write_bank(lines, 10, records(pnst_entries(read(122))[8]), (400, 0x367, 0x368, 0x3bf), ()))
     # 11 room 405's effect pack (GDATA 758): Mission 19's mirrors (CStageSetMirror: V0x1ea shattering; their E0x2e0 glow is a model
     # whose texture reference isn't decoded, so mission19.c keeps its stand-in).
     summary.append(write_bank(lines, 11, records(read(758)), (0x1ea,), ()))

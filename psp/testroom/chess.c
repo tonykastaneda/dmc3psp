@@ -20,6 +20,7 @@ void chess_difficulty_step(float frames, int palace_floor) {
 }
 
 float chess_difficulty_value(void) { return difficulty_value; }
+void chess_difficulty_test_set(float value) { difficulty_value = value; if (difficulty_cap < value) difficulty_cap = value; }
 
 int chess_rank(float difficulty) {
     /* Every piece's spawn table in FUN_0040add0 uses 400, 600, 800 as the first three upper bounds. */

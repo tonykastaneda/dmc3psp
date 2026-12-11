@@ -8,20 +8,25 @@
 #define UNITS (2.0f * PI / 65536.0f)
 
 /* Script ids (em011 [7]): 0:0 hover 001, 3:1 thrust 301, 3:4 lunge 308, 3:2 slashes 303, 1:1 reaction 101,
- * 1:5 the fall 104, 0:5 rising 304, 2:0 appearing 200, 2:1 dying 202, 0:2 drift 002. */
+ * 1:5 the fall 104, 0:5 rising 304, 2:0 appearing 200, 2:1 dying 202, 0:2 drift 002; rank 1's 3:3 the dive 307
+ * (attack record 1 from its first frame, caps 10-13 for 10 frames), 3:6 311 (looped) and 3:7 312, the throw. */
 const char *const fallen_motion_names[FALLEN_M_COUNT] = {
-    "fa200", "fa001", "fa002", "fa101", "fa104", "fa304", "fa301", "fa308", "fa303", "fa202"
+    "fa200", "fa001", "fa002", "fa101", "fa104", "fa304", "fa301", "fa308", "fa303", "fa202", "fa307", "fa311", "fa312"
 };
-int fallen_loops(int motion) { return motion == FALLEN_M_HOVER || motion == FALLEN_M_DRIFT; }
+int fallen_loops(int motion) { return motion == FALLEN_M_HOVER || motion == FALLEN_M_DRIFT || motion == FALLEN_M_HOLD; }
 
 /* The AI's states (+0x139a, FUN_00342ea0's switch). */
 enum {
     S_APPEAR = 0x0e, S_THINK = 0x16, S_HOVER = 0x17, S_REACT = 0x18, S_GROUND = 0x1a, S_FALL = 0x1e, S_RISE = 0x1f,
-    S_THRUST = 0x20, S_SLASH_A = 0x22, S_SLASH_B = 0x23, S_SLASH_C = 0x24, S_LUNGE = 0x27, S_DEATH = 0x40
+    S_THRUST = 0x20, S_DIVE = 0x21, S_SLASH_A = 0x22, S_SLASH_B = 0x23, S_SLASH_C = 0x24, S_LUNGE = 0x27,
+    S_RISE_THROW = 0x28, S_OVER_THROW = 0x29, S_DEATH = 0x40
 };
 
 /* The scheduler's lists (config 0x5c3280, rank 0): flying (list 0, 0x5c2f90...) 0x27 80 / 0x20 20 (60 / 40 beyond
- * 1200); on the ground (list 1, 0x5c30b0...) 0x22 57, 0x23 21, 0x24 22. Bands 0x5c31f0: 300 400 600 800 900 1200. */
+ * 1200); on the ground (list 1, 0x5c30b0...) 0x22 57, 0x23 21, 0x24 22. Bands 0x5c31f0: 300 400 600 800 900 1200.
+ * Rank 1 (the AI value 400 or more, 0x619a38): flying 0x21 50 / 0x20 50 (0x5c3020), on the ground 0x28 33, 0x29 33,
+ * 0x23 33, 0x24 34 (0x5c31b0), every band. FUN_0032b7b0 adds the weights until they pass rand x 99, so 0x24 is
+ * never picked. */
 #define GAUGE_FULL 100.0f      /* 0x5c32a0 */
 #define HOVER_RADIUS 320.0f    /* FUN_00344cc0 */
 #define HOVER_PAUSE 5.0f       /* 0x40a00000 */
@@ -59,6 +64,7 @@ static void set_state(FallenBrain *b, int state) {
     b->attack_frames = 0.0f;
     b->timer = 0.0f;
     b->step = 0;
+    b->action = 0;
     switch (state) {
     case S_APPEAR: play(b, FALLEN_M_APPEAR); break;
     case S_HOVER: play(b, FALLEN_M_HOVER); break;
@@ -101,7 +107,9 @@ static void fill_gauge(FallenBrain *b, float d, float f) {
     b->gauge += (d < 300.0f ? 15.0f : d < 700.0f ? 10.0f : d < 1500.0f ? 0.5f : 0.167f) * f;
 }
 static int pick(FallenBrain *b, float d, float (*unit)(void)) {
-    float r = unit() * 100.0f;
+    float r = unit() * 99.0f;   /* FUN_0032b7b0 */
+    if (b->rank && b->mode == 1) return r < 33.0f ? S_RISE_THROW : r < 66.0f ? S_OVER_THROW : r < 99.0f ? S_SLASH_B : S_SLASH_C;
+    if (b->rank && b->mode == 0) return r < 50.0f ? S_DIVE : S_THRUST;
     if (b->mode == 1) return r < 57.0f ? S_SLASH_A : r < 78.0f ? S_SLASH_B : S_SLASH_C;
     if (d > 1200.0f) return r < 60.0f ? S_LUNGE : S_THRUST;
     if (d > 900.0f) return r < 70.0f ? S_LUNGE : S_THRUST;
@@ -118,6 +126,7 @@ void fallen_think(FallenBrain *b, float f, float px, float py, float pz, float p
     float dx = px - b->pos[0], dz = pz - b->pos[2], d = sqrtf(dx * dx + dz * dz);
     if (b->attack_frames > 0.0f) b->attack_frames -= f;
     b->timer += f;
+    b->throw_spear = b->flash = 0;
     /* The hover's bob: +0x1348 turns 256 units a frame, y moves sin x 2 a frame. */
     if (b->mode != 1 && b->state != S_DEATH) {
         b->bob += 256.0f * UNITS * f;
@@ -159,6 +168,8 @@ void fallen_think(FallenBrain *b, float f, float px, float py, float pz, float p
         /* 0x1a (action 3): on the ground he closes in slowly [approximation: 3 a frame toward 320 from Dante]. */
         turn_to(b, px, pz, TURN_HOVER, f);
         if (d > HOVER_RADIUS) forward(b, 3.0f, f);
+        /* FUN_00345d30 aims at Dante's own height, a 60th of the way a frame: so he comes down after a throw. */
+        b->pos[1] += (py - b->pos[1]) / 60.0f * f;
         fill_gauge(b, d, f);
         b->grounded_time += f;
         if (b->grounded_time > GROUND_TIME) { b->grounded_time = 0.0f; set_state(b, S_RISE); break; }
@@ -192,6 +203,94 @@ void fallen_think(FallenBrain *b, float f, float px, float py, float pz, float p
         if (b->step == 2 && b->frame >= 90.0f) { b->step = 3; fallen_arm(b, 5, 20.0f); }
         if (b->done) set_state(b, S_THINK);
         break;
+    case S_DIVE:
+        /* State 0x21, action 0x10 (00346ca0), rank 1: at the end of the motion playing, script 3:3 (307) and a dive
+         * from 50 a frame slowing by 2 toward 100 above Dante's feet, or, if that's more than 60 deg off, forward
+         * and down (sin x 2, -1, cos x 2); attack record 1 for its first 10 frames. Then think. */
+        if (b->step < 2) {
+            turn_to(b, px, pz, 0x100 * UNITS, f);
+            if (b->step == 0) b->step = 1;
+            else if (b->done) {
+                float to[3] = {px - b->pos[0], py + 100.0f - b->pos[1], pz - b->pos[2]};
+                float ahead[3] = {sinf(b->yaw) * 2.0f, -1.0f, cosf(b->yaw) * 2.0f};
+                float lt = sqrtf(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+                float la = sqrtf(ahead[0] * ahead[0] + ahead[1] * ahead[1] + ahead[2] * ahead[2]);
+                int k;
+                if (lt < 1.0f) lt = 1.0f;
+                for (k = 0; k < 3; ++k) { to[k] /= lt; ahead[k] /= la; }
+                for (k = 0; k < 3; ++k) b->dir[k] = (to[0] * ahead[0] + to[1] * ahead[1] + to[2] * ahead[2] < 0.5f) ? ahead[k] : to[k];
+                b->speed = 50.0f;
+                b->step = 2;
+                play(b, FALLEN_M_DIVE);
+                fallen_arm(b, 1, 10.0f);
+            }
+            break;
+        }
+        b->speed = fmaxf(0.0f, b->speed - 2.0f * f);
+        b->pos[0] += b->dir[0] * b->speed * f;
+        b->pos[1] += b->dir[1] * b->speed * f;
+        b->pos[2] += b->dir[2] * b->speed * f;
+        if (b->done) set_state(b, S_THINK);
+        break;
+    case S_RISE_THROW: case S_OVER_THROW:
+        if (b->action == 0) {
+            /* Actions 0xc (00346710: 200 over where he is) and 0xb (003465d0: 200 over Dante), rank 1: a 30th of the
+             * way there a frame, turning 0x400 a frame to Dante, until within 100. Then the throw (0x16). */
+            if (b->step == 0) {
+                b->goal[0] = b->state == S_RISE_THROW ? b->pos[0] : px;
+                b->goal[1] = (b->state == S_RISE_THROW ? b->pos[1] : py) + 200.0f;
+                b->goal[2] = b->state == S_RISE_THROW ? b->pos[2] : pz;
+                b->step = 1;
+            }
+            turn_to(b, px, pz, TURN_HOVER, f);
+            b->pos[0] += (b->goal[0] - b->pos[0]) / 30.0f * f;
+            b->pos[1] += (b->goal[1] - b->pos[1]) / 30.0f * f;
+            b->pos[2] += (b->goal[2] - b->pos[2]) / 30.0f * f;
+            {
+                float gx = b->goal[0] - b->pos[0], gy = b->goal[1] - b->pos[1], gz = b->goal[2] - b->pos[2];
+                if (gx * gx + gy * gy + gz * gz < 100.0f * 100.0f) { b->action = 1; b->step = 0; }
+            }
+            break;
+        }
+        /* Action 0x16 (00347610): 112 frames turning 0x400 a frame to Dante; script 3:6 (311); the next frame the
+         * spear, from 100 ahead and 250 up toward a point 10 further ahead and lower by 20 / 16 / 12 / 8 / 4 as Dante
+         * is under 100 / 300 / 500 / 700 / further across the ground; 1 + 54 frames; script 3:7 (312) and V0x3bf at
+         * the hand; then 8 frames and the motion's end. */
+        switch (b->step) {
+        case 0:
+            b->speed = 112.0f;
+            b->step = 1;
+            /* fall through */
+        case 1:
+            turn_to(b, px, pz, TURN_HOVER, f);
+            if ((b->speed -= f) < 0.0f) { b->step = 2; play(b, FALLEN_M_HOLD); }
+            break;
+        case 2: {
+            float s = sinf(b->yaw), c = cosf(b->yaw), drop;
+            drop = d < 100.0f ? 20.0f : d < 300.0f ? 16.0f : d < 500.0f ? 12.0f : d < 700.0f ? 8.0f : 4.0f;
+            b->spear_from[0] = b->pos[0] + s * 100.0f;
+            b->spear_from[1] = b->pos[1] + 250.0f;
+            b->spear_from[2] = b->pos[2] + c * 100.0f;
+            b->spear_to[0] = b->spear_from[0] + s * 10.0f;
+            b->spear_to[1] = b->spear_from[1] - drop;
+            b->spear_to[2] = b->spear_from[2] + c * 10.0f;
+            b->throw_spear = 1;
+            b->speed = 1.0f;
+            b->step = 3;
+            break;
+        }
+        case 3:
+            if ((b->speed -= f) < 0.0f) { b->speed = 54.0f; b->step = 4; }
+            break;
+        case 4:
+            if ((b->speed -= f) < 0.0f) { b->step = 5; b->wait = 8.0f; play(b, FALLEN_M_THROWN); b->flash = 1; }
+            break;
+        default:
+            b->wait -= f;
+            if (b->done) set_state(b, S_THINK);
+            break;
+        }
+        break;
     case S_REACT:
         if (b->done) set_state(b, S_THINK);
         break;
@@ -214,6 +313,8 @@ void fallen_think(FallenBrain *b, float f, float px, float py, float pz, float p
     /* Never under the floor. In the air he keeps at least his own height over it. */
     if (b->pos[1] < b->floor_y) b->pos[1] = b->floor_y;
 }
+
+void fallen_test_fall(FallenBrain *b) { if (b->state != S_DEATH && b->state != S_APPEAR && b->mode != 1) set_state(b, S_FALL); }
 
 int fallen_hit(FallenBrain *b, int heavy, float fx, float fz, int mortal) {
     float tx = fx - b->pos[0], tz = fz - b->pos[2];

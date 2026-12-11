@@ -133,12 +133,13 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   web-line swing (a leap), 0x6f's speed (8), the web's struggle count (35 [inferred]), its fall when struck on a wall,
   and its web's held effect sits at Dante's middle, not his bone; spiderlings (0x76) and the charge (0x78) never chosen at rank 0.
   `enemy.c` The Arachne, PortJobs.
-- **Fallen**: its damage handler, 3 cm per frame ground approach, and front-hit wing guard are approximations. The
-  higher-rank spear throw (action 0x16) is decoded (FALLEN_SPEC.md "The spear throw") but unported: only the rank-1
-  lists hold it. The AI value that picks them (FUN_0032b370) is traced to the game's dynamic difficulty, CDifficult
-  (ENEMY_AI.md "The rank"; on Normal it can pass 400 from Mission 11), but the port doesn't keep it and runs every
-  enemy at rank 0; the state that runs the throw and the spear's own update are still to read. `fallen.c`, `enemy.c`
-  ~5383.
+- **Fallen**: its damage handler, 3 cm per frame ground approach (the height, a 60th of the way to Dante's a frame, is
+  FUN_00345d30's; its circle 580 round him isn't ported), and front-hit wing guard are approximations. Rank 1 (his AI
+  value 400 or more as he spawns: CDifficult, ENEMY_AI.md "The rank") is ported: the dive (0x21) and the spear throw
+  (0x28 / 0x29 → action 0x16) with the spear shell (FALLEN_SPEC.md "The spear throw"). Left: the AI value's per-enemy
+  count (+0x90, not traced, so 0) and CDifficult's tier multiplier (its +0xfc inputs come down from the weapons' hit
+  virtuals, not traced, so ×1); the spear's stage stop is a ray, V0x3bf sits on bone 9, its frame's axes are
+  inferred. `fallen.c`, `enemy.c` (the Fallen glue, `fallen_spears_update`).
 - **Dullahan**: the attack choice and shield collision volume are approximations. `dullahan.c`, MISSION10_SPEC.md.
 - **Soul Eater**: dodge action 16 uses the port's gun move classification for Dante's state 0x11. DT drain conversion
   (1000 units per rune) is inferred.

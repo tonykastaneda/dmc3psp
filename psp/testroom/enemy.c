@@ -418,6 +418,8 @@ static void land_attack(int heavy);
 static void evaluate_pose(void);
 static void trace_row(int did_land);
 static void arrows_update(float f, float px, float py, float pz);
+static void fallen_spears_update(float f, float px, float py, float pz);
+static void fallen_spears_clear(void);
 static void arrows_draw(void);
 static void arrows_clear(int i);
 static int giga_init(void);
@@ -965,7 +967,7 @@ void enemy_clear_minions(void) {
 void enemy_set_count(int count, float x, float z) {
     int i;
     if (count == 0) for (i = 0; i < ARROW_MAX_PUBLIC; ++i) arrows_clear(i);
-    if (count == 0) { coffins_reset(); enemy_set_summon_limit(ENEMY_SUMMON_LIMIT_DEFAULT); giga_clear(); }
+    if (count == 0) { fallen_spears_clear(); coffins_reset(); enemy_set_summon_limit(ENEMY_SUMMON_LIMIT_DEFAULT); giga_clear(); }
     if (count == 0) {   /* a room change: bosses that aren't up give their model's buffers back (made again at their spawn) */
         vergil_boss_data_release(); cerberus_boss_data_release(); geryon_boss_data_release();
         arkham_boss_data_release(); doppelganger_boss_data_release(); vanguard_data_release();
@@ -3033,6 +3035,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         }
     }
     arrows_update(dt * MOTION_FPS, px, py, pz);
+    fallen_spears_update(dt * MOTION_FPS, px, py, pz);
     coffins_update(dt * MOTION_FPS);
     scrolls_update(dt * 60.0f);
     e = selected;
@@ -7649,7 +7652,128 @@ static void soul_hit_glue(HitKind kind) {
 
 /* ---- The Fallen (fallen.c decides; here his body, his spear and the shared attack turn). */
 #include "fallen.h"
+/* His thrown spear, CEm011Shl00 (FUN_0045a1c0 makes it, FUN_0045a330 runs it). Its collider (FUN_002942e0: caps
+ * 0x5cc3b0, shapes 0x5cc3c0, the Fallen's records 0x5c2dd0): cap 0 kind 4 and cap 1 kind 1 on shape 0, a sphere of
+ * radius 30, with record 3 (300, kind 1, reaction 200); cap 2 kind 1 on shape 1, radius 300, with record 6 (1500,
+ * kind 5, reaction 1000). Steps: 0 set up, V400 on its frame; 1 flies at 50 a frame until 2000 from where it started
+ * or its collider touches something (+0x20c +8 & 0x30000), then V0x368 and sound 0x24; 2 30 frames; 3 V0x367,
+ * 32 frames, then cap 2 on for 20 frames with sound 0x27 (V400 and V0x368 go 30 frames into step 3); 4 gone. */
+typedef struct {
+    int on, step, sub, owner, hit, fx, fx_hit;
+    float pos[3], dir[3], start[3], t, fade;
+} FallenSpear;
+#define FALLEN_SPEARS 4
+static FallenSpear fallen_spears[FALLEN_SPEARS];
+static int fallen_spears_thrown, fallen_spears_landed;   /* tests */
+static void fallen_spear_frame(const FallenSpear *s) {
+    /* FUN_00133890 builds its frame from the way it flies and (0, 1, 0) [its axes' order inferred: z the way]. */
+    float ax[3][3], l;
+    ax[2][0] = s->dir[0]; ax[2][1] = s->dir[1]; ax[2][2] = s->dir[2];
+    ax[0][0] = s->dir[2]; ax[0][1] = 0.0f; ax[0][2] = -s->dir[0];
+    l = sqrtf(ax[0][0] * ax[0][0] + ax[0][2] * ax[0][2]);
+    if (l < 1e-4f) { ax[0][0] = 1.0f; ax[0][2] = 0.0f; l = 1.0f; }
+    ax[0][0] /= l; ax[0][2] /= l;
+    ax[1][0] = ax[2][1] * ax[0][2] - ax[2][2] * ax[0][1];
+    ax[1][1] = ax[2][2] * ax[0][0] - ax[2][0] * ax[0][2];
+    ax[1][2] = ax[2][0] * ax[0][1] - ax[2][1] * ax[0][0];
+    nfx_set_frame(s->fx, s->pos, ax);
+}
+static void fallen_spear_throw(const float from[3], const float to[3], int owner) {
+    int i, k;
+    float l;
+    for (i = 0; i < FALLEN_SPEARS && fallen_spears[i].on; ++i) {}
+    if (i == FALLEN_SPEARS) return;
+    FallenSpear *s = &fallen_spears[i];
+    memset(s, 0, sizeof *s);
+    s->on = 1; s->step = 1; s->owner = owner;
+    for (k = 0; k < 3; ++k) { s->pos[k] = s->start[k] = from[k]; s->dir[k] = to[k] - from[k]; }
+    l = sqrtf(s->dir[0] * s->dir[0] + s->dir[1] * s->dir[1] + s->dir[2] * s->dir[2]);
+    for (k = 0; k < 3; ++k) s->dir[k] /= l;
+    s->fx = nfx_spawn(NFX_FALLEN, 400, s->pos, atan2f(s->dir[0], s->dir[2]), 1);
+    if (s->fx) fallen_spear_frame(s);
+    ++fallen_spears_thrown;
+}
+static void fallen_spear_land(const FallenSpear *s, float damage, int kind, int heavy) {
+    landed = 1;
+    landed_by = s->owner;
+    landed_x = s->pos[0]; landed_z = s->pos[2];
+    landed_heavy = heavy;
+    landed_damage = damage;
+    landed_kind = kind;
+    ++fallen_spears_landed;
+    giga_note("fallen_spear", kind, damage);
+}
+static int fallen_spear_touches(const FallenSpear *s, float r, float px, float py, float pz) {
+    float dx = s->pos[0] - px, dz = s->pos[2] - pz;
+    float dy = s->pos[1] - fminf(py + DANTE_HIGH, fmaxf(py + DANTE_LOW, s->pos[1]));
+    return dx * dx + dy * dy + dz * dz < (r + DANTE_RADIUS) * (r + DANTE_RADIUS);
+}
+static void fallen_spears_clear(void) {
+    int i;
+    for (i = 0; i < FALLEN_SPEARS; ++i) {
+        if (fallen_spears[i].fx) nfx_kill(fallen_spears[i].fx);
+        if (fallen_spears[i].fx_hit) nfx_kill(fallen_spears[i].fx_hit);
+        fallen_spears[i].on = 0; fallen_spears[i].fx = fallen_spears[i].fx_hit = 0;
+    }
+}
+static void fallen_spears_update(float f, float px, float py, float pz) {
+    int i, k;
+    for (i = 0; i < FALLEN_SPEARS; ++i) {
+        FallenSpear *s = &fallen_spears[i];
+        if (!s->on) continue;
+        if (s->step == 1) {
+            float next[3], t, dx, dy, dz;
+            int stop = 0;
+            for (k = 0; k < 3; ++k) next[k] = s->pos[k] + s->dir[k] * 50.0f * f;
+            if (stage_loaded() && stage_raycast(s->pos, next, &t) && t <= 1.0f) {   /* cap 0 (kind 4) on the stage */
+                for (k = 0; k < 3; ++k) next[k] = s->pos[k] + (next[k] - s->pos[k]) * t;
+                stop = 1;
+            }
+            for (k = 0; k < 3; ++k) s->pos[k] = next[k];
+            if (attacks_on && fallen_spear_touches(s, 30.0f, px, py, pz)) {   /* cap 1, record 3 */
+                fallen_spear_land(s, 300.0f, 1, 0);
+                stop = 1;
+            }
+            dx = s->pos[0] - s->start[0]; dy = s->pos[1] - s->start[1]; dz = s->pos[2] - s->start[2];
+            if (dx * dx + dy * dy + dz * dz > 2000.0f * 2000.0f) stop = 1;
+            if (s->fx) fallen_spear_frame(s);
+            if (stop) {
+                s->fx_hit = nfx_spawn(NFX_FALLEN, 0x368, s->pos, 0.0f, 0);
+                sfx_enemy(enemy_sound_bank(ENEMY_FALLEN), 0x24);
+                s->t = 30.0f;
+                s->step = 2;
+            }
+        } else if (s->step == 2) {
+            if ((s->t -= f) < 0.0f) { s->step = 3; s->sub = 0; s->fade = 30.0f; }
+        } else if (s->step == 3) {
+            if (s->fade > 0.0f && (s->fade -= f) < 0.0f) {
+                if (s->fx) nfx_kill(s->fx);
+                if (s->fx_hit) nfx_kill(s->fx_hit);
+                s->fx = s->fx_hit = 0;
+            }
+            if (s->sub == 0) {
+                nfx_spawn(NFX_FALLEN, 0x367, s->pos, 0.0f, 0);
+                s->t = 32.0f;
+                s->sub = 1;
+            } else if (s->sub == 1) {
+                if ((s->t -= f) < 0.0f) { s->t = 20.0f; s->sub = 2; sfx_enemy(enemy_sound_bank(ENEMY_FALLEN), 0x27); }
+            } else {
+                if (!s->hit && attacks_on && fallen_spear_touches(s, 300.0f, px, py, pz)) {   /* cap 2, record 6 */
+                    fallen_spear_land(s, 1500.0f, 5, 1);
+                    s->hit = 1;
+                }
+                if ((s->t -= f) < 0.0f) s->step = 4;
+            }
+        } else {
+            if (s->fx) nfx_kill(s->fx);
+            if (s->fx_hit) nfx_kill(s->fx_hit);
+            s->on = 0; s->fx = s->fx_hit = 0;
+        }
+    }
+}
+int enemy_test_fallen_spears(int landed_count) { return landed_count ? fallen_spears_landed : fallen_spears_thrown; }
 static FallenBrain fallen_brain[ENEMY_MAX];
+void enemy_test_fallen_fall(void) { int i; for (i = 0; i < ENEMY_MAX; ++i) if (enemies[i].active && enemies[i].kind == ENEMY_FALLEN) fallen_test_fall(&fallen_brain[i]); }
 static int fallen_motion_id[FALLEN_M_COUNT] = {-2};
 static void fallen_play(int m, int restart) {
     int id;
@@ -7668,6 +7792,9 @@ static void fallen_spawn_glue(void) {
     b->pos[0] = e->pos[0]; b->pos[1] = e->pos[1] + 100.0f; b->pos[2] = e->pos[2]; b->yaw = e->yaw;
     b->floor_y = e->floor_y;
     fallen_spawn(b, e->health);
+    /* FUN_0032b370: his AI value is CDifficult's as he's made (+0x14, FUN_0032a290; the count +0x90 that can add to
+     * it isn't traced, so 0); his lists turn at 400 (0x619a38). */
+    b->rank = chess_difficulty_value() >= 400.0f;
     fallen_play(b->want, 1);
     b->restart = 0;
     e->fade = 0.0f;
@@ -7696,6 +7823,14 @@ static void fallen_update_glue(float f, float px, float py, float pz) {
     b->frame = e->frame; b->done = e->done;
     fallen_think(b, f, px, py, pz, se_dante_yaw, ai_unit, attacks_on && e->plan != P_DEATH, &token);
     if (had && !token) attack_slots_take(&attack_slots, ATTACK_TOKEN_SECONDS);   /* FUN_003442c0 */
+    if (b->throw_spear) fallen_spear_throw(b->spear_from, b->spear_to, (int)(e - enemies));
+    if (b->flash) {
+        /* 00347610 step 4: V0x3bf on the matrix at +0x684's +0x104, mode 3 [taken as the spear's bone 9]. */
+        float origin[3] = {0.0f, 0.0f, 0.0f}, at[3];
+        evaluate_pose();
+        royal_bone_world(9, origin, at);
+        nfx_spawn(NFX_FALLEN, 0x3bf, at, b->yaw, 0);
+    }
     {
         static int last_state[ENEMY_MAX];   /* tests: each change of state, in VERGIL_LOG.TXT */
         int k = (int)(e - enemies);
@@ -7714,8 +7849,9 @@ static void fallen_update_glue(float f, float px, float py, float pz) {
     if (b->restart || fallen_motion_id[b->want] != e->motion) { fallen_play(b->want, b->restart); b->restart = 0; }
     if (b->attack_frames > 0.0f && attacks_on) {
         /* FUN_003421f0 installs caps 10..13: four radius-40 spheres along bone 9's +Z. */
-        static const float damage[] = {900, 0, 500, 0, 700, 800};   /* 0x5c2dd0, records 0/2/4/5 */
-        static const int kind[] = {0, 0, 0, 0, 2, 3};
+        static const float damage[] = {900, 1200, 500, 300, 700, 800};   /* 0x5c2dd0 (0x40 each): +4 */
+        static const int kind[] = {0, 2, 0, 1, 2, 3};                   /* +0x18 */
+        static const float reaction[] = {300, 500, 300, 200, 300, 300};  /* +0x1c: 500 and up heavy */
         evaluate_pose();
         for (int k = 1; k <= 4; ++k) {
             float local[3] = {0.0f, 0.0f, 80.0f * k}, at[3], dx, dy, dz;
@@ -7724,7 +7860,7 @@ static void fallen_update_glue(float f, float px, float py, float pz) {
             dy = at[1] - fminf(py + DANTE_HIGH, fmaxf(py + DANTE_LOW, at[1]));
             dz = at[2] - pz;
             if (dx * dx + dy * dy + dz * dz < (40.0f + DANTE_RADIUS) * (40.0f + DANTE_RADIUS)) {
-                land_attack(0);   /* the four records' reaction strength is 300 */
+                land_attack(reaction[b->attack_record] >= 500.0f);
                 landed_damage = damage[b->attack_record];
                 landed_kind = kind[b->attack_record];
                 giga_note("fallen_record", b->attack_record, landed_damage);

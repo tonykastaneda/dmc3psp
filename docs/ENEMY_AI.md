@@ -252,15 +252,22 @@ record's (0x1d0d710) +0x10, the scene's embedded **CDifficult** (RTTI `CDifficul
   difficulty (0x1d0d73c) × 0x84 + 4 (+0x3910 when 0x1d0d741 is 3): {start, cap, rate a frame}; its floor is the start
   less 100 (not below 0). Easy / Normal, start-cap-rate: M1 100-200-0.0028 / 0.0056, M2 120-220, M5 140-290,
   M9 230-380, M12 280-430, M16 340-490 0.0004 / 0.0008, M19 390-540, M20 600 flat; the Bloody Palace 300-1000.
-- Each frame (+0x10, `FUN_00425490`): + rate × the frame step, ×1.5 / ×3 / ×5 at style ranks 2 / 3 / 4
-  (`FUN_003410b0` on Dante +0x3d90); in the Palace (0x1d0d748 = 1) it's set to floor × 700 / 9000 + 300 instead;
+- Each frame (+0x10, `FUN_00425490`): + rate × the frame step, ×1.5 / ×3 / ×5 at tiers 2 / 3 / 4 of
+  `FUN_003410b0` (on Dante +0x3d90, the style meter). That tier isn't the style letter: it puts the meter's +0xfc
+  against four ints at the mission row's +0x30..+0x3c, each ÷ 100 (M15 Normal: 3000 / 2500 / 2000 / 1500, so tier 4
+  from 30, 3 from 25, 2 from 20; which of the mission's figures that column is isn't traced). +0xfc is a weighted average kept by
+  `FUN_00340fd0` (from each scored blow, `FUN_00340b70`): +0x100 += w × (10 + 10 × the rank byte) × v, +0x104 += w,
+  +0xfc = +0x100 / +0x104; w and v come down from the weapons' hit virtuals (0x6054a8 / 0x6055e8) and aren't
+  traced. The port leaves the tier at 0 (×1). In the Palace (0x1d0d748 = 1) it's set to floor × 700 / 9000 + 300 instead;
   held to the cap.
 - +0x18 (`FUN_00425690`): the start drops 20 (not below the floor) and the value goes back to it. +0x20
   (`FUN_00425640`, from `FUN_00239760` when the scene's type is 0xc): start 100, rate 0.001, cap 110.
 - Per enemy, `FUN_0032b9f0` / `FUN_0032bc50` add the count: each time +0x84 passes +0x88 it counts one more (what
   feeds +0x84 isn't traced).
-Rank thresholds are per class (the Fallen's lists turn at 400, `0x619a38`). The port doesn't keep the value yet:
-every enemy runs at rank 0 (the specs that say so).
+Rank thresholds are per class (the Fallen's lists turn at 400, `0x619a38`; `FUN_0032b7b0` steps past each threshold
+the value reaches). The port keeps the value (`chess_difficulty_*` in `chess.c`: start, cap and rate from this table
+for Easy and Normal, the Palace's formula; the floor and the tier multiplier aren't kept). The chessmen and the
+Fallen read it; the other enemies still run at rank 0 (the specs that say so).
 
 **The attack token.** `00369180` reserves the first free slot on the manager at enemy-manager +0x840
   and selects list 0 on success, list 1 otherwise. Its setter (`004257f0`) caps the budget at ten.

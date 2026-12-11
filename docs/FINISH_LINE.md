@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (17 of 22)
+## Must fix (18 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -27,9 +27,10 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        0x45 (FUN_004679a0), not an explosion; 206's rifle is STAY 500's own model and glint (G 100), hidden once taken.
 - [x] 11. Hell Greeds: a hit doesn't break a coffin in the game (base hit method, no damage state) and landing makes
        no burst: it flies on 60 frames fading, with its own V0x1b7 riding it throughout.
-- [ ] 12. Fallen: the higher-rank spear throw (action 0x16). Decoded (FALLEN_SPEC.md), not ported: only rank 1 holds
-       it. The AI value (FUN_0032b370) is now traced to CDifficult (ENEMY_AI.md "The rank"): it passes 400 in the
-       later missions. Left: the port keeping that value, which rank-1 state runs 0x16, the spear shell's update.
+- [x] 12. Fallen: the higher-rank spear throw (action 0x16). His rank is CDifficult's value as he spawns (400 or more:
+       rank 1, `0x619a38`); rank 1's states 0x28 / 0x29 rise 200 (in place / over Dante) and run 0x16, and 0x21 dives;
+       the spear (CEm011Shl00, `0045a330`) flies with record 3, stops, and bursts 62 frames later (radius 300, record 6).
+       Left as stand-ins (StandIns.md): the AI value's count and CDifficult's tier multiplier.
 - [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
        Geryon's effects are decoded (GERYON_SPEC.md) but their model elements draw wrong in the port, and the shells'

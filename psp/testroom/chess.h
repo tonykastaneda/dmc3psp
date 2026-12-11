@@ -21,6 +21,9 @@ void chess_reset(ChessMaster *master);
 void chess_difficulty_start(int mission, int difficulty);
 void chess_difficulty_step(float frames, int palace_floor);
 float chess_difficulty_value(void);
+/* Tests: the value (and the cap, if it's under it). The value is the game's CDifficult (scene +0xd54, ENEMY_AI.md
+ * "The rank"); the Fallen's rank reads it too. */
+void chess_difficulty_test_set(float value);
 int chess_rank(float difficulty);
 float chess_hit_scale(int est, int element, int projectile);
 /* difficulty is the game's dynamic difficulty value (700/1000 boundaries).

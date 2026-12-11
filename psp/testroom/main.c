@@ -2810,10 +2810,12 @@ static int cmp_realdt;   /* "realdt 1": the real clock, as in play, not a fixed 
 static int cmp_start_room = -1, cmp_start_pos;   /* "startroom number start": for a test, the mission begins in that room */
 static int cmp_cleared[8], cmp_cleared_count;   /* "cleared number": for a test, that room's fight is already over */
 static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at, cmp_beam_at, cmp_bw_volley_at, cmp_ger_missiles_at;
+static int cmp_fallen_fall_at;   /* "fallenfall frame": tests, every Fallen drops to the ground (his wings broken) */
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
 static int cmp_no_demo;   /* "nodemo": a test skips the cutscenes */
+static float cmp_ai_value = -1.0f;   /* "aivalue v": tests, the dynamic difficulty (CDifficult) from the mission's start */
 static int cmp_item[8][2], cmp_item_count, cmp_trim_at, cmp_trim_keep, cmp_force_at, cmp_force_state;      /* "item id state": for a test, a key item starts got (1) or used (2) */
 static void cmp_load(void) {
     char path[320], line[64];
@@ -2906,12 +2908,14 @@ static void cmp_load(void) {
         else if (strncmp(line, "mirrorlit ", 10) == 0) sscanf(line + 10, "%d %d", &cmp_mirror_at, &cmp_mirror_k);   /* "mirrorlit frame k": 405's mirror k lit */
         else if (strncmp(line, "germissiles ", 12) == 0) cmp_ger_missiles_at = atoi(line + 12);   /* "germissiles frame": Geryon's 0xb */
         else if (strncmp(line, "bwvolley ", 9) == 0) cmp_bw_volley_at = atoi(line + 9);   /* "bwvolley frame": Beowulf's feathers */
+        else if (strncmp(line, "fallenfall ", 11) == 0) cmp_fallen_fall_at = atoi(line + 11);
         else if (strncmp(line, "beamsolve ", 10) == 0) cmp_beam_at = atoi(line + 10);   /* "beamsolve frame": the beam at its end */
         else if (strncmp(line, "m6lit ", 6) == 0) cmp_m6_lit_at = atoi(line + 6);   /* "m6lit frame": 124's switches lit */
         else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
         else if (strncmp(line, "demo ", 5) == 0) cmp_demo = atoi(line + 5);
         else if (strncmp(line, "forceclear ", 11) == 0) cmp_force_clear = atoi(line + 11);   /* "demo n": play demo n from the start (demo.c) */
         else if (strncmp(line, "nodemo", 6) == 0) cmp_no_demo = 1;
+        else if (strncmp(line, "aivalue ", 8) == 0) cmp_ai_value = (float)atof(line + 8);
         else if (strncmp(line, "arforce ", 8) == 0) sscanf(line + 8, "%d %d", &cmp_force_at, &cmp_force_state);   /* "arforce frame state" */
         else if (strncmp(line, "camat ", 6) == 0) cmp_camat_on = sscanf(line + 6, "%f %f %f %f %f %f", &cmp_camat[0], &cmp_camat[1], &cmp_camat[2], &cmp_camat[3], &cmp_camat[4], &cmp_camat[5]) == 6;
         else if (strncmp(line, "trim ", 5) == 0) sscanf(line + 5, "%d %d", &cmp_trim_at, &cmp_trim_keep);   /* "trim frame n": keep n enemies */
@@ -5116,6 +5120,7 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     music_stop();   /* the rooms' music from here (music_room) */
     sfx_enemy_mission();
     chess_difficulty_start(choice->mission, choice->difficulty);
+    if (focus_cmp && cmp_ai_value >= 0.0f) chess_difficulty_test_set(cmp_ai_value);
     vanguard_set_difficulty(choice->difficulty);
     cerberus_boss_set_difficulty(choice->difficulty);
     vergil_boss_set_difficulty(choice->difficulty);
@@ -5786,6 +5791,7 @@ int main(int argc, char *argv[]) {
     if (cmp_m6_lit_at && frames == cmp_m6_lit_at) m6_test_light();
     if (cmp_beam_at && frames == cmp_beam_at) sm_test_solve();
     if (cmp_bw_volley_at && frames == cmp_bw_volley_at) enemy_test_beowulf_volley();
+    if (cmp_fallen_fall_at && frames == cmp_fallen_fall_at) { extern void enemy_test_fallen_fall(void); enemy_test_fallen_fall(); }
     if (cmp_ger_missiles_at && frames == cmp_ger_missiles_at) geryon_boss_test_missiles();
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
@@ -6559,6 +6565,7 @@ int main(int argc, char *argv[]) {
                     { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
                     { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d fill=%.3f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_fill()); }
+                    { extern int enemy_test_fallen_spears(int landed); fprintf(report, "fallen_spears thrown=%d landed=%d aivalue=%.0f\n", enemy_test_fallen_spears(0), enemy_test_fallen_spears(1), chess_difficulty_value()); }
                     { float se[3]; bullets_last_end(se); fprintf(report, "shot_end=%.0f,%.0f,%.0f\n", se[0], se[1], se[2]); }
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);
                     if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",
