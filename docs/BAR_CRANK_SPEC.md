@@ -8,7 +8,12 @@ The runtime charges from sword hits, drains after the timeout, lights eight flam
 unlocks the Love Planet door, and retains the open state for the rest of the mission. The switch and
 the seal's board are drawn from their own models (`psp/testroom/gimmick_models.c`, 2026-11-27): the switch's parts posed
 as FUN_00306160 does, the board tinted and faded; the flames are glows and the seal's hand isn't drawn. The unlock
-camera event and Shotgun pickup are still pending.
+camera event plays from the room's own block (2026-12-10): `messages.c` keeps op 32's binding (gimmick 100 → flag
+32) and reads flag 32 as set while the switch is lit, so the block's event runs (cam 0, 30 frames, cut 3), and its
+`door_unlock [1, 1]` opens the seal (`seal_script_op`, door 1 named by op 33), not the switch lighting. Skipped, the
+door_unlock is replayed as the game's skip does. Mission 9's 203 opens the same way (flag 34, its end crystal).
+Checks: `analysis/testroom/m3unlock_ev.mp4` (played), `m3unlock_skip_*` (skipped: blocked, corridor open, into 004),
+`m9unlock_ev_*`. The Shotgun pickup is still pending.
 Damage per hit remains the port's estimate described below.
 
 PPSSPP checks passed for: breaking the dart machines and walking into the alcove to activate the switch;
@@ -452,7 +457,8 @@ walk in from 002 instead.
 3. **Seal collider layout.** The +0xfa0 record's reading (centre, then half sizes) is inferred. The 400 × 360 × 100 wall
    fits the corridor, but `FUN_002942e0`'s shape kinds 4 and 6 aren't decoded.
 4. **The hand.** Does it push or hurt Dante (the +0x1000 radius-200 record, `FUN_0031cb50`/`FUN_0031cff0`)?
-5. **Event cameras and timings.** CAM cuts 0–4 aren't decoded, so the lock and unlock cutscene lengths are unknown.
+5. **Event cameras and timings.** Settled: the cuts play from the room's CAM chunk (docs/CAMERA.md "Event cameras")
+   with the script's waits, through `messages.c`.
 6. **Texts.** Messages 10003/10004/10005/10006 and tips 8/9/10 weren't looked up (10004 is from the walkthrough).
 7. **The +0x10 time step under Turbo** (the port assumes the game step × 1.2).
 8. **Op 0x29.** The on-enter block also hides the Shotgun when op 0x29's player check is true. The decoder's name for

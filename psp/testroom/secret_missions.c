@@ -151,6 +151,7 @@ void sm_crystal_room(int room, const float origin[3], const float reset[3], int 
     crystal_reset_all(0);
 }
 int sm_crystal_solved(int room) { return crystal_room == room && solved; }
+void sm_test_solve(void) { if (crystal_room >= 0) solved = 1; }   /* tests: the beam at its end crystal */
 static int crystal_here(void);
 
 /* ---- Secret Mission 6's red orbs: every item record in 605 (tools/gen_rooms.py write_secret_orbs), most of them in

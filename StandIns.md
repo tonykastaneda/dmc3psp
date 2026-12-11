@@ -175,7 +175,6 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 
 ## Missions and rooms
 
-- **Mission 3**: the unlock camera event. BAR_CRANK_SPEC.md.
 - **Mission 6**: the spike traps' level (125, 131, 610; `needles.c`) by the difficulty, not the value the game reads
   (game +4, +0x10, vfunc +0x1c); the barrier's effect (vfunc +0x114: "no damage" by the walkthrough); 124's switches'
   and wall's places; the pillars' and stair's rise eased (their Hermite keys aren't sampled) and the camera's length

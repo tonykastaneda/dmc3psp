@@ -23,6 +23,9 @@ typedef struct {
     void (*warp_pos)(int pos);     /* op 59: Dante to the room's POS record */
     void (*warp)(float x, float y, float z, float yaw_deg);   /* op 5b */
     int (*timer_out)(void);        /* op 22: the HUD timer (op 7f) has run its course (FUN_00313920) */
+    /* Whether a gimmick the room's script bound to a flag (op 32 [gimmick, flag]) has it set now: a crest switch
+     * lit, the beam at its end crystal. Its flag reads as set while it is. */
+    int (*gimmick_on)(int gimmick);
     /* The ops this runner doesn't do itself (groups, gimmicks, effects, the timer, fades ...), for the mission's own
      * code to take or leave. skipping: from a skipped event, which passes on only those the game replays then
      * (FUN_0020f880: the gimmicks 36-3c, 42, 53 ...). */

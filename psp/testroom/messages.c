@@ -10,7 +10,8 @@
  * wait holds it until the cut has played.
  *
  * What it can answer: the room's areas (EVE quads), examine (O pressed and not taken by something else), items
- * got (item_state 1), a fight over, the room, the room before and the mission. Flags and counters are its own,
+ * got (item_state 1), a fight over, the room, the room before and the mission, and a flag op 32 bound to a gimmick
+ * while the mission says the gimmick has it set (MsgEnv gimmick_on: a lit switch). Other flags and counters are its own,
  * set only by these blocks' own set_flag / counter ops: those the rest of the port keeps in C (a seal lit, a
  * trial done) aren't seen here, so a block gated on one of those reads them as clear. Op 22 (the HUD timer run
  * out) asks the mission (MsgEnv timer_out). Everything else in a block (enemy groups, doors, effects, gimmicks,
@@ -30,6 +31,10 @@
 #define KIND_ON_ENTER 3
 static unsigned char flags[FLAG_MAX], event_flags[FLAG_MAX];
 static int counters[COUNTER_MAX];
+/* This room's op 32 bindings: gimmick -> the flag it sets (CStageSet's event interface +0x28, e.g. FUN_00304fe0). */
+#define BOUND_MAX 8
+static short bound_gimmick[BOUND_MAX], bound_flag[BOUND_MAX];
+static int bound_count;
 static unsigned char done[MSG_BLOCK_COUNT];
 static short pcs[MSG_BLOCK_COUNT];
 static float waits[MSG_BLOCK_COUNT];
@@ -85,6 +90,7 @@ void msg_reset(void) {
 void msg_enter(int m, int r) {
     int i;
     mission = m; room = r; running = -1; text = 0; entered = 1;
+    bound_count = 0;
     ev_active = 0; ev_skip = 0; ev_block = -1;   /* camera_room has dropped the cut */
     for (i = 0; i < MSG_BLOCK_COUNT; ++i) {
         pcs[i] = 0; waits[i] = 0.0f;
@@ -92,10 +98,17 @@ void msg_enter(int m, int r) {
     }
 }
 
+/* A flag a bound gimmick keeps: set while the mission says the gimmick has it on. */
+static int gimmick_flag(int n, const MsgEnv *env) {
+    int i;
+    for (i = 0; i < bound_count; ++i)
+        if (bound_flag[i] == n && env->gimmick_on && env->gimmick_on(bound_gimmick[i])) return 1;
+    return 0;
+}
 static int switch_value(const MsgOp *o, const MsgEnv *env) {
     switch (o->op) {
     case 0x0f: return inside(o->a, env->x, env->y, env->z);
-    case 0x10: return o->a >= 0 && o->a < FLAG_MAX ? flags[o->a] : 0;
+    case 0x10: return o->a >= 0 && o->a < FLAG_MAX ? flags[o->a] || gimmick_flag(o->a, env) : 0;
     case 0x11: return o->a >= 0 && o->a < COUNTER_MAX ? counters[o->a] : 0;
     case 0x12: return o->a >= 0 && o->a < FLAG_MAX ? event_flags[o->a] : 0;
     case 0x13: return env->cleared;   /* trigger bit 0: the Gigapede's death, the only one set; read as the fight over */
@@ -137,6 +150,9 @@ static int pick_case(const MsgOp *ops, int at, int count, int value) {
 /* The ops that change the blocks' own state: run in play and on a skip alike. */
 static void state_op(const MsgOp *o) {
     switch (o->op) {
+    case 0x32:   /* gimmick_bind_flag [gimmick, flag] */
+        if (bound_count < BOUND_MAX) { bound_gimmick[bound_count] = o->a; bound_flag[bound_count] = o->b; ++bound_count; }
+        break;
     case 0x65: if (o->a >= 0 && o->a < FLAG_MAX) flags[o->a] = (unsigned char)(o->b != 0); break;
     case 0x66: if (o->a >= 0 && o->a < COUNTER_MAX) counters[o->a] = o->b; break;
     case 0x67: if (o->a >= 0 && o->a < COUNTER_MAX) ++counters[o->a]; break;

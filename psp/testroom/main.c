@@ -2809,7 +2809,7 @@ static struct { float x, y, z, yaw, dt, floor, cframe, pen; short move, script, 
 static int cmp_realdt;   /* "realdt 1": the real clock, as in play, not a fixed step */
 static int cmp_start_room = -1, cmp_start_pos;   /* "startroom number start": for a test, the mission begins in that room */
 static int cmp_cleared[8], cmp_cleared_count;   /* "cleared number": for a test, that room's fight is already over */
-static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at;
+static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at, cmp_beam_at;
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
@@ -2904,6 +2904,7 @@ static void cmp_load(void) {
             if (cmp_boss_hit_count < 8 && sscanf(line + 9, "%d %d", &cmp_boss_hits[cmp_boss_hit_count][0], &cmp_boss_hits[cmp_boss_hit_count][1]) == 2) ++cmp_boss_hit_count;
         }
         else if (strncmp(line, "mirrorlit ", 10) == 0) sscanf(line + 10, "%d %d", &cmp_mirror_at, &cmp_mirror_k);   /* "mirrorlit frame k": 405's mirror k lit */
+        else if (strncmp(line, "beamsolve ", 10) == 0) cmp_beam_at = atoi(line + 10);   /* "beamsolve frame": the beam at its end */
         else if (strncmp(line, "m6lit ", 6) == 0) cmp_m6_lit_at = atoi(line + 6);   /* "m6lit frame": 124's switches lit */
         else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
         else if (strncmp(line, "demo ", 5) == 0) cmp_demo = atoi(line + 5);
@@ -3349,9 +3350,13 @@ static void msg_warp_pos(int pos) {
  * its spawn_group / op 42 / op 53 start a group of the room's EST or remove every enemy. A group started this way
  * replaces the room's script (as a spawn_group replaces the group running: FUN_002fae40). */
 static int script_restarted;
+static void seal_script_op(int op, int a, int b);
+static int seal_gimmick_on(int gimmick);
 static void msg_script_op(int op, int a, int b, int c, int d, int skipping) {
     int r;
-    if (!mission_mode || mission_choice.mission != 19) return;
+    if (!mission_mode) return;
+    seal_script_op(op, a, b);   /* a switch's seal: its door (op 33), unlocked (op 45) */
+    if (mission_choice.mission != 19) return;
     r = m19_script_op(op, a, b, c, d, skipping);
     if (r & M19_REMOVE) enemy_trim(0);
     if ((r & M19_SPAWN) && (r >> 8) < 3) {
@@ -3365,6 +3370,7 @@ static void msg_fill_env(MsgEnv *env, Player *player, int examine, int fight_don
     memset(env, 0, sizeof *env);
     env->timer_out = msg_timer_out;
     env->script_op = msg_script_op;
+    env->gimmick_on = seal_gimmick_on;
     env->x = player->x; env->y = player->y; env->z = player->z;
     env->examine = examine;
     env->enemies_left = enemy_alive_count();
@@ -3507,10 +3513,11 @@ static int mission_floor(float x, float y, float z, float step, float *out) {
 }
 /* A crest switch and the seal it takes down (CStageSetSwitch, CStageSetSeal; docs/BAR_CRANK_SPEC.md). Sword
  * damage spins the switch up (300), then lights its 8 flames (70 each); 2 s without a hit and it runs down.
- * Lit, it sets the room's flag and the seal fades, its wall gone at once. Once open it stays open this mission
- * (the event script's counter 1 = 2). */
+ * Lit, it sets the flag the room's script bound it to (op 32), and the script's event unlocks the seal's door
+ * (op 45, door_unlock [door, 1]: FUN_00209830 -> FUN_0031d420): the seal fades, its wall gone at once. Once open it
+ * stays open this mission (the event script's counter 1 = 2). */
 #define SEAL_TAG 255                /* a stage box tag no stage batch uses */
-static int seal_index = -1, sw_lit;
+static int seal_index = -1, sw_lit, seal_open, seal_door = -1;
 static GimSwitchFx sw_fx;
 static int sw_log_state = -1;
 static float sw_log_at;
@@ -3532,6 +3539,8 @@ static void seal_enter(int room) {
     seal_time = sw_spin = sw_spin2 = 0.0f;
     open = seal_open_bits >> seal_index & 1u;
     sw_lit = open;
+    seal_open = open;
+    seal_door = -1;   /* the room's op 33 names it */
     sw_charge = open ? SWITCH_CHARGE : 0.0f;
     sw_wing = open ? 200.0f : 0.0f;
     sw_flames = open ? SWITCH_FLAMES : 0.0f;
@@ -3539,6 +3548,31 @@ static void seal_enter(int room) {
     memset(&sw_sound, 0, sizeof sw_sound);
     seal_alpha = open ? 0.0f : 1.0f;
     if (!open) stage_add_box(w->box[0], w->box[1], w->box[2], w->box[3], w->box[4], w->box[5], w->box[6], SEAL_TAG);
+}
+/* door_unlock on the seal's door (op 45): the seal opens for good this mission. */
+static void seal_unlock(void) {
+    if (!room_seal() || seal_open) return;
+    seal_open = 1;
+    seal_open_bits |= 1u << seal_index;
+    stage_hide_group(SEAL_TAG);   /* FUN_0031d420: the wall goes as the fade starts */
+    sfx_play(6, 0.0f, 1.0f);      /* FUN_0031c8b0: the fade out's sound (system bank) */
+}
+/* The room script's ops on the seal (messages.c): door_attach_seal [seal, door, lock flag, colour] names its door;
+ * door_unlock [door, anim] on that door opens it. */
+static void seal_script_op(int op, int a, int b) {
+    const RoomSwitchSeal *w = room_seal();
+    if (!w) return;
+    if (op == 0x33 && a == w->seal_number) seal_door = b;
+    else if (op == 0x45 && seal_door >= 0 && a == seal_door) seal_unlock();
+}
+/* Op 32's gimmicks, by the room's set numbers: the switch (lit), and 203's end crystal (102: flag 34, the beam at
+ * its end). */
+static int seal_gimmick_on(int gimmick) {
+    const RoomSwitchSeal *w = room_seal();
+    if (!mission_mode || !w) return 0;
+    if (gimmick == w->sw_number) return sw_lit;
+    if (mission_choice.mission == 9 && room_number(mission_room) == 203 && gimmick == 102) return sm_crystal_solved(203);
+    return 0;
 }
 /* FUN_00306000: a melee hit adds its damage (the port's 42 a light hit, 84 a heavy one: Dante's real damage
  * isn't read), to the charge until it's spun up, then to the flames. */
@@ -3588,12 +3622,7 @@ static void seal_update(float frames) {
         if (mission_choice.mission == 9 && room_number(mission_room) == 203 && sm_crystal_solved(203)) {
             sw_charge = SWITCH_CHARGE; sw_flames = SWITCH_FLAMES;   /* flag 34: the beam reached its end */
         }
-        if (sw_charge >= SWITCH_CHARGE && sw_flames >= SWITCH_FLAMES) {
-            sw_lit = 1;
-            seal_open_bits |= 1u << seal_index;
-            stage_hide_group(SEAL_TAG);   /* FUN_0031d420: the wall goes as the fade starts */
-            sfx_play(6, 0.0f, 1.0f);      /* FUN_0031c8b0: the fade out's sound (system bank) */
-        }
+        if (sw_charge >= SWITCH_CHARGE && sw_flames >= SWITCH_FLAMES) sw_lit = 1;   /* its flag: the unlock event's cue */
     }
     if (focus_cmp) {
         /* Tests: flame transitions plus periodic samples, including after the gauges reach zero. */
@@ -3603,14 +3632,14 @@ static void seal_update(float frames) {
             FILE *f;
             path_in_game_dir(path, sizeof(path), "SEAL_LOG.TXT");
             f = fopen(path, "a");
-            if (f) { fprintf(f, "room=%d t=%.0f charge=%.0f flames=%.0f lit=%d\n", mission_room, seal_time, sw_charge, sw_flames, sw_lit); fclose(f); }
+            if (f) { fprintf(f, "room=%d t=%.0f charge=%.0f flames=%.0f lit=%d open=%d\n", mission_room, seal_time, sw_charge, sw_flames, sw_lit, seal_open); fclose(f); }
             sw_log_state = now;
             sw_log_at = seal_time + 60.0f;
         }
     }
     sw_spin += 60.0f * sw_charge / SWITCH_CHARGE * frames;
     sw_spin2 += 20.0f * sw_wing / 200.0f * frames;
-    if (sw_lit && seal_alpha > 0.0f) seal_alpha = fmaxf(seal_alpha - frames / 32.0f, 0.0f);
+    if (seal_open && seal_alpha > 0.0f) seal_alpha = fmaxf(seal_alpha - frames / 32.0f, 0.0f);
 }
 static int m8_goo_door(const RoomDoor *d);
 static int door_gated(const RoomDoor *d) {
@@ -3631,7 +3660,7 @@ static int door_gated(const RoomDoor *d) {
     }
     {
         const RoomSwitchSeal *w = room_seal();
-        if (w && !sw_lit && d->number == w->next_number) return 1;   /* the seal's door: flag 33 */
+        if (w && !seal_open && d->number == w->next_number) return 1;   /* the seal's door: flag 33 */
     }
     if (mission_choice.mission == 6 && m6_door_shut(room_number(mission_room), (int)(d - rooms[mission_room].doors))) return 1;
     if (mission_choice.mission == 18 && m18_door_shut(room_number(mission_room), (int)(d - rooms[mission_room].doors))) return 1;
@@ -5740,6 +5769,7 @@ int main(int argc, char *argv[]) {
     if (cmp_mirror_at && frames == cmp_mirror_at) m19_test_mirror(cmp_mirror_k);
     if (cmp_sand_at && frames == cmp_sand_at) m19_test_sand(cmp_sand_to);
     if (cmp_m6_lit_at && frames == cmp_m6_lit_at) m6_test_light();
+    if (cmp_beam_at && frames == cmp_beam_at) sm_test_solve();
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
             {

@@ -309,13 +309,15 @@ open), `message_wait` holds the block until it's closed, `wait n` holds it n fra
 
 It answers: `sw_in_area` (the room's EVE quads, from the generator), `sw_action_pressed` (O, when the key items,
 item uses and shops haven't taken it), `sw_item_got`/`sw_item_count` (held, item_state 1), `sw_enemies_cleared`,
-`sw_cur_room`, `sw_mission`. Flags, counters and event flags are its own, changed only by these blocks' own
-`set_flag`/counter ops; flags the missions' C code keeps (a seal lit, a trial done, 300's tusks) aren't linked,
-so a message gated on one reads it as clear: 003's seal text (10003, flag 33 set) and 300's tusk count
-(10353-10357, flag 6) don't show, and 003's switch text (10004, flag 32 clear) still shows once the switch is
-lit. Sounds, effects, enemy groups, doors, gimmicks and items given or taken in these blocks are handed to the
+`sw_cur_room`, `sw_mission`, and a flag a gimmick was bound to by op 32 while the mission says that gimmick has
+it set (`MsgEnv` `gimmick_on`: so far a switch-and-seal room's switch lit, 003's and 203's, and 203's end crystal).
+Other flags, counters and event flags are its own, changed only by these blocks' own `set_flag`/counter ops;
+flags the missions' C code keeps otherwise (a seal up, a trial done, 300's tusks) aren't linked, so a message
+gated on one reads it as clear: 003's seal text (10003, flag 33 set) and 300's tusk count (10353-10357, flag 6)
+don't show. 003's switch text (10004, flag 32 clear) now stops once the switch is lit. Sounds, effects, enemy groups, doors, gimmicks and items given or taken in these blocks are handed to the
 mission's code (`MsgEnv` `script_op`; on a skip, only the ops `FUN_0020f880` replays), which runs the ones it plays
-this way and leaves the rest to its own code: so far Mission 19's 404, whose hourglass (`mission19.c`) runs from
+this way and leaves the rest to its own code: a switch's seal (op 33 names its door, op 45 on that door opens it:
+the unlock events of 003 and 203), and Mission 19's 404, whose hourglass (`mission19.c`) runs from
 its blocks (the timer ops, op 22 through `timer_out`, the gimmicks 36-38 on sets 100-103, groups 3e / 53, op 42,
 effect 6a and the fades 73 / 74). `tools/gen_messages.py` keeps a fade's colour split over a and c. A Divinity Statue's shop takes the O press first, so 005's statue text (10010) doesn't show.
 

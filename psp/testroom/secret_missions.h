@@ -31,6 +31,7 @@ void sm_draw(void);                     /* the entry markers and goals, world sp
 /* A main mission's light-beam puzzle (CStageSetCrystal): Mission 9's 203. Room by number; no: the set's layout. */
 void sm_crystal_room(int room, const float origin[3], const float reset[3], int no);
 int sm_crystal_solved(int room);
+void sm_test_solve(void);                   /* tests: the main mission's beam reaches its end crystal */
 void sm_status(char *out, int size);
 
 #endif
