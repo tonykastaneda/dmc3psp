@@ -426,6 +426,9 @@ def main():
     summary.append(write_bank(lines, 30, records(read(410)), (0x3b3, 0x3b4), ()))
     # 31 em000 [41]: Wrath's detonation; V0x1b7, a Hell Greed's coffin in flight (CEm005Shl01, FUN_00484ec0 +0xbb0).
     summary.append(write_bank(lines, 31, records(pac_list(read(117))[41]), (0x54, 0x1b7), ()))
+    # 33 em030 [13] (Beowulf, GDATA 135): his feather (vtable 0x60c750) is V0xbe riding its frame (FUN_0040d160,
+    # +0x470) and bursts as V0x142 when it touches (FUN_0040d6c0). (32 is the room's pack, loaded at run time.)
+    summary.append(write_bank(lines, 33, records(pac_list(read(135))[13]), (0xbe, 0x142), ()))
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "native_fx_runtime.h").write_text("\n".join(lines) + "\n", encoding="ascii")
     # The blade trails' models (docs/NATIVE_FX.md "Blade trails"): M34 (Dante's pack), M30 / M31 (A&R's), 33 bones in a

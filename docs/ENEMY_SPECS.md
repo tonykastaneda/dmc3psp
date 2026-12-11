@@ -1250,8 +1250,10 @@ bank (groups 0, 1, 3 used), [11] / [12] caps and shapes. Code: new `002d7e60`, c
 game's; the choice, phases, roar, the movement rules, stagger's end, the volley's flags, counts and wind, and the
 feathers' flight above (the runner now keeps each enemy's flag set 0: `tools/prepare_cerberus.py` packs an op3's
 flags 2-4 into its c). Run script 0:7 checks for a stop or charge on its stride events at 112 and 139. The port uses its
-stage ray for the forward wall check. A feather's starting heading from his body's centre 200 up is inferred and its
-burst effect remains unported.
+stage ray for the forward wall check. A feather's starting heading from his body's centre 200 up is inferred. A
+feather is drawn as the game draws it, V0xbe riding it (`0040d160`, +0x470), and on a touch bursts as V0x142 with
+sound 0x19 (`0040d6c0`), from his pack em030 [13] (`tools/native_fx.py` bank 33, `NFX_BEOWULF`); the floor counts as a
+touch [inferred]. Test control: `bwvolley frame` starts action 15. Seen in PPSSPP: `bw_feathers.mp4` (room 416).
 
 ---
 

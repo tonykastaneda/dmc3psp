@@ -2809,7 +2809,7 @@ static struct { float x, y, z, yaw, dt, floor, cframe, pen; short move, script, 
 static int cmp_realdt;   /* "realdt 1": the real clock, as in play, not a fixed step */
 static int cmp_start_room = -1, cmp_start_pos;   /* "startroom number start": for a test, the mission begins in that room */
 static int cmp_cleared[8], cmp_cleared_count;   /* "cleared number": for a test, that room's fight is already over */
-static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at, cmp_beam_at;
+static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at, cmp_beam_at, cmp_bw_volley_at;
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
@@ -2904,6 +2904,7 @@ static void cmp_load(void) {
             if (cmp_boss_hit_count < 8 && sscanf(line + 9, "%d %d", &cmp_boss_hits[cmp_boss_hit_count][0], &cmp_boss_hits[cmp_boss_hit_count][1]) == 2) ++cmp_boss_hit_count;
         }
         else if (strncmp(line, "mirrorlit ", 10) == 0) sscanf(line + 10, "%d %d", &cmp_mirror_at, &cmp_mirror_k);   /* "mirrorlit frame k": 405's mirror k lit */
+        else if (strncmp(line, "bwvolley ", 9) == 0) cmp_bw_volley_at = atoi(line + 9);   /* "bwvolley frame": Beowulf's feathers */
         else if (strncmp(line, "beamsolve ", 10) == 0) cmp_beam_at = atoi(line + 10);   /* "beamsolve frame": the beam at its end */
         else if (strncmp(line, "m6lit ", 6) == 0) cmp_m6_lit_at = atoi(line + 6);   /* "m6lit frame": 124's switches lit */
         else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
@@ -5780,6 +5781,7 @@ int main(int argc, char *argv[]) {
     if (cmp_sand_at && frames == cmp_sand_at) m19_test_sand(cmp_sand_to);
     if (cmp_m6_lit_at && frames == cmp_m6_lit_at) m6_test_light();
     if (cmp_beam_at && frames == cmp_beam_at) sm_test_solve();
+    if (cmp_bw_volley_at && frames == cmp_bw_volley_at) enemy_test_beowulf_volley();
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
             {

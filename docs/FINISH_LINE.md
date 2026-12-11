@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (11 of 22)
+## Must fix (12 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -29,7 +29,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        no burst: it flies on 60 frames fading, with its own V0x1b7 riding it throughout.
 - [ ] 12. Fallen: the higher-rank spear throw (action 0x16). Decoded (FALLEN_SPEC.md), not ported: only rank 1 holds
        it, and the AI value that picks the rank (FUN_0032b370) isn't traced (StandIns.md).
-- [ ] 13. Beowulf: his feathers' burst drawn.
+- [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
 - [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes).
 - [ ] 15. P effects: Line02.
 - [ ] 16. Moving blocks' and God-cubes' sides stop Dante (Mission 17, Secret Missions 12 / 611).

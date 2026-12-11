@@ -14,7 +14,8 @@ enum { NFX_STATIC = 0, NFX_CERBERUS = 1, NFX_LEVIATHAN = 2, NFX_DEMO = 3, NFX_AG
        NFX_ROOM144 = 28 /* room 144's own pack (GDATA 502): its rain, G113 */,
        NFX_BP_WARP = 29 /* the Palace boss exits' warp, V487 (room 433's pack, GDATA 870) */,
        NFX_AR_PEDESTAL = 30, NFX_HELLS = 31,
-       NFX_ROOM = 32 /* the room's own effect pack, the game's bank 3 (nfx_set_room_bank) */ };
+       NFX_ROOM = 32 /* the room's own effect pack, the game's bank 3 (nfx_set_room_bank) */,
+       NFX_BEOWULF = 33 /* em030 [13]: his feathers, V0xbe and their burst V0x142 */ };
 /* A cutscene's own effects (demo.c): its bank's description at blob + at (0, 0: none). */
 void nfx_set_demo_bank(const unsigned char *blob, unsigned int at);
 /* The room's effect pack (main.c loads FX_RM<slot>.BIN as it enters a room): blob + at, 0, 0 for none. */

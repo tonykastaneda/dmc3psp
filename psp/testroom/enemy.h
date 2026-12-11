@@ -67,6 +67,7 @@ int enemy_holy_water(void);          /* Status > Item's Holy Water: the regular 
 void enemy_mirror_kill(void);         /* 405's mirrors broken: the Abyss bound to them die */
 void enemy_trim(int keep);
 void enemy_ar_force(int state);       /* tests: Agni or Rudra next takes this game state */
+void enemy_test_beowulf_volley(void); /* tests: Beowulf starts his feather volley (action 15) */
 void enemy_set_room(int room);        /* the mission's room entered (-1 none): Agni & Rudra's arena places */
 void enemy_clear_minions(void);      /* tests: retain the boss and the script's alive-count gates */
 void enemy_remove_defeated(void);    /* encounter transition: retire completed wave actors */

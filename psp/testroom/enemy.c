@@ -6964,7 +6964,7 @@ static const BwSector bw_sectors[3][3] = {
      {0.0f, 0.0f, 0.0f, {{2, 20}, {15, 50}, {27, 30}}}}};
 static const float bw_phase_at[2] = {0.73f, 0.47f};
 #define BW_FEATHERS 12
-static struct { int on, state, index, homing, turn; float pos[3], dir[3], speed, wait, home, life, born; } bw_feathers[BW_FEATHERS];
+static struct { int on, state, index, homing, turn, fx; float pos[3], dir[3], speed, wait, home, life, born; } bw_feathers[BW_FEATHERS];
 static int bw_phase, bw_last, bw_gauge, bw_run_charges;
 static float bw_run_clock;   /* run time, paused during action 4 */
 static float bw_shots;   /* his shot tally (+0x38d4) */
@@ -7010,6 +7010,10 @@ static void beowulf_spawn_glue(void) {
     if (floor_under(e->pos[0], e->pos[1] + 300.0f, e->pos[2], &g)) e->pos[1] = e->floor_y = g;
     e->plan = P_WATCH;
     bw_phase = 0; bw_last = -1; bw_gauge = 0; bw_gate = 0.0f; bw_shots = 0.0f; bw_shot_once = 0;
+    {
+        int i;
+        for (i = 0; i < BW_FEATHERS; ++i) if (bw_feathers[i].on && bw_feathers[i].fx) nfx_kill(bw_feathers[i].fx);
+    }
     memset(bw_feathers, 0, sizeof bw_feathers);
     bw_go(BW_IDLE);
     e->fade = 0.0f;
@@ -7071,6 +7075,23 @@ static void bw_steer(float dir[3], const float want[3], float a) {
     for (k = 0; k < 3; ++k) dir[k] = dir[k] * cosf(a) + perp[k] / l * sinf(a);
 }
 
+/* A feather ends: on a touch it bursts (FUN_0040d380's state 3 when its hit spheres report contact, flags & 0x30400:
+ * FUN_0040d6c0 plays V0x142 at its frame and sound 0x19 of his bank, and it's gone a frame later); otherwise it just
+ * goes. Its V0xbe goes with it. */
+static void bw_feather_end(int i, int burst) {
+    giga_note(burst ? "bw_feather_burst" : "bw_feather_gone", i, bw_feathers[i].pos[1]);
+    if (burst) {
+        float yaw = atan2f(bw_feathers[i].dir[0], bw_feathers[i].dir[2]);
+        if (!nfx_spawn(NFX_BEOWULF, 0x142, bw_feathers[i].pos, yaw, 0)) {
+            float still[3] = {0.0f, 0.0f, 0.0f};
+            fx_mote(bw_feathers[i].pos, still, 30.0f, 120.0f, 0.3f, 0xffc0f0ffu);
+        }
+        enemy_sound(0x19);
+    }
+    if (bw_feathers[i].fx) { nfx_kill(bw_feathers[i].fx); bw_feathers[i].fx = 0; }
+    bw_feathers[i].on = 0;
+}
+
 static void bw_feathers_update(float f, float px, float py, float pz) {
     int i, k;
     for (i = 0; i < BW_FEATHERS; ++i) {
@@ -7079,9 +7100,10 @@ static void bw_feathers_update(float f, float px, float py, float pz) {
         if (bw_feathers[i].state == 0) {   /* FUN_0040d130 */
             if ((bw_feathers[i].wait -= f) < 0.0f) { bw_feathers[i].state = 1; bw_feathers[i].speed = 2.0f; bw_feathers[i].turn = 0xb4;
                 bw_feathers[i].home = 300.0f; bw_feathers[i].life = 1000.0f; bw_feathers[i].homing = 1; }
+            if (bw_feathers[i].fx) nfx_move(bw_feathers[i].fx, bw_feathers[i].pos, atan2f(bw_feathers[i].dir[0], bw_feathers[i].dir[2]));
             continue;
         }
-        if ((bw_feathers[i].life -= f) < 0.0f) { bw_feathers[i].on = 0; continue; }
+        if ((bw_feathers[i].life -= f) < 0.0f) { bw_feather_end(i, 0); continue; }
         if (bw_feathers[i].state == 1 && (bw_wing_released > bw_feathers[i].born || e->action != 15 || e->flags[0] != 10)) {
             bw_feathers[i].state = 2; bw_feathers[i].wait = (float)bw_feathers[i].index * 10.0f;
         } else if (bw_feathers[i].state == 2 && (bw_feathers[i].wait -= f) < 0.0f) {
@@ -7097,18 +7119,19 @@ static void bw_feathers_update(float f, float px, float py, float pz) {
             bw_steer(bw_feathers[i].dir, want, (float)bw_feathers[i].turn * (2.0f * PI / 65536.0f) * f);
         }
         for (k = 0; k < 3; ++k) bw_feathers[i].pos[k] += bw_feathers[i].dir[k] * bw_feathers[i].speed * f;
-        if (bw_feathers[i].pos[1] < e->floor_y) { bw_feathers[i].on = 0; continue; }
+        if (bw_feathers[i].pos[1] < e->floor_y) { bw_feather_end(i, 1); continue; }   /* the stage's contact [inferred: flags & 0x30400] */
+        if (bw_feathers[i].fx) nfx_move(bw_feathers[i].fx, bw_feathers[i].pos, atan2f(bw_feathers[i].dir[0], bw_feathers[i].dir[2]));
         near_y = bw_feathers[i].pos[1] < py + DANTE_LOW ? py + DANTE_LOW : bw_feathers[i].pos[1] > py + DANTE_HIGH ? py + DANTE_HIGH : bw_feathers[i].pos[1];
         dx = bw_feathers[i].pos[0] - px; dy = bw_feathers[i].pos[1] - near_y; dz = bw_feathers[i].pos[2] - pz;
         r = 30.0f + DANTE_RADIUS;
         if (attacks_on && dx * dx + dy * dy + dz * dz < r * r) {
-            bw_feathers[i].on = 0;
+            bw_feather_end(i, 1);
             land_attack(0);
             landed_damage = bw_attacks[8].damage;
             landed_x = bw_feathers[i].pos[0]; landed_z = bw_feathers[i].pos[2];
             continue;
         }
-        {
+        if (!bw_feathers[i].fx) {   /* without its V0xbe (no bank): the port's mote */
             float still[3] = {0.0f, 0.0f, 0.0f};
             fx_mote(bw_feathers[i].pos, still, 50.0f, 6.0f, 0.1f, 0xffc0f0ffu);
         }
@@ -7133,13 +7156,19 @@ static void bw_feather(int bone, int index) {
         l = sqrtf(bw_feathers[i].dir[0] * bw_feathers[i].dir[0] + bw_feathers[i].dir[1] * bw_feathers[i].dir[1] + bw_feathers[i].dir[2] * bw_feathers[i].dir[2]);
         if (l < 1.0f) { bw_feathers[i].dir[0] = 0.0f; bw_feathers[i].dir[1] = 1.0f; bw_feathers[i].dir[2] = 0.0f; }
         else for (k = 0; k < 3; ++k) bw_feathers[i].dir[k] /= l;
+        /* FUN_0040d160: the feather itself is V0xbe, riding its frame (+0x470, mode 3) [its pitch isn't followed]. */
+        bw_feathers[i].fx = nfx_spawn(NFX_BEOWULF, 0xbe, bw_feathers[i].pos, atan2f(bw_feathers[i].dir[0], bw_feathers[i].dir[2]), 1);
         return;
     }
 }
+static int bw_volley_request;
+void enemy_test_beowulf_volley(void) { bw_volley_request = 1; }   /* tests: his feather volley (action 15) now */
 static void beowulf_update_glue(float f, float px, float py, float pz) {
     float dx = px - e->pos[0], dz = pz - e->pos[2], d = sqrtf(dx * dx + dz * dz), g, root[3], rel;
-    int a = e->action;
+    int a;
     float previous_frame = e->frame;
+    if (bw_volley_request && e->action != BW_DEATH) { bw_volley_request = 0; bw_go(15); }
+    a = e->action;
     if (e->fade > 0.0f) { e->fade -= e->fade_rate * f; if (e->fade < 0.0f) e->fade = 0.0f; }
     script_event = 0;
     script_tick(f, root);
