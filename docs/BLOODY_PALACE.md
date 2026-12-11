@@ -114,6 +114,13 @@ Cameras: EventTbl21's room blocks run through `messages.c` like the story's (`ge
 each room's DCA cuts play: the ordinary rooms' portal reveal (cam_play 0 after the clear), the boss rooms' entrances
 (434: cuts 0-2 as the Gigapede is spawned) and exits (433: cut 0 on the V487 warp, 180 frames after the clear; 434:
 cuts 10 / 11). Dante's input is off while a cut plays and START skips it. Test runs skip them unless `events 1`.
+Trigger blocks (`sw_trigger b`, evt+0x5c, cleared when tested, reset with the flags at a mission's start by
+FUN_0020b730) wait for bits the bosses' code sets: 434's bit 0 the Gigapede's death (FUN_00389a10); 435's bit 0 / 1
+Agni / Rudra reaching his statue's head in the survivor's climb (FUN_003aad50; cams 10-19 / 0-9 and the sword
+sparks); 448's / 449's bit 0 the Jester's 0x79 rise (FUN_00539540), bits 1 / 2 a hit during his moves 0x14 / 0x15
+(FUN_005371a0, from FUN_0053bfc0), which the port's Jester hasn't. Before, every `sw_trigger` read as the fight
+cleared. Check: `bp435_climb` (Mission 21 in 435, `events 1`, `arforce 300 63`): Agni on his pedestal at tick 525,
+then events=1 cuts=10.
 Checks: `analysis/testroom/bpcam433_*.png`, `bpcam434_*.png` (PPSSPP).
 EST classes: every id the Palace's groups spawn is mapped. The last two, **EST 47 and 48** (one group each in 428 / 431
 and 430 / 432, a lone spawn at the arena's middle), are classes 29 / 30 by the byte table `0x599690`: the factory

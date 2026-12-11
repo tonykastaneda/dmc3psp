@@ -80,7 +80,14 @@ static void event_end(const MsgEnv *env) {
     ev_active = 0; ev_skip = 0; ev_block = -1;
 }
 
+/* The trigger byte (evt+0x5c): bits the bosses' own code sets (the Gigapede's death FUN_00389a10 bit 0; Agni's /
+ * Rudra's climb onto his statue FUN_003aad50 bit 0 / 1; the Jester FUN_00539540 bit 0, FUN_005371a0 bit 1 / 2), each
+ * cleared when a block tests it (op 0x13). Cleared with the flags at a mission's start (FUN_0020b730). */
+static unsigned char triggers;
+void msg_trigger(int bit) { if (bit >= 0 && bit < 8) triggers |= (unsigned char)(1u << bit); }
+
 void msg_reset(void) {
+    triggers = 0;
     memset(flags, 0, sizeof flags); memset(event_flags, 0, sizeof event_flags);
     memset(counters, 0, sizeof counters); memset(done, 0, sizeof done);
     text = 0; running = -1; shown_total = 0;
@@ -111,7 +118,10 @@ static int switch_value(const MsgOp *o, const MsgEnv *env) {
     case 0x10: return o->a >= 0 && o->a < FLAG_MAX ? flags[o->a] || gimmick_flag(o->a, env) : 0;
     case 0x11: return o->a >= 0 && o->a < COUNTER_MAX ? counters[o->a] : 0;
     case 0x12: return o->a >= 0 && o->a < FLAG_MAX ? event_flags[o->a] : 0;
-    case 0x13: return env->cleared;   /* trigger bit 0: the Gigapede's death, the only one set; read as the fight over */
+    case 0x13:   /* the trigger bit, then cleared (FUN_0020e510) */
+        if (o->a < 0 || o->a >= 8 || !(triggers & (1u << o->a))) return 0;
+        triggers &= (unsigned char)~(1u << o->a);
+        return 1;
     case 0x14: case 0x15: return env->item_got ? env->item_got(o->a) : 0;
     case 0x17: case 0x18: return env->cleared;
     case 0x19: return env->enemies_left;

@@ -33,6 +33,8 @@ typedef struct {
 } MsgEnv;
 
 void msg_reset(void);                     /* a new mission: every block may run again */
+/* A trigger bit (evt+0x5c), set by a boss's own code for its room's blocks (op 0x13 tests and clears it). */
+void msg_trigger(int bit);
 void msg_enter(int mission, int room);    /* mission 0: none run */
 /* Each frame in a mission. Returns 1 while the box is open: nothing else should take the buttons. */
 int msg_update(float dt, unsigned int pressed, const MsgEnv *env);

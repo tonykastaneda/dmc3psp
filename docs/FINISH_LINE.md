@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (15 of 22)
+## Must fix (16 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -41,7 +41,9 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 17. Secret Mission 608: the wagons' shots stop at walls: shots skip the triangles whose HITS flags (>> 16) share
        bit 2, the shell group's mask (FUN_0022cdc0 / FUN_001fffc0), in every room; 608's cage has it, so shots leave
        the cart and stop at the wall behind the track. (No riders were seen on the wagon in that run: StandIns.md.)
-- [ ] 18. Bloody Palace: the bosses' entrance and defeat cameras.
+- [x] 18. Bloody Palace: the bosses' entrance and defeat cameras: EventTbl21's already played; its trigger blocks now
+       wait for the game's trigger bits (evt+0x5c) where the bosses' code sets them, not the clear (435's climb
+       cameras checked in PPSSPP). Left: the Jester's bits 1 / 2 need his own moves 0x14 / 0x15 (StandIns.md).
 - [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw.
 - [ ] 20. Game Over: the GameOver.sfd movie on End; the game's lettering.
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI.

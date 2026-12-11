@@ -65,8 +65,11 @@ marking it done) unless X == v". So `0f 0 / 2c 0 / 3d 0` reads as "only while th
 - **Counters** 0–4 (`66 i v`, `67 i` ++, `68 i` --, `11 i` test).
 - **Areas** (`0f n`): bit n is set while the player is inside event area n of the room (`FUN_00209c00`). The
   area list comes from the stage data, not from the script. `64 n 0/1` disables or enables area n.
-- **Trigger byte** (`13 b`): bit b of evt+0x5c, cleared when tested. Bit 0 is set by `FUN_00389a10`, in the
-  code for enemy id 41 (0x29), which is the Gigapede [ctx].
+- **Trigger byte** (`13 b`): bit b of evt+0x5c, cleared when tested, and with the flags at a mission's start
+  (`FUN_0020b730`). Set by the bosses' code: bit 0 `FUN_00389a10`, the Gigapede's death (enemy id 41); bit 0 / 1
+  `FUN_003aad50`, Agni / Rudra on his statue's head in the survivor's climb; the Jester's bit 0 `FUN_00539540` (his
+  0x79 rise) and bit 1 / 2 `FUN_005371a0` (hit in his moves 0x14 / 0x15). Read by rooms 111, 121, 413, 414, 434,
+  435, 448 and 449. The port: `msg_trigger` (messages.c), called where its bosses do the same.
 - **Enemy manager** (evt+0x788): `3e g b` starts EST group g; `17` = 1 when that encounter is fully cleared:
   no enemies alive, killed == total, and the hold flag (`43 1`) not set.
 

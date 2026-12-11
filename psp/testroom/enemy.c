@@ -17,6 +17,7 @@
 #include "motion.h"
 #include "sfx.h"
 #include "player.h"
+#include "messages.h"   /* msg_trigger: the bosses' trigger bits */
 #include "stage.h"
 #include "vanguard.h"
 #include "cerberus_boss.h"
@@ -4472,6 +4473,7 @@ static void jester_update(float f, float px, float py, float pz) {
                 e->yaw = atan2f(px - e->pos[0], pz - e->pos[2]);
                 e->frame = 0.0f; e->done = 0;
                 { float at[3] = {3500.0f, 500.0f, 3500.0f}; nfx_spawn(NFX_JESTER, 0x3f3, at, e->yaw, 0); }
+                msg_trigger(0);   /* FUN_00539540: the room's trigger bit 0 (448's / 449's camera) */
             } else e->frame = 0.0f;
         } else {
             e->pos[1] += 6.0f * f;
@@ -5258,6 +5260,7 @@ static void ar_climb(float f, ArBrain *b, float d, int sector) {
         if (e->action == 63 && e->pos[1] >= 960.0f) {
             e->pos[0] = p ? 1930.0f : 3065.0f; e->pos[1] = 960.0f; e->pos[2] = p ? 1778.0f : 1780.0f;
             e->placed = 1;
+            msg_trigger(p);   /* FUN_003aad50: the room's trigger bit 0 (Agni) / 1 (Rudra): 121's, 414's, 435's camera */
             ar_still();
             e->ar_air = 0;
             ar_go(59 + p);
@@ -6009,6 +6012,7 @@ static void giga_hit(HitKind kind) {
         giga.dying = 1; giga.dead_time = 0.0f; giga.frame = 0.0f;
         giga_note("death", k, 0.0f);
         sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);  /* FUN_00389a10 */
+        msg_trigger(0);   /* FUN_00389a10: the room's trigger bit 0 (111's, 413's and 434's blocks) */
         giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
         giga_throw();
         died();
@@ -6022,6 +6026,7 @@ static void giga_kill(void) {
     giga.state = GIGA_NORMAL; memset(giga.beam, 0, sizeof(giga.beam));
     giga_note("death", -1, 0.0f);
     sfx_enemy(enemy_sound_bank(ENEMY_GIGAPEDE), 0x2b);
+    msg_trigger(0);
     giga_throw();
     died();
 }

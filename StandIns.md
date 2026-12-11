@@ -227,7 +227,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   green/white orbs use their decoded positions and recovery values, but mote visuals, simplified falling and
   collection within 120 cm; Lady's extra defeat pickups are omitted. The transient Level label uses a widened substitute serif font; native position, fade and slide timing are restored. Arena camera
   initialization starts its collision sweep at Dante's head: the default safe point lies beneath the raised arena.
-  Boss entrance/defeat camera sequences are skipped; boss behaviors retain their documented story-mode stand-ins.
+  The boss rooms' entrance, trigger and defeat cameras are EventTbl21's (messages.c); the trigger bits are set where
+  the bosses' code sets them (the Gigapede's death, the brothers' climb, the Jester's 0x79 rise), but the Jester's
+  bits 1 / 2 (FUN_005371a0, a hit during his moves 0x14 / 0x15) aren't: the port's Jester doesn't have the game's
+  moves, so 448's / 449's trigger 1 / 2 cameras (and Missions 12 / 17's) don't play. Boss behaviors retain their
+  documented story-mode stand-ins.
   Boss exits 433 / 436 / 448 / 449 show their warp (set 200: V487 and its sounds); the others (seals) keep the item
   glow; unmapped EST enemy classes retain
   the shared enemy mapper's fallback (including some rare ordinary-floor sets and the unported chess pieces).
