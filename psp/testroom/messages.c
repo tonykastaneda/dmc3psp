@@ -12,9 +12,11 @@
  * What it can answer: the room's areas (EVE quads), examine (O pressed and not taken by something else), items
  * got (item_state 1), a fight over, the room, the room before and the mission. Flags and counters are its own,
  * set only by these blocks' own set_flag / counter ops: those the rest of the port keeps in C (a seal lit, a
- * trial done) aren't seen here, so a block gated on one of those reads them as clear. Everything else in a
- * block (enemy groups, doors, effects, gimmicks, items given or taken) is skipped: the missions' own code does
- * those. Its sounds (se / se_3d) play when they're the room's, the system's or Dante's bank's. */
+ * trial done) aren't seen here, so a block gated on one of those reads them as clear. Op 22 (the HUD timer run
+ * out) asks the mission (MsgEnv timer_out). Everything else in a block (enemy groups, doors, effects, gimmicks,
+ * items given or taken, the timer, fades) is handed to the mission's code (MsgEnv script_op), which runs the few
+ * it plays this way (Mission 19's hourglass) and leaves the rest to its own code. Its sounds (se / se_3d) play
+ * when they're the room's, the system's or Dante's bank's. */
 #include <stdio.h>
 #include <string.h>
 
@@ -104,6 +106,7 @@ static int switch_value(const MsgOp *o, const MsgEnv *env) {
     case 0x1e: return env->prev_room;
     case 0x1f: return room;
     case 0x20: return mission;
+    case 0x22: return env->timer_out ? env->timer_out() : 0;
     default: return 0;
     }
 }
@@ -194,7 +197,10 @@ static int run(int b, const MsgEnv *env) {
             else if (o->a == 1) sfx_play(o->b, 0.0f, 1.0f);
             else if (o->a == 4) sfx_play_bank(SFX_BANK_DANTE, o->b, 0.0f, 1.0f);
             break;
-        default: state_op(o); break;
+        default:
+            state_op(o);
+            if (env->script_op) env->script_op(o->op, o->a, o->b, o->c, o->d, 0);
+            break;
         }
         ++pc;
     }
@@ -244,6 +250,12 @@ int msg_busy(void) { return text != 0; }
 int msg_event_on(void) { return ev_active; }
 int msg_event_skippable(void) { return ev_active && ev_skip; }
 
+/* The ops FUN_0020f880 still runs as it skips an event to its 4c (besides the flags, zones and warps above). */
+static int replayed_on_skip(int op) {
+    return op == 0x33 || (op >= 0x36 && op <= 0x3c) || (op >= 0x40 && op <= 0x42) || (op >= 0x44 && op <= 0x48) ||
+           op == 0x4b || (op >= 0x53 && op <= 0x56) || op == 0x5e;
+}
+
 void msg_event_skip(const MsgEnv *env, int force) {
     const MsgBlock *blk;
     const MsgOp *ops;
@@ -257,7 +269,10 @@ void msg_event_skip(const MsgEnv *env, int force) {
         const MsgOp *o = &ops[pc];
         if (o->op == 0x59 && env->warp_pos) env->warp_pos(o->a);
         else if (o->op == 0x5b && env->warp) env->warp((float)o->a, (float)o->b, (float)o->c, (float)o->d);
-        else state_op(o);
+        else {
+            state_op(o);
+            if (env->script_op && replayed_on_skip(o->op)) env->script_op(o->op, o->a, o->b, o->c, o->d, 1);
+        }
     }
     text = 0;
     waits[ev_block] = 0.0f;

@@ -627,7 +627,7 @@ Rooms 4xx are GDATA 736 + 4 x (n - 400).
 | --- | --- |
 | 406 Room of Fallen Ones | Group 0: 5 Abyss (EST 24); gimmick 500 (the mirror on to 405) once they're down |
 | 405 Nirvana of Illusions | Group 0: Abyss, who only die as the green-tinted mirrors are struck (the walkthrough). Area 0, the golden statue: with the Samsara (item 57) the window (gimmick 500, door 1) opens to 408 |
-| 404 Infinity Nirvana | Group 0, then 1 and 2 as the hourglass runs out (block 4); the Samsara (item 57) by the hourglass; taken, its large mirror |
+| 404 Infinity Nirvana | Group 0; as the hourglass runs out, group 1 then group 0 again (group 2 if that event is skipped); the Samsara (item 57) by the hourglass; taken, its large mirror |
 | 403 Lost Soul Nirvana | The boss rerun doors (to 412-420) all disabled |
 | 408 End of the Line | Its door is retargeted to demo 52, then 421 |
 | 421 Forbidden Nirvana | Counter 0: group 0, Arkham (EST 53). Cleared: demo 53 (Vergil), counter 1, group 1: Arkham again. Cleared: demo 328, Mission Clear |
@@ -641,14 +641,20 @@ Rooms 4xx are GDATA 736 + 4 x (n - 400).
   set kills the Abyss, whose spawn records' op 8 (1, 1) bind them to it (no other blow kills them). Stand-ins: the
   mirrors' effect (0x2e0) and the lit tint are a green glow, the shatter is the port's burst, the blows' damage is the
   blow's own damage (its record's), and the throw is the port's heavy hit.
-- 404's hourglass (`psp/testroom/mission19.c`): EventTbl19 starts a 5400-frame timer (op 7f [5400, 1], 90 s) as he
-  comes in before the Samsara is taken; when it runs out (switch 0x22) the glass turns, group 1 (3 Abyss) and group 0
-  (5) are spawned and the timer starts again; clearing the room stops it. The parts play their own motions from the
-  room's model pack (`tools/gen_rooms.py` `write_hourglass`): the frame and sand turn, the sphere rolls, and the sand
-  drains over the same 5400 frames. The port's: the timer shows as a countdown at the top of the screen; on running
-  out the Abyss still standing are taken away and group 0 runs again (group 1's three aren't added); each part turns
-  as one piece (the rings' and the sphere's inner hoops' own bones aren't played); the turn of the glass (motion 2,
-  set 102's sand) isn't played. Shots: `analysis/testroom/m19_hourglass_120.png`, `_2700`, `_5300`, `_5560`.
+- 404's hourglass (`psp/testroom/mission19.c`), run from EventTbl19's own blocks (`messages.c` hands it op 22 and
+  the ops it doesn't run itself): a 5400-frame timer (op 7f [5400, 1], counting up, 90 s) starts as he comes in
+  before the Samsara is taken. The game doesn't show it: the HUD counter's timer model is drawn only once op 80 [1]
+  has set its +0x557a, and no mission's script has op 80. When it runs out (switch 22) an event: every enemy is
+  removed (op 42, `FUN_002fb000`), the frame holds still and the sphere rolls back (motion 2 of sets 100 and 103),
+  the draining sand (set 101) goes and the turned glass's (102) fills, group 1 (3 Abyss) comes in, effect V0x3a5;
+  cameras 3 and 4; a white flash clears over 60 frames (op 74 overwritten by op 73: the fade class keeps one fade)
+  as group 1 is removed, the sets go back to motion 0 and group 0 (5) is spawned; camera 5, and the timer starts
+  again. Skipped, the game removes everyone and spawns group 2 (group 0's five) instead (op 53 [2]). Clearing the
+  room stops it (op 82) and holds the frame and sand still (motion 1). The parts' motions are the room's model
+  pack's (`tools/gen_rooms.py` `write_hourglass`). The port's: each part turns as one piece (the rings' and the
+  sphere's inner hoops' own bones aren't played) and a set's motion starts without a blend. Shots:
+  `analysis/testroom/m19hg_ev_*.png` and `m19hg_ev.mp4` (the turn played), `m19hg_skip_*` (skipped),
+  `m19hg_clear_*` (the fight over).
 - 421 runs one Arkham through both rounds (`arkham_boss.c`); Vergil doesn't join.
 - No cutscenes.
 

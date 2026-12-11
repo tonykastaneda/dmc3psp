@@ -96,6 +96,7 @@ marking it done) unless X == v". So `0f 0 / 2c 0 / 3d 0` reads as "only while th
 | 1c | – | acc = player pressed the action/examine button (consumed) [code: the same call the BtnOn door code uses] |
 | 1e | – | acc = **previous room** (the room the player came from) [code: `FUN_00210220` stores old room at +0xfa] |
 | 1f | – | acc = room id stored at +0xfc (the room just transitioned to) [code] |
+| 22 | – | acc = the HUD counter's timer (evt+0x790, see 7f) runs and has reached its end (`FUN_00313920`) [code] |
 | 29 | – | acc = (player byte +0x46 == 3) [code]. The scripts use it to skip weapon gifts; probably "playing as Vergil" [guess] |
 | 2c/2d/2e/2f | v | case acc == v / != v / >= v / <= v [code] |
 | 30 / 31 | – | default / end of switch [code] |
@@ -106,7 +107,7 @@ marking it done) unless X == v". So `0f 0 / 2c 0 / 3d 0` reads as "only while th
 | 38 | id,a,b | gimmick vfunc+0x2c(a,b), e.g. the lift in 110 [code: call] |
 | 3d | 0/1 | end block. 1 = mark done, 0 = just stop/abort [code] |
 | 3e | g,b | **start EST encounter group g** in this room (enemy manager +0xc = g). b=1 clears mgr+0x18, else sets it (meaning unknown). g=-1 picks a group from evt+0x7a0 [code] |
-| 42 | – | `FUN_00210830` (not decompiled) |
+| 42 | – | **remove every enemy**: `FUN_00210830` -> `FUN_002fb000(enemy mgr)` puts each task of its list (+0x834) to state 3 (`FUN_001ad290`); not counted as kills [code] |
 | 43 | b | hold the "cleared" check while more waves are coming (enemy mgr +0x1a) [code] |
 | 44 | door,anim | **lock door** (set its flag, seal-on animation) [code] |
 | 45 | door,anim | **unlock door** (clear flag, seal-off animation) [code] |
@@ -118,7 +119,8 @@ marking it done) unless X == v". So `0f 0 / 2c 0 / 3d 0` reads as "only while th
 | 4d | n | play event-camera cut n [code: call; ctx] |
 | 4f | – | wait for the camera cut to finish [code] |
 | 50 | slot,s | start helper thread `slot` running script table entry s [code] |
-| 53 | g | skip-only: if the cutscene is skipped, start group g instead (a no-op in normal flow) [code] |
+| 52 | n | waits on evt+0x78c's object (`FUN_0032dc50` / `FUN_0032dd50`); what it is isn't traced |
+| 53 | g | skip-only: if the cutscene is skipped, remove every enemy (`FUN_002fb000`, `FUN_002faee0`) and start group g as it ends (evt+0x8b, `FUN_0020b8d0` state 13) instead (a no-op in normal flow) [code] |
 | 54 | a,b,c,d | skip-only BGM change (same as 70) [code] |
 | 56 | n | skip-only boss fix-up (n=0/1: Gigapede, enemy id 41) [code] |
 | 57 | t | (thread) wait until the thread timer ≥ t [code] |
@@ -137,12 +139,16 @@ marking it done) unless X == v". So `0f 0 / 2c 0 / 3d 0` reads as "only while th
 | 70 | t0,t1,c0,c1 | BGM: two stream channels, track and command each [code] |
 | 71 | kind,id,?,x,y,z | 3D sound effect [ctx] |
 | 72 | kind,id,a,b | sound effect [ctx] |
+| 73 / 74 | colour,n | screen fade in from / out to `colour` (0xAABBGGRR, 0x80 alpha full) over n frames: the fade class 0x6039e0 (object at 0x1e57130), methods +0x14 / +0x18. One fade at a time: a fade in starts at the full colour, a fade out at alpha 0, each overwriting the last [code] |
 | 75 | a,b | event-camera mode [code: call] |
 | 78 | n | show tutorial tip n (only once per save; sets a save bit) [code] |
 | 79 | a,b | `FUN_001acd70`: rumble or sound bank [guess] |
 | 7a | 0 | camera op [code: call] |
 | 7b | x,y,z | release the pending reward (orbs) at a position [ctx] |
 | 7e | case | hard-coded special: 1 = Gigapede cleanup, 3/4 = camera, 5 = move gimmick 300 [code] |
+| 7f | n,mode | set the HUD counter's timer (`FUN_00313880`): modes 3 / 2 count down from n frames, 1 / 0 up to n; stopped [code] |
+| 80 | on | show the timer (+0x557a; `FUN_00314150` draws its model, +0x3cc0, only then). No mission's script uses it, so the timers of Missions 11, 12 and 19 aren't shown [code] |
+| 81 / 82 / 83 | – | run / stop / reset the timer (`FUN_003138d0` / `003138e0` / `003138f0`) [code] |
 | 89 | a,b,c | set a map-screen marker bit (save +0x14 obj) [code] |
 | 8c | n | wait n raw frames [code] |
 
@@ -307,8 +313,11 @@ item uses and shops haven't taken it), `sw_item_got`/`sw_item_count` (held, item
 `set_flag`/counter ops; flags the missions' C code keeps (a seal lit, a trial done, 300's tusks) aren't linked,
 so a message gated on one reads it as clear: 003's seal text (10003, flag 33 set) and 300's tusk count
 (10353-10357, flag 6) don't show, and 003's switch text (10004, flag 32 clear) still shows once the switch is
-lit. Sounds, effects, enemy groups, doors, gimmicks and items given or taken in these blocks are skipped (the
-missions' code does those). A Divinity Statue's shop takes the O press first, so 005's statue text (10010) doesn't show.
+lit. Sounds, effects, enemy groups, doors, gimmicks and items given or taken in these blocks are handed to the
+mission's code (`MsgEnv` `script_op`; on a skip, only the ops `FUN_0020f880` replays), which runs the ones it plays
+this way and leaves the rest to its own code: so far Mission 19's 404, whose hourglass (`mission19.c`) runs from
+its blocks (the timer ops, op 22 through `timer_out`, the gimmicks 36-38 on sets 100-103, groups 3e / 53, op 42,
+effect 6a and the fades 73 / 74). `tools/gen_messages.py` keeps a fade's colour split over a and c. A Divinity Statue's shop takes the O press first, so 005's statue text (10010) doesn't show.
 
 **Events** (49 .. 4c): while one is on, Dante takes no input, no blow lands on him (below), the enemies keep moving and,
 while a cut is up, the HUD is hidden. The cuts (4d / 4e, waited on by 4f),

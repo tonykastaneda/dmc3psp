@@ -403,46 +403,87 @@ def write_blocks(iso_path, out):
     out.write_text("\n".join(lines))
 
 
-# Mission 19's hourglass in 404 (st404, sets 100-103): its parts by model, each tagged HOURGLASS_TAG + model by
-# prepare_stage.py so psp/testroom/mission19.c can pose them. Set 102 (the sand of the turned glass) has no motion
-# and is kept hidden; the turn itself isn't played.
+# Mission 19's hourglass in 404 (st404): its parts by model, each tagged HOURGLASS_TAG + model by prepare_stage.py so
+# psp/testroom/mission19.c can pose them, with the SET each belongs to (the room's # GAME): 100 the frame (models 0,
+# 1), 103 the sphere (3), 101 the sand (6-8), 102 the sand of the turned glass (18-20). EventTbl19 drives the sets by
+# number (gimmick_cmd10 hides one, cmd0c shows it, cmd2c [set, motion, ...] plays its motion).
 HOURGLASS_ROOM, HOURGLASS_TAG = "404", 170
-HOURGLASS_MODELS = (0, 1, 3, 6, 7, 8, 18, 19, 20)
+HOURGLASS_MODELS = ((0, 100), (1, 100), (3, 103), (6, 101), (7, 101), (8, 101), (18, 102), (19, 102), (20, 102))
+HOURGLASS_MOTIONS = 3
+
+
+def scm_bind(pnst, model):
+    """A model's SCM node records as bound: [(translation, rotation)] (32 bytes each: x, y, z, its length, rx, ry,
+    rz, 0)."""
+    scm = gimmicks.pnst_slot(pnst, 10 * model)
+    nodes = scm[0x11]
+    block = struct.unpack_from("<I", scm, 0x1C)[0]
+    table = struct.unpack_from("<4I", scm, block)[3]
+    recs = [struct.unpack_from("<8f", scm, block + table + r * 32) for r in range(nodes)]
+    return [(r[0:3], r[4:7]) for r in recs]
+
+
+def mot_end(pnst, model, index):
+    """The end frame of a prop's motion `index` (its MOT header), where a looped one starts again."""
+    from mot_ps2 import parse_mot
+    pac = gimmicks.pnst_slot(pnst, 10 * model + 1)
+    entries = struct.unpack_from(f"<{struct.unpack_from('<I', pac, 4)[0]}I", pac, 8)
+    return int(parse_mot(pac[entries[index]:])["end_frame"])
 
 
 def write_hourglass(iso_path, out):
-    """st404's hourglass parts for mission19.c: each one's motion 0 from the room's PNST (gimmicks.set_motion_bones).
-    Bone 1 turns the whole part (the frame and sand spin, the sphere rolls) about its place; bone 2, the sand's own,
-    moves and scales it about its place. Turns and moves are changes from frame 0, scales ratios to it."""
+    """st404's hourglass parts for mission19.c: motions 0-2 of each from the room's PNST (gimmicks.set_motion_bones);
+    0 the run of the sand (looped), 1 a still pose (the fight over), 2 the turn as the sand runs out. Bone 1 turns
+    the whole part (the frame and sand spin, the sphere rolls) about its place; bone 2, the sand's own, moves and
+    scales it about its place. Each value is a change from the node's bound pose in the SCM, the pose the mesh is
+    baked in (turns and moves its difference, scales its ratio to 1), so every motion of a part shares one base."""
     with Iso9660(iso_path) as iso:
         afs = AfsArchive(iso, "GDATA.AFS")
         slot = SLOTS[HOURGLASS_ROOM]
         stage = pac_entries(iso.read_file("GDATA.AFS", afs.entries[slot]["offset"], afs.entries[slot]["size"]))
-    rows, chans, keys = [], [], []
-    for model in HOURGLASS_MODELS:
-        bones = gimmicks.set_motion_bones(stage[5], model) or {}
-        p1 = bones[1][0] if 1 in bones else (0.0, 0.0, 0.0)
-        p2 = bones[2][0] if 2 in bones else p1
-        first = len(chans)
-        for bone, wanted in ((1, (3, 4, 5)), (2, (0, 1, 2, 6, 7, 8))):
-            if bone not in bones or (bone == 2 and model == 3):
+    rows, motions, chans, keys = [], [], [], []
+    for model, set_number in HOURGLASS_MODELS:
+        bind = scm_bind(stage[5], model)
+        p1 = p2 = None
+        refs = []
+        for index in range(HOURGLASS_MOTIONS):
+            bones = gimmicks.set_motion_bones(stage[5], model, index)
+            if not bones:
+                refs.append(-1)
                 continue
-            for axis, ks in bones[bone][1]:
-                if axis not in wanted or len(ks) < 2:
+            if p1 is None:
+                p1 = bones[1][0] if 1 in bones else (0.0, 0.0, 0.0)
+                p2 = bones[2][0] if 2 in bones else p1
+            first, end = len(chans), max(1, mot_end(stage[5], model, index))
+            for bone, wanted in ((1, (3, 4, 5)), (2, (0, 1, 2, 6, 7, 8))):
+                if bone not in bones or (bone == 2 and model == 3):
                     continue
-                v0 = ks[0][1]
-                vals = [(f, (v / v0 if abs(v0) > 1e-6 else v) if axis >= 6 else v - v0) for f, v in ks]
-                chans.append(f"{{{axis},{len(keys)},{len(vals)}}}")
-                keys += [f"{{{f},{v:.4f}f}}" for f, v in vals]
-        rows.append(f"{{{model},{HOURGLASS_TAG + model},{first},{len(chans) - first},{1 if not bones else 0},"
+                for axis, ks in bones[bone][1]:
+                    if axis not in wanted:
+                        continue
+                    base = 1.0 if axis >= 6 else bind[bone][1][axis - 3] if axis >= 3 else bind[bone][0][axis]
+                    vals = [(f, v / base if axis >= 6 else v - base) for f, v in ks]
+                    if all(abs(v - (1.0 if axis >= 6 else 0.0)) < 1e-4 for _, v in vals):
+                        continue   # as bound throughout
+                    chans.append(f"{{{axis},{len(keys)},{len(vals)}}}")
+                    keys += [f"{{{f},{v:.4f}f}}" for f, v in vals]
+            refs.append(len(motions))
+            motions.append(f"{{{first},{len(chans) - first},{end}}}")
+        p1 = p1 or (0.0, 0.0, 0.0)
+        p2 = p2 or p1
+        rows.append(f"{{{model},{set_number},{HOURGLASS_TAG + model},{{{','.join(map(str, refs))}}},"
                     f"{{{p1[0]:.1f}f,{p1[1]:.1f}f,{p1[2]:.1f}f}},{{{p2[0]:.1f}f,{p2[1]:.1f}f,{p2[2]:.1f}f}}}}")
     lines = ["/* Generated from the player's disc by tools/gen_rooms.py (write_hourglass): Mission 19's hourglass. */",
              "typedef struct { short frame; float value; } HourglassKey;",
              "typedef struct { short axis, first, count; } HourglassChannel;   /* 0-2 move, 3-5 turn, 6-8 scale */",
-             "typedef struct { short model, tag, first, count, hidden; float pivot[3], pivot2[3]; } HourglassPart;",
-             f"#define HOURGLASS_PART_COUNT {len(rows)}", f"#define HOURGLASS_CHANNEL_COUNT {len(chans)}",
-             f"#define HOURGLASS_KEY_COUNT {len(keys)}",
+             "typedef struct { short first, count, end; } HourglassMotion;   /* its channels; its last frame */",
+             "typedef struct { short model, set, tag, motion[%d]; float pivot[3], pivot2[3]; } HourglassPart;   "
+             "/* motion: -1 none */" % HOURGLASS_MOTIONS,
+             f"#define HOURGLASS_MOTION_KINDS {HOURGLASS_MOTIONS}",
+             f"#define HOURGLASS_PART_COUNT {len(rows)}", f"#define HOURGLASS_MOTION_COUNT {len(motions)}",
+             f"#define HOURGLASS_CHANNEL_COUNT {len(chans)}", f"#define HOURGLASS_KEY_COUNT {len(keys)}",
              "static const HourglassPart hourglass_parts[HOURGLASS_PART_COUNT] = {" + ",\n".join(rows) + "};",
+             "static const HourglassMotion hourglass_motions[HOURGLASS_MOTION_COUNT] = {" + ",".join(motions) + "};",
              "static const HourglassChannel hourglass_channels[HOURGLASS_CHANNEL_COUNT] = {" + ",".join(chans) + "};",
              "static const HourglassKey hourglass_keys[HOURGLASS_KEY_COUNT] = {" + ",".join(keys) + "};", ""]
     out.write_text("\n".join(lines))
@@ -846,6 +887,16 @@ def main():
     lines.append("static const RoomScript m15_return_202[] = {" + ",".join(
         f"{{{name},sizeof({name})/sizeof(RoomOp)}}" for name in ("m15_return_202_0", "m15_return_202_1")
     ) + "};")
+    # Mission 19's 404: each EST group on its own, for EventTbl19's spawn_group as the hourglass runs out (group 1,
+    # then group 0) and for a skipped run-out (op 53: group 2). psp/testroom/mission19.c.
+    for group in range(3):
+        for difficulty in (0, 1):
+            ops = compile_script(rooms["404"]["groups"], [group], difficulty)
+            lines.append(f"static const RoomOp m19_404_g{group}_{difficulty}[] = {{" +
+                         ",".join("{%d,%d,%d,%d,%d}" % op for op in ops or [(OP_WAIT, 0, 0, 0, 0)]) + "};")
+    lines.append("static const RoomScript m19_404_groups[3][2] = {" + ",".join(
+        "{" + ",".join(f"{{m19_404_g{g}_{d},sizeof(m19_404_g{g}_{d})/sizeof(RoomOp)}}" for d in (0, 1)) + "}"
+        for g in range(3)) + "};")
     gates = [(m, index[r], int(n), index.get(need, 99)) for m, r, n, need in GATES if r in index]
     lines.append(f"#define DOOR_GATE_COUNT {len(gates)}")
     lines.append("static const DoorGate door_gates[] = {" + ",".join("{%d,%d,%d,%d}" % g for g in gates) + "};")

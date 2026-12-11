@@ -1341,7 +1341,7 @@ static void caption_draw(void) {
     char clock[32];
     int urgent = 0;
     if (!menu_loaded()) return;
-    if (sm_clock_text(clock, sizeof clock, &urgent) || (mission_mode && m19_clock_text(clock, sizeof clock))) {
+    if (sm_clock_text(clock, sizeof clock, &urgent)) {
         /* A Secret Mission's countdown, under the cockpit at the top of the screen, red in its last 10 seconds. */
         sceGuDisable(GU_DEPTH_TEST);
         sceGuDisable(GU_LIGHTING);
@@ -1872,8 +1872,13 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         if (options_lock_on_display) draw_lock_on_reticle(player, camera);
     }
 scene_done:
-    if (!demo_active()) draw_hud(hud);
-    else {
+    if (!demo_active()) {
+        draw_hud(hud);
+        if (mission_mode) {   /* an event script's screen fade (404's hourglass, mission19.c) */
+            unsigned int fade = m19_fade();
+            if (fade) fx_screen_tint(fade);
+        }
+    } else {
         sceGuDisable(GU_FOG);   /* bars, fade and subtitles are 2D; the demo path skips the disable above */
         /* The cutscene's subtitle: its height from the PS2's 448 lines, centred (the PS2's x was set for its own font). */
         int sx, sy, size;
@@ -2804,7 +2809,7 @@ static struct { float x, y, z, yaw, dt, floor, cframe, pen; short move, script, 
 static int cmp_realdt;   /* "realdt 1": the real clock, as in play, not a fixed step */
 static int cmp_start_room = -1, cmp_start_pos;   /* "startroom number start": for a test, the mission begins in that room */
 static int cmp_cleared[8], cmp_cleared_count;   /* "cleared number": for a test, that room's fight is already over */
-static int cmp_mirror_at, cmp_mirror_k;
+static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to;
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
@@ -2899,6 +2904,7 @@ static void cmp_load(void) {
             if (cmp_boss_hit_count < 8 && sscanf(line + 9, "%d %d", &cmp_boss_hits[cmp_boss_hit_count][0], &cmp_boss_hits[cmp_boss_hit_count][1]) == 2) ++cmp_boss_hit_count;
         }
         else if (strncmp(line, "mirrorlit ", 10) == 0) sscanf(line + 10, "%d %d", &cmp_mirror_at, &cmp_mirror_k);   /* "mirrorlit frame k": 405's mirror k lit */
+        else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
         else if (strncmp(line, "demo ", 5) == 0) cmp_demo = atoi(line + 5);
         else if (strncmp(line, "forceclear ", 11) == 0) cmp_force_clear = atoi(line + 11);   /* "demo n": play demo n from the start (demo.c) */
         else if (strncmp(line, "nodemo", 6) == 0) cmp_no_demo = 1;
@@ -3338,8 +3344,26 @@ static void msg_warp_pos(int pos) {
     msg_place(rooms[mission_room].starts[pos][0], rooms[mission_room].starts[pos][1], rooms[mission_room].starts[pos][2],
               rooms[mission_room].starts[pos][3]);
 }
+/* EventTbl blocks' ops that messages.c hands on: Mission 19's 404 runs its hourglass from them (mission19.c), and
+ * its spawn_group / op 42 / op 53 start a group of the room's EST or remove every enemy. A group started this way
+ * replaces the room's script (as a spawn_group replaces the group running: FUN_002fae40). */
+static int script_restarted;
+static void msg_script_op(int op, int a, int b, int c, int d, int skipping) {
+    int r;
+    if (!mission_mode || mission_choice.mission != 19) return;
+    r = m19_script_op(op, a, b, c, d, skipping);
+    if (r & M19_REMOVE) enemy_trim(0);
+    if ((r & M19_SPAWN) && (r >> 8) < 3) {
+        active_room_script = &m19_404_groups[r >> 8][mission_choice.difficulty & 1];
+        script_at = 0; script_wait = 0.0f; script_waiting_alive = -1;
+        script_restarted = 1;
+    }
+}
+static int msg_timer_out(void) { return mission_mode && mission_choice.mission == 19 && m19_timer_out(); }
 static void msg_fill_env(MsgEnv *env, Player *player, int examine, int fight_done) {
     memset(env, 0, sizeof *env);
+    env->timer_out = msg_timer_out;
+    env->script_op = msg_script_op;
     env->x = player->x; env->y = player->y; env->z = player->z;
     env->examine = examine;
     env->enemies_left = enemy_alive_count();
@@ -4455,12 +4479,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
     blocks_update(dt, &player->x, &player->y, &player->z, player->on_ground);
     spheres_update(dt);
     if (mission_mode) wagon_update(dt);
-    if (mission_mode && mission_choice.mission == 19 && m19_update(dt, room_is_cleared(mission_room))) {
-        /* 404's sand ran out: the Abyss come back (mission19.c). */
-        enemy_trim(0);
-        script_at = 0;
-        return 0;   /* this frame's "done" was worked out before: not cleared */
-    }
+    if (mission_mode && mission_choice.mission == 19) m19_update(dt);   /* 405's mirrors, 404's hourglass */
     if (m6) {
         int prompt = 0;
         if (m6_update(dt, pressed, player->x, player->y, player->z, player->on_ground, !done || enemy_alive_count() > 0, &prompt)) return 1;
@@ -4477,6 +4496,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
             if (mission_choice.mission == 11) m11_status(line, sizeof(line));
             if (mission_choice.mission == 14) m14_status(line, sizeof(line));
             if (mission_choice.mission == 18) m18_status(line, sizeof(line));
+            if (mission_choice.mission == 19) m19_status(line, sizeof(line));
             if (!line[0] || sm_active()) sm_status(line, sizeof(line));
             float ep[3] = {0, 0, 0};
             if (enemy_active()) enemy_position(ep);
@@ -4679,6 +4699,8 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
         /* Test runs don't wait for the events (their inputs are timed): each is skipped as START would, unless
          * the scene asks to see them (events=1). */
         if (focus_cmp && !cmp_events_play && msg_event_on()) { msg_event_skip(&env, 1); msg_update(0.0f, 0, &env); }
+        /* A group a block just started (404's hourglass): this frame's "done" was worked out before it. */
+        if (script_restarted) { script_restarted = 0; done = 0; }
     }
     if (info->goal_room == mission_room && room_is_cleared(info->goal_after) && done && enemy_alive_count() == 0) {
         /* The mission's item: walk up to it and press O. */
@@ -5715,6 +5737,7 @@ int main(int argc, char *argv[]) {
             }
             if (cmp_force_at && frames == cmp_force_at) enemy_ar_force(cmp_force_state);
     if (cmp_mirror_at && frames == cmp_mirror_at) m19_test_mirror(cmp_mirror_k);
+    if (cmp_sand_at && frames == cmp_sand_at) m19_test_sand(cmp_sand_to);
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
             {
@@ -6495,7 +6518,7 @@ int main(int argc, char *argv[]) {
                     { char nl[160]; needles_status(nl, sizeof nl); fprintf(report, "%s\n", nl); if (mission_choice.mission == 7) { m7_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } if (mission_choice.mission == 11) { m11_status(nl, sizeof nl); fprintf(report, "%s\n", nl); } }
                     { char ml[128]; msg_status(ml, sizeof ml); fprintf(report, "%s\n", ml); }
                     { char bl[96]; blocks_status(bl, sizeof bl); fprintf(report, "%s\n", bl); }
-                    { char hl[96]; m19_status(hl, sizeof hl); fprintf(report, "%s\n", hl); }
+                    { char hl[224]; m19_status(hl, sizeof hl); fprintf(report, "%s\n", hl); }
                     { char pl[128]; spheres_status(pl, sizeof pl); fprintf(report, "%s\n", pl); }
                     { char cl[320]; credits_fight_status(cl, sizeof cl); fprintf(report, "%s\n", cl); }
                     { size_t t, l; char hp[320], hl[48]; heap_probe(&t, &l); fprintf(report, "heap free_kb=%u largest_kb=%u\n", (unsigned)(t / 1024u), (unsigned)(l / 1024u)); { int st[5]; sfx_step_stats(st); fprintf(report, "footsteps played=%d material=%d missing=%d room_sounds=%d room_missing=%d\n", st[0], st[1], st[2], st[3], st[4]); }
