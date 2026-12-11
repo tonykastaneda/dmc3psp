@@ -277,9 +277,6 @@ int sm_update(float dt, const SmView *v, int *prompt, int *go_room, int *go_star
     spin += dt;
     room_seen = v->room;
     crystal_seen = v->room;
-    /* 608's cart is caged by walls (attribute 0x18260001) that stop Dante, not his shots; the port's stage data
-     * doesn't keep the attribute, so the shots go through every wall here. */
-    bullets_through_walls = current >= 0 && secrets[current].rule == R_WAGONS && v->room == 600 + current;
     if (caption_time > 0.0f) caption_time -= dt;
     go_place[3] = 0.0f;
     if (current < 0) {

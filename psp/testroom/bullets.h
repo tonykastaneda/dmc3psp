@@ -20,9 +20,7 @@ int bullets_shots(void);
 int bullets_hits(void);
 int bullets_level(int kind);
 void bullets_set_level(int kind, int level);
+void bullets_last_end(float out[3]);   /* tests: where the last instant shot stopped */
 
-/* Shots pass the stage's walls: set by Secret Mission 9 (secret_missions.c), whose cart is caged by player-only
- * walls the port can't tell apart. */
-extern int bullets_through_walls;
 
 #endif

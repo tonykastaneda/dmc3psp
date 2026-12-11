@@ -831,7 +831,13 @@ static int ray_triangle(const float *o, const float *d, const float *t, float *h
     return 1;
 }
 
-int stage_raycast(const float a[3], const float b[3], float *t) {
+int stage_raycast(const float a[3], const float b[3], float *t) { return stage_raycast_group(a, b, t, 0); }
+
+/* As the game's stage tests (FUN_001fffc0, FUN_00200440): a triangle counts for a body only when its HITS flags' high
+ * half shares no bit with the body's group mask (FUN_0022cdc0: shots 2, Dante 0x40, enemies 0x10 / 0x20); 0 tests
+ * every triangle. Stage blobs without the flags test every triangle. */
+int stage_raycast_group(const float a[3], const float b[3], float *t, unsigned int group) {
+    const unsigned int *flags = group && stage_has_hit_flags() ? (const unsigned int *)(blob + hits->flags) : NULL;
     float d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, best = 2.0f;
     float x0 = a[0] < b[0] ? a[0] : b[0], x1 = a[0] < b[0] ? b[0] : a[0];
     float z0 = a[2] < b[2] ? a[2] : b[2], z1 = a[2] < b[2] ? b[2] : a[2];
@@ -851,7 +857,9 @@ int stage_raycast(const float a[3], const float b[3], float *t) {
                 if (!c) continue;
                 for (k = 0; k < c->count; ++k) {
                     float h;
-                    if (ray_triangle(a, d, hit_tri(base + indices[c->first + k]), &h) && h < best) best = h;
+                    unsigned int index = base + indices[c->first + k];
+                    if (flags && (flags[index] >> 16 & group)) continue;
+                    if (ray_triangle(a, d, hit_tri(index), &h) && h < best) best = h;
                 }
             }
         }

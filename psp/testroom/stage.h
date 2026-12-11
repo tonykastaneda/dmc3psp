@@ -75,6 +75,10 @@ int stage_collide_flags(float *x, float *z, float y, float radius, unsigned int 
 int stage_has_hit_flags(void);
 /* First hit of segment a->b against collision walls/floors: *t in [0, 1]. */
 int stage_raycast(const float a[3], const float b[3], float *t);
+/* The same, leaving out the triangles a body of this group passes (HITS flags >> 16 & group; FUN_001fffc0).
+ * Groups (FUN_0022cdc0): STAGE_GROUP_SHOT 2 for shots, 0x40 Dante, 0x10 / 0x20 enemies. */
+#define STAGE_GROUP_SHOT 2u
+int stage_raycast_group(const float a[3], const float b[3], float *t, unsigned int group);
 /* Read-only native triangle / oriented model-bounds intersection. */
 int stage_intersects_bounds(const float origin[3], const float axes[3][3], const float bounds[2][3]);
 

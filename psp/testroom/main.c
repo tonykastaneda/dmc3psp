@@ -6557,6 +6557,7 @@ int main(int argc, char *argv[]) {
                     { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
                     { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d fill=%.3f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_fill()); }
+                    { float se[3]; bullets_last_end(se); fprintf(report, "shot_end=%.0f,%.0f,%.0f\n", se[0], se[1], se[2]); }
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);
                     if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",
                               mission_choice.mission, mission_choice.difficulty, savegame.cleared[0], savegame.cleared[1],

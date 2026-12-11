@@ -103,16 +103,19 @@ static float enemy_segment_hit(const float a[3], const float b[3]) {
     return best;
 }
 
-/* One instant shot: stops at a wall, hurts the dummy if it comes first. */
-int bullets_through_walls;
+/* One instant shot: stops at a wall, hurts the dummy if it comes first. Walls whose flags let shots pass (the game's
+ * shell group, mask 2: 608's cart cage) don't stop it. */
+static float last_end[3];   /* tests: where the last instant shot stopped (bullets_last_end) */
+void bullets_last_end(float out[3]) { memcpy(out, last_end, sizeof(last_end)); }
 static int hitscan(int kind, const float from[3], const float to[3]) {
     float end[3], wall = 1.0f, t;
     int hit = 0, k;
-    if (stage_loaded() && !bullets_through_walls) {
+    if (stage_loaded()) {
         float s;
-        if (stage_raycast(from, to, &s)) wall = s;
+        if (stage_raycast_group(from, to, &s, STAGE_GROUP_SHOT)) wall = s;
     }
     for (k = 0; k < 3; ++k) end[k] = from[k] + (to[k] - from[k]) * wall;
+    memcpy(last_end, end, sizeof(last_end));
     t = enemy_segment_hit(from, end);
     if (t >= 0.0f) {
         hit = 1;
@@ -236,7 +239,7 @@ void bullets_update(float dt) {
                 enemy_hit_gun(guns[b->kind].hit, b->b[0], b->b[2], 0.0f, b->upgrade);
                 ++hits_landed;
                 done = 1;
-            } else if (stage_loaded() && stage_raycast(b->b, next, &s)) {
+            } else if (stage_loaded() && stage_raycast_group(b->b, next, &s, STAGE_GROUP_SHOT)) {
                 done = 1;
             }
             /* A short streak behind the head. */
