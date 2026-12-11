@@ -8,6 +8,8 @@ int blocks_active(void);
 void blocks_update(float dt, float *x, float *y, float *z, int on_ground);
 /* Their tops, as a floor: the highest at or below y + step (+ 60 cm for the rising ones). */
 int blocks_floor(float x, float y, float z, float step, float *out);
+/* Their sides: pushes a body (feet at y, of radius r) out of each block's box, turned as the block is. */
+void blocks_push_out(float *x, float *z, float y, float radius);
 void blocks_status(char *out, int size);
 
 #endif

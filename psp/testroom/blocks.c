@@ -4,9 +4,10 @@
  * local generated header): lifts, slides, spins and blocks swinging round the tower's middle. prepare_stage.py
  * bakes them into ROOM_611.BIN tagged 160 + their set number, and this poses those batches each frame.
  *
- * What's the port's: their tops are floors (the hit box's top, turned with the block's yaw only; a block spinning
- * about x or z keeps a flat top 150 above its middle) and the one he stands on carries him, but their sides
- * don't stop him. The motion runs one game frame a frame from 0 when he comes in; whether the game keeps the
+ * Their sides are the game's solid hit box, turned with the block whole (blocks_push_out). What's the port's: their
+ * tops are floors (the hit box's top, turned with the block's yaw only; a block spinning about x or z keeps a flat
+ * top 150 above its middle) and the one he stands on carries him. The motion runs one game frame a frame from 0
+ * when he comes in; whether the game keeps the
  * clock running between visits isn't known. The sets' own code (CStageSetStay / CStageSetDummy) isn't decoded:
  * the motions are the data's. */
 #include <math.h>
@@ -112,6 +113,57 @@ void blocks_update(float dt, float *x, float *y, float *z, int on_ground) {
         *z = now_c[riding][2] - s * dx + c * dz;
         *y += now_c[riding][1] - before[1];
         ++rides;
+    }
+}
+
+/* p turned back by (rx, ry, rz): the inverse of turn_point (Rx^-1 * Ry^-1 * Rz^-1). */
+static void unturn_point(const float r[3], const float p[3], float out[3]) {
+    float cx = cosf(r[0]), sx = sinf(r[0]), cy = cosf(r[1]), sy = sinf(r[1]), cz = cosf(r[2]), sz = sinf(r[2]);
+    float x1 = cz * p[0] + sz * p[1], y1 = -sz * p[0] + cz * p[1], z1 = p[2];   /* Rz^-1 */
+    float x2 = cy * x1 - sy * z1, y2 = y1, z2 = sy * x1 + cy * z1;              /* Ry^-1 */
+    out[0] = x2; out[1] = cx * y2 + sx * z2; out[2] = -sx * y2 + cx * z2;      /* Rx^-1 */
+}
+
+/* The sides. In the game each set's hit record (hit box 0,0,0 150,150,150; hit_jnt 1; hit_ride on, read by
+ * FUN_002ff7d0) becomes a collider at the set's +0x320 (FUN_002ed690: FUN_002942e0 kind 4), bound to joint 1's matrix
+ * (FUN_00294370) and moved with it every frame (FUN_002ee160 -> FUN_002946a0); hit_ride sets its ride flag (+4). So
+ * the box is solid and turns with the block whole. Dante is taken as three spheres of his radius up his body (feet,
+ * middle, head [port's shape]) and pushed out sideways; contacts on the top or underside are the floor's
+ * (blocks_floor / blocks_update), so a push that's mostly up or down is left alone. */
+void blocks_push_out(float *x, float *z, float y, float radius) {
+    static const float heights[3] = {0.0f, 50.0f, 100.0f};   /* sphere centres above y + radius */
+    int i, h, k;
+    if (!on) return;
+    for (i = 0; i < BLOCK_SET_COUNT; ++i) {
+        const BlockSet *b = &block_sets[i];
+        if (b->room != room_on) continue;
+        for (h = 0; h < 3; ++h) {
+            float p[3] = {*x - now_c[i][0], y + radius + heights[h] - now_c[i][1], *z - now_c[i][2]};
+            float l[3], c[3], d[3], push[3], dl, depth;
+            unturn_point(turn_now[i], p, l);
+            for (k = 0; k < 3; ++k) c[k] = l[k] < -b->half[k] ? -b->half[k] : l[k] > b->half[k] ? b->half[k] : l[k];
+            for (k = 0; k < 3; ++k) d[k] = l[k] - c[k];
+            dl = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            if (dl >= radius) continue;
+            if (dl > 1.0e-3f) {
+                depth = radius - dl;
+                for (k = 0; k < 3; ++k) d[k] *= depth / dl;
+            } else {
+                /* the centre inside the box: out through the nearest face */
+                int best = 0;
+                float pen = 1.0e30f;
+                for (k = 0; k < 3; ++k) {
+                    float pk = b->half[k] - fabsf(l[k]);
+                    if (pk < pen) { pen = pk; best = k; }
+                }
+                d[0] = d[1] = d[2] = 0.0f;
+                d[best] = (l[best] < 0.0f ? -1.0f : 1.0f) * (pen + radius);
+            }
+            turn_point(turn_now[i], d, push);
+            if (push[0] * push[0] + push[2] * push[2] <= push[1] * push[1]) continue;   /* the top or underside */
+            *x += push[0];
+            *z += push[2];
+        }
     }
 }
 

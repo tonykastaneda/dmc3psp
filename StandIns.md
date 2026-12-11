@@ -207,7 +207,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   the crest switch's charge), and the mass and down time aren't changed by difficulty. The High-fly Zone uses the port's jump-pad arcs
   with a wider airborne trigger at the first pod. Lady (above).
 - **Mission 17**: 128's God-cubes move by their models' motions and carry Dante as Secret Mission 12's blocks do
-  (`blocks.c`): their top collision stays flat as they tilt, and their sides don't stop him.
+  (`blocks.c`): their top collision stays flat as they tilt; their sides are the game's solid hit box (turned with
+  the block whole), Dante taken as three spheres of his radius [port's shape].
 - **Mission 18**: the gates (GATE sets) are their own models, the shut ones showing only their dark backing and the open ones the view of where they lead; they're entered as doors (a box 400 across, 800 high), their lens is baked on the front (the model has it behind its backing) [inferred] and its `uv` animation and CStageSetGate's code aren't decoded. The bingo board's rule is CStageSetBingo's and its model is drawn lit (objects 2-10 the cells' lights, 11-22 the links', shown as FUN_004ed560 / 004ed490 show them); stand-ins: they light at once, without the board's 30- and 60-frame steps and sound 0x8d, and the cells' lights sit behind the gems' faces, not seen against a PS2 capture; all of 401's chessmen (EST 35-40) have their own logic.
 - **Mission 19**: 405's mirrors run (mission19.c) with a green glow for their effect (E0x2e0's model texture isn't decoded) and tint, a blow's own damage (its record's) and the port's heavy hit for the throw. The return mirrors use trigger boxes and glows. The hourglass runs from EventTbl19's own blocks (its timer has no HUD in the game; the turn, groups 1 then 0, op 42's removals, the white flash and the skip's group 2 as the game plays them); left: each part turns as one piece (the frame's rings and the sphere's inner hoops have their own bones), a set's motion starts without a blend, op 52 [78] (a wait on evt+0x78c's object) isn't run, and V0x3a5 is started at the script's (0, 0) with z 0 (not seen in the shots). `mission19.c`, PortJobs.
 - **Mission 20**: see MISSION20_SPEC.md.
@@ -215,7 +216,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Secret Missions**: 600's goal [inferred]; 605's 60 s limit [estimate]; 608's wagons (CStageSetTruckEnemy's in-stop-out run and sounds
   decoded; the event op's arguments for 608 aren't found: eight wagons, 2.5 m/s, a 10 s stop [estimates]; shots pass
   every wall);
-  611's block sides don't stop Dante, their start when he enters is the port's. `secret_missions.c`, GAME_FLOW.md.
+  611's blocks' start when he enters is the port's. `secret_missions.c`, GAME_FLOW.md.
 - **Bloody Palace** (`bloody_palace.c`, docs/BLOODY_PALACE.md): ordinary EST encounters use the Normal column;
   Palace's native attack-slot budget = floor/1000+1 is applied to the shared scheduler; separate boss AI retains its own scheduling. Portals use the original V965/V967/V964
     water/lightning/fire effects through the existing partial native-effect runtime. The portal legend is debug-only. Startup

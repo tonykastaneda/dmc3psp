@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (13 of 22)
+## Must fix (14 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -36,7 +36,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 15. P effects: Line02 (FUN_001f7c50 / 001f7d80): 24 lines laid back along a C record's B-spline (FUN_001f7880),
        the C records exported with their P. The just block's V0x265 shows its rays (P0); Vergil's P425 waits on his
        deflect, which isn't played (StandIns.md).
-- [ ] 16. Moving blocks' and God-cubes' sides stop Dante (Mission 17, Secret Missions 12 / 611).
+- [x] 16. Moving blocks' and God-cubes' sides stop Dante (Mission 17, Secret Missions 12 / 611): each set's hit box is a
+       solid collider on joint 1's whole frame (FUN_002ed690, hit_ride); walked into 128's cube, he stops at its face.
 - [ ] 17. Secret Mission 608: the wagons' shots stop at walls.
 - [ ] 18. Bloody Palace: the bosses' entrance and defeat cameras.
 - [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw.

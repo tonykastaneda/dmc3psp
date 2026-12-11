@@ -5203,6 +5203,7 @@ static void push_from_bodies(float *x, float *z, float y) {
     if (mission_mode && mission_choice.mission == 7) m7_push_out(x, z, y, PLAYER_RADIUS);
     if (mission_mode && mission_choice.mission == 13) mission13_push_out(x, z, y, PLAYER_RADIUS);
     if (mission_mode && mission_choice.mission == 8) mission8_push_out(x, z, y, PLAYER_RADIUS);
+    blocks_push_out(x, z, y, PLAYER_RADIUS);   /* 611's blocks and 128's God-cubes: their boxes' sides */
 }
 
 int main(int argc, char *argv[]) {
