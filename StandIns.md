@@ -49,8 +49,13 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   SLUS_213.61). Stand-ins: Equip, Map and File are shown locked; the list is the held items without the game's paging
   or its own name places (the names sit where the shop's price digits are); Blue and Purple Orbs say "This item is
   used automatically." because the port already counts them when bought; Holy Water kills every regular enemy and
-  leaves bosses and 17's chess pieces alone, with the port's explosion, in place of Dante's throw (action 0x2b) and
-  its blast; the item-use count the game keeps (+200 / +400, likely for the ranking) isn't kept.
+  leaves bosses and 17's chess pieces alone, with the port's explosion, in place of Dante's throw and its blast; the
+  item-use count the game keeps (+200 / +400, likely for the ranking) isn't kept. Traced so far (Dec 2026): FUN_00427660
+  case 3 calls FUN_0021f080(Dante, 0), which (unless his state +0x2848 is 0x2c, 0x2d or 0x2f, or +0x28aa is 2) sets
+  +0x28b4 = 1, +0x28cc = 40.0 and puts him in state 0x2b (FUN_0021e5e0; in the air, FUN_0021df00 first); state 0x2b
+  runs the shared state handler (jump table 0x5f2de0 → FUN_00240d20 → FUN_002424f0 / 00242800 / 00243590), where
+  the throw's action, motion, shell and blast are picked: not traced. The pages are CUIDStatusWeapon (Equip),
+  CUIDStatusMap and CUIDStatusFile / FileSec / FileIpu (RTTI in SLUS_213.61): not decoded.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2. The lettering is the port's menu font, not the game's art for these words, and the orb is the item shop's Yellow Orb icon. Rebirth's burst of light rays is the port's explosion. End skips GameOver.sfd (not converted). Gold Orb mode isn't modelled: Yellow Orbs only.
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.
