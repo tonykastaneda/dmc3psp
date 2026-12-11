@@ -1,61 +1,57 @@
-262 COMBO I action=1 frame=1 hits=0 lock=0 dir=0 yaw=180 cam=180
-272 COMBO I action=1 frame=11 hits=0 lock=0 dir=0 yaw=180 cam=180
-283 COMBO I action=2 frame=24 hits=0 lock=0 dir=0 yaw=180 cam=180
-300 COMBO I action=3 frame=41 hits=0 lock=0 dir=0 yaw=180 cam=180
-412 - action=0 frame=153 hits=0 lock=0 dir=0 yaw=180 cam=180
-517 STINGER action=8 frame=1 hits=0 lock=1 dir=1 yaw=142 cam=180
-526 STINGER action=8 frame=11 hits=0 lock=1 dir=1 yaw=142 cam=180
-540 STINGER action=8 frame=20 hits=0 lock=1 dir=1 yaw=142 cam=180
-619 - action=0 frame=99 hits=0 lock=0 dir=1 yaw=142 cam=180
-660 PROP action=16 frame=1 hits=0 lock=0 dir=0 yaw=142 cam=180
-668 PROP action=16 frame=9 hits=0 lock=0 dir=0 yaw=142 cam=180
-676 PROP action=16 frame=17 hits=0 lock=0 dir=0 yaw=142 cam=180
-684 PROP action=16 frame=25 hits=0 lock=0 dir=0 yaw=142 cam=180
-692 PROP action=16 frame=33 hits=0 lock=0 dir=0 yaw=142 cam=180
-700 PROP action=16 frame=41 hits=0 lock=0 dir=0 yaw=142 cam=180
-702 SHREDDER action=24 frame=1 hits=0 lock=0 dir=0 yaw=142 cam=180
-708 SHREDDER action=24 frame=7 hits=0 lock=0 dir=0 yaw=142 cam=180
-716 SHREDDER action=24 frame=15 hits=0 lock=0 dir=0 yaw=142 cam=180
-724 SHREDDER action=24 frame=23 hits=1 lock=0 dir=0 yaw=142 cam=180
-732 SHREDDER action=24 frame=31 hits=3 lock=0 dir=0 yaw=142 cam=180
-740 SHREDDER action=24 frame=24 hits=5 lock=0 dir=0 yaw=142 cam=180
-748 SHREDDER action=24 frame=32 hits=7 lock=0 dir=0 yaw=142 cam=180
-756 SHREDDER action=24 frame=25 hits=9 lock=0 dir=0 yaw=142 cam=180
-764 SHREDDER action=24 frame=33 hits=11 lock=0 dir=0 yaw=142 cam=180
-772 SHREDDER action=24 frame=26 hits=14 lock=0 dir=0 yaw=142 cam=180
-798 SHREDDER action=24 frame=39 hits=20 lock=0 dir=0 yaw=142 cam=180
-828 - action=0 frame=69 hits=20 lock=0 dir=0 yaw=142 cam=180
-903 DANCE MACABRE action=200 frame=1 hits=20 lock=1 dir=-1 yaw=144 cam=180
-960 - action=0 frame=58 hits=21 lock=0 dir=-1 yaw=144 cam=180
-1032 DASH action=0 frame=1 hits=21 lock=0 dir=0 yaw=180 cam=180
-1089 - action=0 frame=58 hits=21 lock=0 dir=0 yaw=180 cam=180
-1125 AIR HIKE action=0 frame=1 hits=21 lock=0 dir=0 yaw=180 cam=180
-1181 - action=0 frame=56 hits=21 lock=0 dir=0 yaw=180 cam=180
-1230 ROYAL BLOCK action=0 frame=1 hits=21 lock=0 dir=0 yaw=180 cam=180
-1330 - action=0 frame=32 hits=21 lock=0 dir=0 yaw=180 cam=180
-1350 COMBO I action=1 frame=1 hits=21 lock=1 dir=0 yaw=180 cam=180
-1360 COMBO I action=1 frame=11 hits=22 lock=1 dir=0 yaw=180 cam=180
-1371 COMBO I action=2 frame=24 hits=22 lock=1 dir=0 yaw=180 cam=180
-1388 COMBO I action=3 frame=41 hits=23 lock=1 dir=0 yaw=180 cam=180
-1500 - action=0 frame=153 hits=24 lock=1 dir=0 yaw=180 cam=180
-1593 HIGH TIME action=10 frame=1 hits=24 lock=1 dir=-1 yaw=180 cam=180
-1646 - action=0 frame=54 hits=25 lock=1 dir=-1 yaw=180 cam=180
-1733 ROLL action=0 frame=1 hits=25 lock=1 dir=-1 yaw=-172 cam=180
-1792 - action=0 frame=60 hits=25 lock=0 dir=-1 yaw=-172 cam=180
-1810 DASH action=0 frame=1 hits=25 lock=0 dir=0 yaw=-172 cam=180
-1840 DASH action=0 frame=1 hits=25 lock=0 dir=0 yaw=-172 cam=180
-1870 DASH action=0 frame=1 hits=25 lock=0 dir=0 yaw=-172 cam=180
-1900 DASH action=0 frame=31 hits=25 lock=0 dir=0 yaw=-172 cam=180
-1927 - action=0 frame=58 hits=25 lock=0 dir=0 yaw=-172 cam=180
-2005 SKY STAR action=0 frame=1 hits=25 lock=0 dir=0 yaw=-172 cam=180
-2067 - action=0 frame=63 hits=25 lock=0 dir=0 yaw=-172 cam=180
-2093 AIR TRICK action=0 frame=1 hits=25 lock=1 dir=1 yaw=-9 cam=180
-2112 - action=0 frame=20 hits=25 lock=1 dir=1 yaw=-9 cam=180
-2665 EBONY & IVORY action=130 frame=16 hits=25 lock=0 dir=1 yaw=-32 cam=56
-2687 - action=0 frame=28 hits=25 lock=0 dir=1 yaw=-32 cam=56
-2702 SHOTGUN action=140 frame=1 hits=25 lock=1 dir=1 yaw=-32 cam=56
-2760 - action=0 frame=59 hits=25 lock=0 dir=1 yaw=-32 cam=56
-2860 KALINA ANN action=170 frame=1 hits=25 lock=0 dir=1 yaw=-32 cam=56
-2917 - action=0 frame=58 hits=25 lock=0 dir=1 yaw=-32 cam=56
-2925 EBONY & IVORY action=130 frame=16 hits=25 lock=0 dir=1 yaw=53 cam=53
-2956 - action=0 frame=28 hits=25 lock=0 dir=1 yaw=53 cam=53
+262 COMBO I action=1 frame=0 hits=0 lock=0 dir=0 yaw=180 cam=169
+272 COMBO I action=1 frame=10 hits=0 lock=0 dir=0 yaw=180 cam=159
+300 COMBO II action=4 frame=23 hits=0 lock=0 dir=0 yaw=180 cam=174
+422 - action=0 frame=145 hits=0 lock=0 dir=0 yaw=180 cam=178
+517 STINGER action=8 frame=0 hits=0 lock=1 dir=1 yaw=141 cam=180
+528 STINGER action=8 frame=11 hits=0 lock=1 dir=1 yaw=141 cam=179
+535 STINGER action=8 frame=20 hits=0 lock=1 dir=1 yaw=141 cam=171
+616 - action=0 frame=100 hits=2 lock=0 dir=1 yaw=141 cam=159
+660 PROP action=16 frame=0 hits=2 lock=0 dir=0 yaw=141 cam=158
+668 PROP action=16 frame=8 hits=2 lock=0 dir=0 yaw=141 cam=158
+676 PROP action=16 frame=16 hits=2 lock=0 dir=0 yaw=141 cam=158
+684 PROP action=16 frame=24 hits=2 lock=0 dir=0 yaw=141 cam=158
+692 PROP action=16 frame=32 hits=2 lock=0 dir=0 yaw=141 cam=157
+700 PROP action=16 frame=40 hits=2 lock=0 dir=0 yaw=141 cam=157
+704 SHREDDER action=24 frame=0 hits=2 lock=0 dir=0 yaw=141 cam=157
+708 SHREDDER action=24 frame=4 hits=2 lock=0 dir=0 yaw=141 cam=157
+716 SHREDDER action=24 frame=12 hits=2 lock=0 dir=0 yaw=141 cam=157
+724 SHREDDER action=24 frame=20 hits=2 lock=0 dir=0 yaw=141 cam=156
+732 SHREDDER action=24 frame=28 hits=4 lock=0 dir=0 yaw=141 cam=156
+740 SHREDDER action=24 frame=36 hits=5 lock=0 dir=0 yaw=141 cam=156
+748 SHREDDER action=24 frame=29 hits=7 lock=0 dir=0 yaw=141 cam=156
+756 SHREDDER action=24 frame=22 hits=8 lock=0 dir=0 yaw=141 cam=155
+764 SHREDDER action=24 frame=30 hits=10 lock=0 dir=0 yaw=141 cam=155
+772 SHREDDER action=24 frame=39 hits=11 lock=0 dir=0 yaw=141 cam=155
+804 - action=0 frame=70 hits=11 lock=0 dir=0 yaw=141 cam=155
+903 DANCE MACABRE action=200 frame=0 hits=11 lock=1 dir=-1 yaw=128 cam=155
+962 - action=0 frame=59 hits=11 lock=0 dir=-1 yaw=128 cam=144
+1032 DASH action=0 frame=0 hits=11 lock=0 dir=0 yaw=180 cam=180
+1091 - action=0 frame=59 hits=11 lock=0 dir=0 yaw=180 cam=-180
+1230 ROYAL BLOCK action=0 frame=0 hits=11 lock=0 dir=0 yaw=180 cam=-180
+1301 ROYAL BLOCK action=0 frame=10 hits=11 lock=0 dir=0 yaw=180 cam=-180
+1330 ROYAL BLOCK action=0 frame=70 hits=11 lock=0 dir=0 yaw=180 cam=-180
+1350 ROYAL BLOCK action=0 frame=89 hits=11 lock=1 dir=0 yaw=180 cam=180
+1356 - action=0 frame=95 hits=11 lock=1 dir=0 yaw=180 cam=180
+1360 COMBO I action=1 frame=0 hits=11 lock=1 dir=0 yaw=180 cam=180
+1388 COMBO I action=2 frame=23 hits=12 lock=1 dir=0 yaw=180 cam=180
+1493 - action=0 frame=128 hits=13 lock=1 dir=0 yaw=180 cam=180
+1593 HIGH TIME action=10 frame=0 hits=13 lock=1 dir=-1 yaw=-179 cam=180
+1648 - action=0 frame=55 hits=14 lock=1 dir=-1 yaw=-179 cam=-179
+1733 ROLL action=0 frame=0 hits=14 lock=1 dir=-1 yaw=-173 cam=-179
+1794 - action=0 frame=61 hits=14 lock=0 dir=-1 yaw=-173 cam=146
+1810 DASH action=0 frame=0 hits=14 lock=0 dir=0 yaw=-173 cam=145
+1840 DASH action=0 frame=0 hits=14 lock=0 dir=0 yaw=-173 cam=155
+1870 DASH action=0 frame=0 hits=14 lock=0 dir=0 yaw=-173 cam=168
+1900 DASH action=0 frame=30 hits=14 lock=0 dir=0 yaw=-173 cam=174
+1929 - action=0 frame=59 hits=14 lock=0 dir=0 yaw=-173 cam=176
+2005 SKY STAR action=0 frame=0 hits=14 lock=0 dir=0 yaw=-173 cam=178
+2050 - action=0 frame=45 hits=14 lock=0 dir=0 yaw=-173 cam=-176
+2093 AIR TRICK action=0 frame=0 hits=14 lock=1 dir=1 yaw=-15 cam=-172
+2141 - action=0 frame=48 hits=14 lock=1 dir=1 yaw=-15 cam=-106
+2665 EBONY & IVORY action=130 frame=0 hits=14 lock=0 dir=1 yaw=-26 cam=139
+2695 - action=0 frame=27 hits=14 lock=0 dir=1 yaw=-91 cam=138
+2702 SHOTGUN action=140 frame=0 hits=14 lock=1 dir=1 yaw=-94 cam=138
+2762 - action=0 frame=60 hits=14 lock=0 dir=1 yaw=-90 cam=137
+2860 KALINA ANN action=170 frame=0 hits=14 lock=0 dir=1 yaw=-90 cam=137
+2926 - action=0 frame=65 hits=14 lock=0 dir=1 yaw=-90 cam=135
+2934 EBONY & IVORY action=130 frame=0 hits=14 lock=0 dir=1 yaw=152 cam=135
