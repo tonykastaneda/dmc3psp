@@ -538,15 +538,14 @@ def bake_cast(timeline, files, blob: bytearray, work: Path = None):
             else:
                 try:
                     first, channels = parse_hid(files[hid])
+                    # A per-object .hid clip runs only inside its Life (FUN_00211c70: CutFrame <= t < CutFrame +
+                    # ClipScale x Life, Life 10 included): its player (FUN_00214990) steps only then, and the objects'
+                    # states are the model's own flags (FUN_001a2010 / 001a2190 / 001a2210), which nothing resets
+                    # (CHideClip writes only while running, the demo update FUN_00215280 not at all). So its keys past
+                    # the Life never play and what it last set stays until another clip of the slot begins.
+                    life = float(hclip.get("Life", 0.0))
+                    channels = [[k for k in keys if k[0] - first < life] if keys else keys for keys in channels]
                     switches.append((start, scale, 2, first, channels))
-                    # A per-object .hid clip lasts its Life [inferred]: demo 59's ss506_00_c01_1.hid (Life 300) hides
-                    # the book only in the first cut; the PS2 shows it on the desk later. Where no other clip of the
-                    # slot begins before then, the slot is shown again at its end.
-                    # A Life of 10 is the placeholder for "until the next clip" (33 clips; their keys run past it).
-                    end = start + float(hclip.get("Life", 0.0)) * scale
-                    if float(hclip.get("Life", 0.0)) > 10.0 and not any(start < float(o.get("SetFrame", 0.0)) <= end
-                                               for o in (tracks.get(("Hide", slot)) or {"clips": []})["clips"]):
-                        switches.append((end, scale, 1, 0.0, []))
                 except (ValueError, struct.error):   # not a hide track we read: shown
                     switches.append((start, scale, 1, 0.0, []))
         switches.sort(key=lambda s: s[0])
@@ -747,17 +746,14 @@ def stage_hide_events(timeline, files):
             events.append((start, 0xfffe, 1))   # HideKind H: the whole stage hidden
             continue
         events.append((start, 0xffff, 0))   # a clip begins: every object shown, then its own keys
+        life = float(clip.get("Life", 0.0))
         for obj, keys in enumerate(channels):
             if not keys:
                 continue
             events.append((start, obj, 0 if keys[0][1] else 1))   # before its first key: that key's state
             for local, shown in keys:
-                events.append((start + max(0.0, local - first) * scale, obj, 0 if shown else 1))
-        # Its Life ends it (shown again) unless another clip begins first or the Life is the placeholder 10.
-        end = start + float(clip.get("Life", 0.0)) * scale
-        if channels and float(clip.get("Life", 0.0)) > 10.0 and \
-                not any(start < float(o.get("SetFrame", 0.0)) <= end for o in track["clips"]):
-            events.append((end, 0xffff, 0))
+                if local - first < life:   # only inside its Life (FUN_00211c70); its last state then stays
+                    events.append((start + max(0.0, local - first) * scale, obj, 0 if shown else 1))
     events.sort(key=lambda e: e[0])
     return events
 

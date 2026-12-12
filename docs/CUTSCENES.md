@@ -262,10 +262,9 @@ Shots taken by the cutscene's own frame (`demoshot N`) and slot-by-slot hiding (
 - Test lines: `demoshot N` (a still at the cutscene's own frame N, `name_dN.png`), `demohide N` (slot N not drawn;
   -2 no effects, -3 no actors).
 
-- **A per-object `.hid` clip lasts its Life** [inferred]: 203 of 208 such clips keep their keys within an authored
-  Life; the 5 others all have Life 10, the placeholder for "until the next clip" (33 clips), with keys well past it.
-  So a clip with a Life over 10 ends there (shown again) unless another clip of that slot begins first. Demo 59's
-  `ss506_00_c01_1.hid` (Life 300) no longer hides its object for the whole cutscene.
+- **A per-object `.hid` clip runs only inside its Life** (traced, below): 203 of 208 such clips keep their keys within
+  their Life; the 5 others (Life 10) have keys past it, which the game never plays. When it ends, its objects keep the
+  last state it set.
 - **Comparing by time drifts.** The PCSX2 recordings (10 fps) drift from the demo clock by up to about 2 s over a
   cutscene, so a still at a predicted time can be another moment (demo 3's coat cut, frame 1684, looked like a
   different camera: it isn't). Comparison sheets pick the PS2 frame that looks most like the port's within +-3 s of
@@ -310,10 +309,16 @@ known (the port keeps the last clip begun). Traced (Dec 2026): CHideClip (vtable
 finds its track's running clip with `FUN_002122e0` / `FUN_00212300` → `FUN_00212320`, and a clip runs only while
 CutFrame (+4) ≤ t < CutFrame + ClipScale (+0x10) × Life (`FUN_00211c70`; Life is CHideClip's +0x50, `FUN_0024e4e0`),
 Life 10 included, so the port's "10 is a placeholder for until the next clip" isn't the game's test. While running it
-sets the model's objects through the model's +0x9c / +0xa0 calls (kind +0x5b = 3), or blends colours (kind 2). What an
-object shows once no clip runs (the last state written, or reset by the model each frame) isn't traced: that decides
-the book.
-
+sets the model's objects through the model's +0x9c / +0xa0 calls (kind +0x5b = 3), or blends colours (kind 2). Traced
+(2026-12-12): what an object shows once no clip runs is the last state written. A `.hid` clip's player
+(`FUN_00214990`, +0x2010 type 2) steps only while its clip runs, by the frame over ClipScale; the objects' states are
+the model's own flags (`FUN_001a2010` / `FUN_001a2190` set and clear a mesh record's bit 0, `FUN_001a2210` /
+`FUN_001a2460` the alpha override in +0xa0 bit 2), which CHideClip writes only while running and the demo update
+`FUN_00215280` doesn't reset. So a clip's keys past its Life (Life 10 included) never play and what it last set stays
+until another clip of the slot begins. The port does that (`prepare_demo.py`: keys at or past the Life dropped, no
+"shown again" at its end). Demo 59 (rebaked): the book is on the desk at 3040 as on the PS2; at 3580 the one in
+Dante's hand is still open where the PS2's is closed, which depends on the port's "a clip begins with every object
+shown" [inferred, not traced].
 **The rest of the cast** against the PS2 (PCSX2 from `m20_credits_start.p2s` / `m20_vergil_start.p2s`): Lady, the
 credits' Prides and Dante in the ending street (`analysis/testroom/cast_credits_compare.png`) and the ending model in
 demo 59 (black shirt under the coat, as the PS2) show no texture fault; Vergil (demo 57), the Jester (demo 10) and
