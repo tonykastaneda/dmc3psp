@@ -30,11 +30,12 @@ typedef struct {
     int place_motion;             /* Yamato's own motion for the place (vw-NN), -1 none */
     float place_frame;
     unsigned int rng;
+    int devil;                    /* in Devil Trigger (+0x28a0: the DT pack's body, FUN_00322ea0) */
 } VergilPlayer;
 
 /* Where Yamato and its scabbard are (VpPlace, by the current placement state): bones, places, turns. */
 typedef struct {
-    int hidden, bone, motion;
+    int hidden, devil, bone, motion;   /* devil: his Devil Trigger body (pl014) */
     float frame, pos[3], rot[3];
     int sheath_bone;
     float sheath_pos[3], sheath_rot[3];

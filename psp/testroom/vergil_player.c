@@ -512,6 +512,10 @@ static void run_action(VergilPlayer *v, Player *p, const PlayerInput *in, const 
             else root_step(v, p);
         }
         break;
+    case 101:   /* Devil Trigger on: the base code's 0:50 (his file 0's 50, vp0-50), as Dante's (combat.c MOVE_DEVIL_ON) */
+        if (v->phase == 0) { play(v, 0, 50, 0.0f); v->phase = 1; }
+        else if (step(v, p, pose, f) == 4) finish(v);
+        break;
     case 100:   /* the taunt (FUN_00324bd0): 2:0 or 2:1, a 5-frame blend */
         if (v->phase == 0) {
             play(v, 2, (draw(v) & 1) ? 1 : 0, 5.0f);
@@ -625,10 +629,13 @@ void vergil_player_update(VergilPlayer *v, Player *p, const PlayerInput *in, con
         start(v, p, in, act);
     } else if (!v->action && in->taunt && p->on_ground && p->jump_motion < 0) {
         start(v, p, in, 100);
+    } else if (!v->action && in->devil && !p->devil && p->dt_energy >= 3.0f && p->on_ground) {
+        start(v, p, in, 101);
     }
     if (v->action) run_action(v, p, in, dante, bones, f);
     fx_follow(v, p, bones);
     p->attacking = v->action != 0;
+    v->devil = p->devil;
     /* Yamato's own motion runs from each change of place (FUN_003d9580: +0x24ee against +0x24d2). */
     {
         int st = v->place >= 0 && v->place < 56 ? v->place : 1, mode = vp_places[st].mode;
@@ -661,6 +668,7 @@ void vergil_player_sword(const VergilPlayer *v, VergilSwordPlace *out) {
     const VpPlace *pl = &vp_places[st];
     memset(out, 0, sizeof(*out));
     out->hidden = pl->mode == 255;
+    out->devil = v->devil;
     out->bone = pl->bone;
     memcpy(out->pos, pl->pos, sizeof(out->pos));
     memcpy(out->rot, pl->rot, sizeof(out->rot));

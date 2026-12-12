@@ -35,7 +35,7 @@
 extern unsigned int enemy_ai_random(void);
 extern int testroom_frame;
 
-enum { PART_BODY, PART_COAT, PART_YAMATO, PART_SCABBARD, PART_BEOWULF, PART_DT_BODY, PART_FORCE_EDGE, PART_M20_DT_BODY, PART_M20_DT_WINGS, PART_M20_DT_DETAIL, PART_M20_DT_CLOTH };
+enum { PART_BODY, PART_COAT, PART_YAMATO, PART_SCABBARD, PART_BEOWULF, PART_DT_BODY, PART_FORCE_EDGE, PART_M20_DT_BODY, PART_M20_DT_WINGS, PART_M20_DT_DETAIL, PART_M20_DT_CLOTH, PART_PL_DT_BODY };
 enum { OP_PLAY, OP_WAIT, OP_HIT, OP_GOTO, OP_EVENT, OP_ATTACK, OP_WINDOW4 };
 
 /* AI states (+0xb9d4), from the switch in FUN_004d6770. */
@@ -924,6 +924,7 @@ static int part_visible(int i){
     if(i==PART_BEOWULF)return vb.variant==1;
     if(i==PART_FORCE_EDGE)return vb.variant==2;
     if(i==PART_DT_BODY)return vb.variant==1 && vb.dt;
+    if(i==PART_PL_DT_BODY)return 0;   /* the partner's alone (vergil_boss_draw_partner) */
     if(i>=PART_M20_DT_BODY)return vb.variant==2 && vb.dt;
     if(i==PART_BODY || i==PART_COAT)return !vb.dt;
     return 1;
@@ -937,10 +938,11 @@ static int partner_fresh = 1;
 void vergil_boss_partner_reset(void) { partner_fresh = 1; }
 void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], float x, float y, float z, float yaw,
                               const VergilSwordPlace *sword) {
-    static const int parts[] = {PART_BODY, PART_COAT, PART_SCABBARD, PART_YAMATO};
+    static const int normal[] = {PART_BODY, PART_COAT, PART_SCABBARD, PART_YAMATO}, devil[] = {PART_PL_DT_BODY, PART_SCABBARD, PART_YAMATO};
+    const int *parts = sword->devil ? devil : normal;
     MotionSample rest, blade;
     Transform at;
-    int b, k, j, count = sword->hidden ? 3 : 4;
+    int b, k, j, count = (sword->devil ? 3 : 4) - (sword->hidden ? 1 : 0);
     if (vb.active) return;   /* the boss's own buffers are in use */
     if (!load_data()) return;
     if (partner_fresh) {
@@ -954,8 +956,10 @@ void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], flo
         for (k = 0; k < 3; ++k) { for (j = 0; j < 3; ++j) body_pose[b].m[k][j] = rot[b][k][j]; body_pose[b].p[k] = pos[b][k]; }
     }
     memset(&rest, 0, sizeof(rest));
-    build_skeleton(&vergil_parts[PART_COAT], &rest, 0, 0.0f, &body_pose[3], coat_pose, 0);
-    run_cloth(0, &vergil_parts[PART_COAT], coat_pose, &body_pose[3]);
+    if (!sword->devil) {   /* his Devil Trigger body (pl014 [1]) has no coat of its own */
+        build_skeleton(&vergil_parts[PART_COAT], &rest, 0, 0.0f, &body_pose[3], coat_pose, 0);
+        run_cloth(0, &vergil_parts[PART_COAT], coat_pose, &body_pose[3]);
+    }
     attach(sword->sheath_bone, sword->sheath_pos[0], sword->sheath_pos[1], sword->sheath_pos[2],
            sword->sheath_rot[0], sword->sheath_rot[1], sword->sheath_rot[2], &at);
     build_skeleton(&vergil_parts[PART_SCABBARD], &rest, 0, 0.0f, &at, scabbard_pose, 0);
