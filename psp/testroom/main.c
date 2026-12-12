@@ -3048,7 +3048,10 @@ static void cmp_pad(int frame, PlayerInput *input) {
         else if (!strcmp(b, "menu_cross") && pressed) debug_pressed |= PSP_CTRL_CROSS;
         else if (!strcmp(b, "menu_down") && pressed) debug_pressed |= PSP_CTRL_DOWN;
         else if (!strcmp(b, "menu_right") && pressed) debug_pressed |= PSP_CTRL_RIGHT;
-        else if (!strcmp(b, "menu_r") && pressed) debug_pressed |= PSP_CTRL_RTRIGGER;   /* tests: R in the menus (Status > Equip's side) */
+        else if (!strcmp(b, "menu_r") && pressed) debug_pressed |= PSP_CTRL_RTRIGGER;
+        else if (!strcmp(b, "menu_up") && pressed) debug_pressed |= PSP_CTRL_UP;         /* tests: the menus' other keys (Status > Map) */
+        else if (!strcmp(b, "menu_left") && pressed) debug_pressed |= PSP_CTRL_LEFT;
+        else if (!strcmp(b, "menu_circle") && pressed) debug_pressed |= PSP_CTRL_CIRCLE;   /* tests: R in the menus (Status > Equip's side) */
         else if (!strcmp(b, "select")) input->taunt = pressed;
         else if (!strcmp(b, "lmelee")) input->next_melee = pressed;   /* L tapped: the next melee weapon */
         else if (!strcmp(b, "lgun")) input->next_gun = pressed;       /* L + square: the next gun */
@@ -4289,6 +4292,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     wagon_enter(mission_mode ? room_number(room) : -1, previous == 240);   /* 216's ride (wagon.c): backward from 240 */
     if (bp_active()) chess_difficulty_step(0.0f, bp_floor());
     enemy_set_room(mission_mode ? room_number(room) : -1);   /* Agni & Rudra's room places (enemy.c) */
+    if (mission_mode) pause_map_room(mission_choice.mission, room_number(room));   /* Status > Map's visits */
     needles_set_level(mission_difficulty());   /* [inferred] stands in for the value the game picks the level by */
     needles_enter(mission_mode ? room_number(room) : -1,
                   mission_choice.mission == 6 ? m6_skill_rearm() : room_number(room) == 610);
@@ -5359,6 +5363,8 @@ int main(int argc, char *argv[]) {
     if (recording) autotest = 0;
     {
         char path[320];
+        path_in_game_dir(path, sizeof path, "MAP.BIN");
+        pause_set_map_path(path);   /* Status > Map's files (read when it's open) */
         /* Allocate the large menu before stage reserves/capture buffers.
          * Menu runs load their selected room below; street tests need only the street. */
         if ((!focus && !autotest && !recording && !tour) || cmp_menu) {
@@ -5642,6 +5648,7 @@ int main(int argc, char *argv[]) {
                     unsigned int xp = s < STYLE_PROGRESS_COUNT ? player_style_xp[s] : 0, base = level == 0 ? 0u : level == 1 ? 30000u : 129999u;
                     pause_set_equip(player_owned, player.melee_weapon, player.gun_weapon, game_style[s], level, xp - base, level == 0 ? 30000u : 99999u);
                 }
+                pause_set_stick(input.stick_x, input.stick_y);   /* Status > Map's view */
                 action = pause_update(debug_pressed);
                 if (action == PAUSE_RESUME) pause_active = 0;
                 else if (action == PAUSE_USE_ITEM) {

@@ -8,6 +8,7 @@
 #include <psputils.h>
 
 #include <malloc.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -21,6 +22,7 @@
  * layout spreads to its width: an item's centre moves out, but the item keeps its true proportions. */
 #define UNIT ((float)MENU_ART_H / 384.0f)
 #define SPREAD (((float)SCR_W / UNIT / 2.0f) / 256.0f)
+#define EDGE_UNITS ((float)SCR_W / UNIT / 2.0f - 256.0f)   /* how far a +-256 layer moves to the screen's edge */
 #define ART_LEFT 0
 #define FADE_FRAMES 15
 #define DIM 0xff707070
@@ -1037,6 +1039,412 @@ static void status_draw_equip(void) {
     draw_quad(GROUP_EQUIP_BOX, side ? 1 : 0, BRIGHT);
     text_lines(equip_text_x(0xaf), SCR_H - 22, "L/R CHANGE   O EXIT", 0xffb0b0b0);   /* 0x3108: <BTN 17> Exit */
 }
+/* ---- Status > Map (CUIDStatusMap: vtable 0x610de0, update FUN_00489c90, draw FUN_0048a000, set-up FUN_0048a610).
+ * State 3 (FUN_0048a9f0) picks an area from the mission's list (FUN_004953b0: an area once a room of it is visited),
+ * state 4 (FUN_0048aee0) its visited rooms, six shown (FUN_0048bcd0), cross toggling the zoom on the room (its record,
+ * FUN_004956a0) and the stick moving the view within 256 (zoomed 320) of the area's centre. The pieces: the area's
+ * backdrop (id 1901 + map, dimmed to 0x40 while the rooms are listed, FUN_0048bf90), the frame (id1908 = 2982), the
+ * map file's frame (part 0, hidden in areas 0, 1, 24 and 25, FUN_0048d120), a room's MOD each visited room (its
+ * colour by FUN_0048cb60: Dante's room orange, the selected one pulsing), the doors' markers (part 1, FUN_00495950),
+ * and the selected room's picture (id number + 1000, FUN_0048d8a0). The tables are map_runtime.h (prepare_map.py);
+ * the files MAP.BIN, read when the area's map changes. */
+#include "map_runtime.h"
+typedef struct { unsigned int width, height, palette, pixels; } MapTexture;
+typedef struct { unsigned int first, count; } MapPart;
+typedef struct { unsigned int texture, first, count; } MapMesh;
+typedef struct { float u, v, x, y; } MapVertex;
+static char map_path[256];
+static unsigned char *map_file, *map_picture;
+static int map_file_loaded = -1, map_picture_loaded = -1;
+static const MapTexture *map_textures;
+static const MapPart *map_parts;
+static const MapMesh *map_meshes;
+static const MapVertex *map_vertices;
+static unsigned int map_part_count, map_mesh_count;
+static unsigned int map_visits[MAP_AREAS];          /* the 0x9784 object's words: an area's rooms seen, a bit each */
+static int map_mission, map_room = -1, map_area = -1;   /* +0xd4, +0xd0, +0xd2 */
+static int map_state, map_area_cursor, map_room_cursor, map_room_top, map_zoom, map_frames;
+static signed char map_areas[16];
+static short map_rooms[20];
+static float map_view_x, map_view_y, map_view_scale, map_stick_x, map_stick_y;
+static int map_room_fade, map_picture_fade;
+
+void pause_set_map_path(const char *path) { snprintf(map_path, sizeof map_path, "%s", path); }
+void pause_set_stick(float x, float y) { map_stick_x = x; map_stick_y = y; }
+
+static int map_room_index(int number) {
+    int r;
+    for (r = 0; r < MAP_ROOMS; ++r) if (map_room_number[r] == number) return r;
+    return -1;
+}
+static const MapRoomRecord *map_record(int area, int room) {
+    int k;
+    for (k = 0; k < 25 && map_area_records[area][k].room != -1; ++k)
+        if (map_area_records[area][k].room == room) return &map_area_records[area][k];
+    return 0;
+}
+static int map_visited(int area, int room) {   /* FUN_00494fa0 */
+    const MapRoomRecord *r = map_record(area, room);
+    return r && (map_visits[(int)r->word] >> r->bit & 1u);
+}
+static int map_list_of(int mission) { return mission == 1 ? 0 : mission == 2 ? 1 : mission <= 13 ? 2 : 3; }
+
+/* A room entered in a mission (main.c): the game's visit bits (every area's record of the room), its room and area. */
+void pause_map_room(int mission, int number) {
+    int room = map_room_index(number), a, k, list;
+    map_mission = mission;
+    map_room = room;
+    if (room < 0 || mission < 1 || mission > 20) { map_area = -1; return; }
+    for (a = 0; a < MAP_AREAS; ++a) {
+        const MapRoomRecord *r = map_record(a, room);
+        if (r) map_visits[(int)r->word] |= 1u << r->bit;
+    }
+    list = map_list_of(mission);
+    map_area = -1;
+    for (k = 0; k < 16 && map_area < 0; ++k) {
+        a = map_area_list[list][k];
+        if (a >= 0 && map_record(a, room)) map_area = a;
+    }
+}
+void pause_map_reset(void) { memset(map_visits, 0, sizeof map_visits); map_room = map_area = -1; }
+
+/* FUN_00495de0: the room a list shows in a slot, by the room Dante is in (the rooms' alternates); the ones by the
+ * game's flags (+0x76c bit 0x4000 / 0x10) aren't kept [stand-in]. */
+static int map_room_shown(int area, int room) {
+    static const short alternate[][2] = {{0x29, 0x92}, {0x4c, 0x91}, {0x17, 0x90}, {0x72, 0x8f}, {0x34, 0x8e}, {0x3a, 0x8d},
+        {0x59, 0x8c}, {0x56, 0x8b}, {0x47, 0x8a}, {0x41, 0x89}, {0x44, 0x88}, {0x62, 0x87}, {0x27, 0x86}, {0x19, 0x85},
+        {5, 0x84}, {0x70, 0x79}, {0x36, 0x38}};
+    int k;
+    for (k = 0; k < (int)(sizeof alternate / sizeof alternate[0]); ++k)
+        if (room == alternate[k][0] && map_room == alternate[k][1]) return map_room;
+    if (room == 0x73 && map_room >= 0x7a && map_room <= 0x82) return map_room;
+    if (room == 2 && map_visited(area, 0xb)) return 0xb;
+    if (room == 9 && map_visited(area, 10)) return 10;
+    return room;
+}
+static void map_fill_rooms(int area) {   /* FUN_0048a7a0 / FUN_00495510 */
+    int k, n = 0;
+    for (k = 0; k < 20; ++k) map_rooms[k] = -1;
+    for (k = 0; k < 20; ++k) {
+        int room = map_area_rooms[area][k];
+        if (room < 0) continue;
+        room = map_room_shown(area, room);
+        if (map_visited(area, room) && map_room_number[room] >= 0) map_rooms[n++] = (short)room;
+    }
+}
+static void map_fill_areas(void) {   /* FUN_0048a610 / FUN_004953b0 */
+    int k, n = 0, list = map_list_of(map_mission);
+    for (k = 0; k < 16; ++k) map_areas[k] = -1;
+    for (k = 0; k < 16; ++k) {
+        int a = map_area_list[list][k];
+        if (a >= 0 && map_visits[a]) map_areas[n++] = (signed char)a;
+    }
+}
+static int map_area_selected(void) { return map_areas[map_area_cursor]; }
+static int map_file_of(int area) {   /* 2200 / 2222's variants by the game's state: the first [stand-in] */
+    return area >= 0 ? map_area_file[area][map_mission == 11 && map_area_file[area][1] >= 0 ? 1 : 0] : -1;
+}
+
+static unsigned char *map_read(int entry, unsigned int *size) {
+    unsigned int at[2];
+    unsigned char *data = 0;
+    SceUID fd = map_path[0] ? sceIoOpen(map_path, PSP_O_RDONLY, 0) : -1;
+    if (fd < 0) return 0;
+    sceIoLseek(fd, 16 + 8 * entry, PSP_SEEK_SET);
+    if (sceIoRead(fd, at, 8) == 8 && at[1] && (data = memalign(16, at[1])) != 0) {
+        sceIoLseek(fd, at[0], PSP_SEEK_SET);
+        if (sceIoRead(fd, data, at[1]) != (int)at[1]) { free(data); data = 0; }
+    }
+    sceIoClose(fd);
+    if (data) { sceKernelDcacheWritebackRange(data, at[1]); *size = at[1]; }
+    return data;
+}
+static void map_load_file(int index) {
+    unsigned int size, textures;
+    const unsigned int *w;
+    if (index == map_file_loaded) return;
+    free(map_file);
+    map_file = 0;
+    map_file_loaded = index;
+    map_room_fade = 0;
+    if (index < 0 || !(map_file = map_read(index, &size))) return;
+    w = (const unsigned int *)map_file;
+    map_part_count = w[0];
+    textures = w[1];
+    map_textures = (const MapTexture *)(w + 2);
+    map_parts = (const MapPart *)(map_textures + textures);
+    w = (const unsigned int *)(map_parts + map_part_count);
+    map_mesh_count = w[0];
+    map_meshes = (const MapMesh *)(w + 1);
+    w = (const unsigned int *)(map_meshes + map_mesh_count);
+    map_vertices = (const MapVertex *)(w + 1);
+}
+static void map_load_picture(int room) {
+    unsigned int size;
+    if (room == map_picture_loaded) return;
+    free(map_picture);
+    map_picture = 0;
+    map_picture_loaded = room;
+    map_picture_fade = 0;
+    if (room >= 0) map_picture = map_read(MAP_FILES + room, &size);
+}
+static void map_free(void) {
+    free(map_file); free(map_picture);
+    map_file = map_picture = 0;
+    map_file_loaded = map_picture_loaded = -1;
+}
+
+/* The view (+0x9840 / +0x9844 / +0x984c): the area's, or zoomed the room's record. */
+static void map_view_area(int area) {
+    map_view_x = map_area_view[area][0]; map_view_y = map_area_view[area][1]; map_view_scale = map_area_view[area][3];
+}
+static void map_view_room(int area, int room) {
+    int k;
+    for (k = 0; k < MAP_VIEWS; ++k)
+        if (map_room_views[k].room == room && map_room_views[k].area == area) {
+            map_view_x = map_room_views[k].x; map_view_y = map_room_views[k].y; map_view_scale = map_room_views[k].scale;
+            return;
+        }
+}
+
+static void map_open(void) {
+    int k;
+    map_fill_areas();
+    map_state = 3;
+    map_area_cursor = 0;
+    for (k = 0; k < 16 && map_areas[k] >= 0; ++k) if (map_areas[k] == map_area) map_area_cursor = k;
+    map_zoom = 0;
+    if (map_areas[0] >= 0) { map_view_area(map_area_selected()); map_fill_rooms(map_area_selected()); }
+}
+
+static void map_update(unsigned int pressed) {
+    int area = map_area_selected();
+    if (area < 0) { if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS | PSP_CTRL_TRIANGLE)) { map_free(); status_page = STATUS_INDEX; } return; }
+    if (map_state == 3) {   /* FUN_0048a9f0: up / down through the areas, cross to the rooms, back to the index */
+        int before = map_area_cursor;
+        if (pressed & PSP_CTRL_DOWN) do { map_area_cursor = (map_area_cursor + 1) % 16; } while (map_areas[map_area_cursor] < 0);
+        if (pressed & PSP_CTRL_UP) do { map_area_cursor = (map_area_cursor + 15) % 16; } while (map_areas[map_area_cursor] < 0);
+        if (before != map_area_cursor) { area = map_area_selected(); map_view_area(area); map_fill_rooms(area); }
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { map_free(); status_page = STATUS_INDEX; return; }
+        if (pressed & PSP_CTRL_CROSS) {   /* FUN_0048aee0 state 0: the rooms, on Dante's own if it's this area */
+            int k;
+            map_state = 4;
+            map_zoom = 0;
+            map_fill_rooms(area);
+            map_view_area(area);
+            map_room_cursor = map_room_top = 0;
+            if (area == map_area)
+                for (k = 0; k < 20 && map_rooms[k] >= 0; ++k) if (map_rooms[k] == map_room) map_room_cursor = k;
+            map_room_top = map_room_cursor < 6 ? map_room_cursor : 5;
+        }
+        return;
+    }
+    {   /* state 4: up / down one, right / left a page of five, cross the zoom, circle back to the areas */
+        int before = map_room_cursor, step;
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { map_state = 3; map_zoom = 0; map_view_area(area); return; }
+        for (step = 0; step < ((pressed & PSP_CTRL_RIGHT) ? 5 : (pressed & PSP_CTRL_DOWN) ? 1 : 0); ++step)
+            if (map_room_cursor < 19 && map_rooms[map_room_cursor + 1] >= 0) { ++map_room_cursor; if (map_room_top < 5) ++map_room_top; }
+        for (step = 0; step < ((pressed & PSP_CTRL_LEFT) ? 6 : (pressed & PSP_CTRL_UP) ? 1 : 0); ++step)
+            if (map_room_cursor > 0) { --map_room_cursor; if (map_room_top > 0) --map_room_top; }
+        if (pressed & PSP_CTRL_CROSS) {
+            map_zoom = !map_zoom;
+            if (map_zoom) map_view_room(area, map_rooms[map_room_cursor]); else map_view_area(area);
+        }
+        if (before != map_room_cursor && map_zoom) map_view_room(area, map_rooms[map_room_cursor]);
+    }
+    /* The stick moves the view 4 a frame (its tilt over 0x40 of 0x80), kept within 256 (zoomed 320) of the area's. */
+    if (map_stick_x * map_stick_x + map_stick_y * map_stick_y > 0.25f) {
+        float len = sqrtf(map_stick_x * map_stick_x + map_stick_y * map_stick_y), limit = map_zoom ? 320.0f : 256.0f, dx, dy, d;
+        map_view_x -= map_stick_x / len * 4.0f;
+        map_view_y -= map_stick_y / len * 4.0f;
+        dx = map_view_x - map_area_view[area][0]; dy = map_view_y - map_area_view[area][1];
+        d = sqrtf(dx * dx + dy * dy);
+        if (d > limit) { map_view_x = map_area_view[area][0] + dx / d * limit; map_view_y = map_area_view[area][1] + dy / d * limit; }
+    }
+}
+
+/* The map's pieces sit in the frame (2982), which the wide screen moves right by its centre's spread. */
+#define MAP_FRAME_CENTRE 102.3f
+static float map_dx(void) { return MAP_FRAME_CENTRE * (SPREAD - 1.0f); }
+static void map_bind(unsigned int texture) {
+    const MapTexture *t = &map_textures[texture];
+    texture_w = (float)t->width; texture_h = (float)t->height;
+    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+    sceGuClutLoad(256 / 8, map_file + t->palette);
+    sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+    sceGuTexImage(0, (int)t->width, (int)t->height, (int)t->width, map_file + t->pixels);
+    sceGuTexFlush();
+}
+/* A mesh of a part: in map units through the view (scale, then the view's place) or, unviewed, as laid out. */
+static void map_draw_mesh(unsigned int mesh, int viewed, unsigned int color) {
+    const MapMesh *m = &map_meshes[mesh];
+    Vertex *v;
+    unsigned int k;
+    float s = viewed ? map_view_scale : 1.0f, tx = viewed ? map_view_x : 0.0f, ty = viewed ? map_view_y : 0.0f, dx = map_dx();
+    if (!m->count) return;
+    map_bind(m->texture);
+    v = sceGuGetMemory(sizeof(Vertex) * m->count);
+    for (k = 0; k < m->count; ++k) {
+        const MapVertex *p = &map_vertices[m->first + k];
+        v[k].u = p->u * texture_w; v[k].v = p->v * texture_h; v[k].color = color;
+        v[k].x = SCR_W / 2.0f + (p->x * s + tx + dx) * UNIT;
+        v[k].y = SCR_H / 2.0f - (p->y * s + ty) * UNIT;
+        v[k].z = 0.0f;
+    }
+    sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, (int)m->count, 0, v);
+}
+static void map_draw_part(unsigned int part, int viewed, unsigned int color) {
+    unsigned int k;
+    if (part >= map_part_count) return;
+    for (k = 0; k < map_parts[part].count; ++k) map_draw_mesh(map_parts[part].first + k, viewed, color);
+}
+static unsigned int map_alpha(unsigned int color, int fade, int full) { return (color & 0xffffff) | (unsigned int)(fade * 255 / full) << 24; }
+
+/* FUN_00495950's bits for a door marker (its low nibble, the mesh's own side): 1 known, 2 passed, 8 Dante's room's.
+ * "Passed" is FUN_004950f0's record, which isn't kept: both rooms visited stands in; bits 4 (a door shut by its
+ * enemies, 0x1c's list) and 0x10 (the door he came in by, +0xff / +0xfe) aren't kept [stand-in]. */
+static unsigned int map_door_bits(int area, int mesh) {
+    unsigned int bits = 0;
+    int k;
+    for (k = 0; k < 20; ++k) {
+        const MapDoor *d = &map_doors[area][k];
+        int a, b;
+        if (d->mesh < 0) break;
+        if (d->mesh != mesh) continue;
+        a = map_visited(area, d->room_a); b = map_visited(area, d->room_b);
+        switch (d->type) {
+        case 0: bits |= 1; break;
+        case 1: case 4: case 5: if (a || b) bits |= a && b ? 3 : 1; break;
+        case 2: if (a || b) bits |= 3; break;
+        case 3:
+            if (a || b) bits |= a && b ? 3 : 1;
+            if (area == map_area && (map_room == d->room_a || map_room == d->room_b)) bits |= 8;
+            break;
+        }
+    }
+    return bits;
+}
+static int map_door_partner(int area, int mesh) {   /* FUN_004957a0 (without area 13's flooded swaps) */
+    int k, out = -1;
+    for (k = 0; k < 20 && map_doors[area][k].mesh >= 0; ++k) {
+        if (map_doors[area][k].mesh == mesh) out = map_doors[area][k].partner;
+        if (map_doors[area][k].partner == mesh) out = map_doors[area][k].mesh;
+    }
+    return out;
+}
+
+/* The game's text places are in its 640 x 448 frame (x scaled by 0.8 to the 512 of the art). Lists here are 1.5 times
+ * the game's 12-line pitch, which is too small to read on the PSP [port's]. */
+static float map_text_units_x(int x) { return (float)x * 0.8f - 256.0f; }
+static float map_text_px_y(float y) { return SCR_H / 2.0f - (192.0f - y * 384.0f / 448.0f) * UNIT; }
+static void map_text(float units_x, float shift, float y448, const char *text, unsigned int color) {
+    menu_font_draw(SCR_W / 2.0f + (units_x + shift) * UNIT, map_text_px_y(y448) - 6.0f, 12.0f, text, color);
+}
+static void map_line(float units_x0, float units_x1, float shift, float y448, unsigned int color) {
+    float y = map_text_px_y(y448);
+    sceGuDisable(GU_TEXTURE_2D);
+    sprite(0.0f, 0.0f, 0.0f, 0.0f, SCR_W / 2.0f + (units_x0 + shift) * UNIT, y, SCR_W / 2.0f + (units_x1 + shift) * UNIT, y + 1.0f, color);
+    sceGuEnable(GU_TEXTURE_2D);
+}
+
+static void map_draw(void) {
+    int area = map_area_selected(), k, list_mode = map_state == 4;
+    float wave = sinf((float)((map_frames * 8) % 360) / 360.0f * 6.283185f), left = -EDGE_UNITS;
+    unsigned int pulse = (unsigned int)(wave * 32.0f + 128.0f) & 0xff;
+    ++map_frames;
+    if (area < 0) {
+        draw_image(IMG_STATUS);
+        text_lines(SCR_W / 2 - 60, SCR_H / 2, "No map yet.", 0xffffffff);
+        return;
+    }
+    /* The backdrop, dimmed while the rooms are listed (+0x978a bit 0x10: 0x404040), and the frame. */
+    {
+        const unsigned char *pixels = image_get(IMG_MAP_0 + map_area_backdrop[area]);
+        if (pixels) {
+            sceGuTexMode(GU_PSM_5650, 0, 0, 0);
+            sceGuTexImage(0, 512, 512, MENU_IMAGE_W, pixels);
+            sceGuTexFlush();
+            texture_w = texture_h = 1.0f;
+            sprite(0.0f, 0.0f, (float)MENU_ART_W, (float)MENU_ART_H, 0.0f, 0.0f, (float)MENU_ART_W, (float)MENU_ART_H, list_mode ? 0xff808080 : BRIGHT);
+        }
+    }
+    draw_quad(GROUP_MAP_FRAME, 0, BRIGHT);
+    map_load_file(map_file_of(area));
+    if (list_mode && map_rooms[map_room_cursor] >= 0) map_load_picture(map_rooms[map_room_cursor]);
+    if (map_file) {
+        const MapRoomRecord *r;
+        const Quad *f = group_quad(GROUP_MAP_FRAME, 0);
+        float l, t, rr, b;
+        if (map_room_fade < 32) ++map_room_fade;
+        /* The selected room's picture (priority 4, fading in by 0x10 a frame). */
+        if (list_mode && map_picture) {
+            const float *q = (const float *)(map_picture + 8);
+            unsigned int w = ((const unsigned int *)map_picture)[0], h = ((const unsigned int *)map_picture)[1];
+            if (map_picture_fade < 4) ++map_picture_fade;
+            texture_w = (float)w; texture_h = (float)h;
+            sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+            sceGuClutLoad(256 / 8, map_picture + 32);
+            sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+            sceGuTexImage(0, (int)w, (int)h, (int)w, map_picture + 32 + 1024);
+            sceGuTexFlush();
+            sprite(0.0f, 0.0f, q[0], q[1], SCR_W / 2.0f + (q[2] + map_dx()) * UNIT, SCR_H / 2.0f - q[5] * UNIT,
+                   SCR_W / 2.0f + (q[4] + map_dx()) * UNIT, SCR_H / 2.0f - q[3] * UNIT, map_alpha(0xffffff, map_picture_fade, 4));
+        }
+        /* The map, kept in the frame's window [port's: the game doesn't clip it]. */
+        unit_box(f->x0, f->y0, f->x1, f->y1, &l, &t, &rr, &b);
+        sceGuScissor((int)l, (int)t, (int)rr, (int)b);
+        sceGuEnable(GU_SCISSOR_TEST);
+        if (area != 0 && area != 1 && area != 24 && area != 25) map_draw_part(0, 0, map_alpha(0xffffff, map_room_fade, 32));
+        for (k = 0; k < 20; ++k) {   /* FUN_0048cb60 case 4: the rooms' colours */
+            int room = map_rooms[k], selected = list_mode && k == map_room_cursor;
+            unsigned int c;
+            if (room < 0 || !(r = map_record(area, room)) || r->part < 2) continue;
+            if (area == map_area && room == map_room) c = selected ? 0x804000c0u + pulse * 0x100u : 0x8040a0c0u;
+            else c = selected ? 0x80000000u + pulse * 0x10101u : 0x80606060u;
+            map_draw_part((unsigned int)r->part, 1, map_alpha(ps2_color(c), map_room_fade, 32));
+        }
+        if (map_part_count > 1) {   /* FUN_0048d120: the markers, all hidden, then each shown by its partner's bits */
+            for (k = 0; k < (int)map_parts[1].count; ++k) {
+                unsigned int bits = map_door_bits(area, k), c = 0;
+                int partner = map_door_partner(area, k);
+                if (!bits || partner < 0 || partner >= (int)map_parts[1].count) continue;
+                if (bits & 1) c = 0x80306060u;
+                if (bits & 2) c = 0x8040e040u;
+                if (bits & 4) c = 0x80e04040u;
+                if (bits & 8) c = 0x804040e0u;
+                map_draw_mesh(map_parts[1].first + (unsigned int)partner, 1, map_alpha(ps2_color(c), map_room_fade, 32));
+            }
+        }
+        sceGuDisable(GU_SCISSOR_TEST);
+        sceGuScissor(0, 0, SCR_W, SCR_H);
+    }
+    /* FUN_0048bb00: the areas at (0x100, 0x18 + 12n), the chosen 0xc0c0c0, the rest 0x303030; listing the rooms, the
+     * area alone at (0x20, 0x20) in 0x40c0c0 over a line. FUN_0048bcd0: six rooms from (0x20, 0x30), and below them
+     * 21020 (more) or a line. */
+    if (!list_mode) {
+        float frame_left = (group_quad(GROUP_MAP_FRAME, 0)->x0 + group_quad(GROUP_MAP_FRAME, 0)->x1) * 0.5f * SPREAD -
+                           (group_quad(GROUP_MAP_FRAME, 0)->x1 - group_quad(GROUP_MAP_FRAME, 0)->x0) * 0.5f;
+        for (k = 0; k < 16; ++k)
+            if (map_areas[k] >= 0)
+                map_text(frame_left + 4.0f, 0.0f, 24.0f + 18.0f * (float)k, map_area_name[(int)map_areas[k]],
+                         ps2_color(k == map_area_cursor ? 0x80c0c0c0u : 0x80303030u) | 0xff000000u);
+        map_text(map_text_units_x(0x1d8) - 140.0f, map_dx(), 420.0f, map_help_areas, 0xffb0b0b0);
+    } else {
+        map_text(map_text_units_x(0x20), left, 32.0f, map_area_name[area], ps2_color(0x8040c0c0u));
+        map_line(map_text_units_x(0x20), map_text_units_x(0xc0), left, 50.0f, 0x80ffffff);
+        for (k = 0; k < 6; ++k) {
+            int at = map_room_cursor - map_room_top + k, room = at < 20 ? map_rooms[at] : -1;
+            if (room >= 0)
+                map_text(map_text_units_x(0x20), left, 56.0f + 18.0f * (float)k, map_room_name[room],
+                         ps2_color(at == map_room_cursor ? 0x80c0c0c0u : 0x80303030u) | 0xff000000u);
+        }
+        k = map_room_cursor - map_room_top + 6;
+        if (k < 20 && map_rooms[k] >= 0) map_text(map_text_units_x(0x66), left, 56.0f + 18.0f * 6.0f, "v", ps2_color(0x80808080u));
+        else map_line(map_text_units_x(0x20), map_text_units_x(0xc0), left, 56.0f + 18.0f * 6.0f + 4.0f, 0x80ffffff);
+        map_text(map_text_units_x(0x1d8) - 170.0f, map_dx(), 420.0f, map_help_rooms, 0xffb0b0b0);
+    }
+}
+
 int pause_used_item(void) { return status_used; }
 
 static void status_fill_list(void) {
@@ -1075,11 +1483,17 @@ static PauseAction status_update(unsigned int pressed) {
         if (pressed & PSP_CTRL_CROSS) {
             if (status_cursor == SROW_EXIT) { status_page = 0; return PAUSE_RESUME; }   /* 20004 "Return to game." */
             if (status_cursor == SROW_EQUIP) { status_page = STATUS_EQUIP; equip_side = 0; return PAUSE_NONE; }
+            if (status_cursor == SROW_MAP) { status_page = STATUS_MAP; map_open(); return PAUSE_NONE; }
             if (status_cursor == SROW_ITEM) {
                 status_page = STATUS_ITEM; status_item_cursor = 0; status_note = 0; status_confirm = 0;
                 status_fill_list();
             }
         }
+        return PAUSE_NONE;
+    }
+    if (status_page == STATUS_MAP) {
+        if (pressed & PSP_CTRL_START) { map_free(); status_page = 0; return PAUSE_RESUME; }
+        map_update(pressed);
         return PAUSE_NONE;
     }
     if (status_page == STATUS_EQUIP) {
@@ -1123,7 +1537,7 @@ static void status_draw_index(void) {
     draw_quad(GROUP_STATUS_BARS, 1 + status_cursor, BRIGHT);
     draw_quad(GROUP_STATUS_LABELS, 0, BRIGHT);   /* STATUS */
     for (i = 0; i < STATUS_ROWS; ++i) {
-        int working = i == SROW_ITEM || i == SROW_EQUIP || i == SROW_EXIT;
+        int working = i != SROW_FILE;
         draw_quad(GROUP_STATUS_LABELS, 1 + i, i == status_cursor ? BRIGHT : working ? DIM : LOCKED);
     }
     draw_quad(GROUP_STATUS_BOX, 0, 0xe0ffffff);
@@ -1132,7 +1546,7 @@ static void status_draw_index(void) {
         float centre = (b->x0 + b->x1) * 0.5f * SPREAD, half = (b->x1 - b->x0) * 0.5f;
         int x = (int)(SCR_W / 2.0f + (centre - half) * UNIT) + 12, y = (int)(SCR_H / 2.0f - b->y1 * UNIT) + 10;
         text_lines(x, y, shop_message(STATUS_TEXT, 20000 + status_cursor), 0xffffffff);
-        if (status_cursor == SROW_MAP || status_cursor == SROW_FILE) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
+        if (status_cursor == SROW_FILE) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
     }
 }
 
@@ -1175,6 +1589,7 @@ static void status_draw(void) {
     begin_2d();
     if (status_page == STATUS_ITEM && menu_shop) status_draw_items();
     else if (status_page == STATUS_EQUIP) status_draw_equip();
+    else if (status_page == STATUS_MAP) map_draw();
     else status_draw_index();
     end_2d();
     sceGuEnable(GU_DEPTH_TEST);

@@ -82,6 +82,7 @@ STATUS = 2637
 # Its pages (FUN_0041b910 loads them by id, FUN_004392b0's table gives the English slot): Equip id6000 = 3387 with the
 # weapon names id6003 = 3403 (guns) and id6002 = 3395 (devil arms); Map id1908 = 2982; File id870 = 2719 with id820 = 2647.
 STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
+MAP_FRAME, MAP_BACKDROP = 2982, 2974   # the Map's frame (id1908) and its first backdrop (id1901); the rest: prepare_map.py
 GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS)
 IMAGES += [
@@ -90,6 +91,8 @@ IMAGES += [
     ("IMG_ITEM_SHOP", [(ITEM_SHOP, 0, True, EXTEND, {})]),
     ("IMG_STATUS", [(STATUS, 0, True, EXTEND, {}), (STATUS, 6, True, CENTRE, {1: None})]),
     ("IMG_STATUS_EQUIP", [(STATUS_EQUIP, 0, True, EXTEND, {})]),
+    # Status > Map's area backdrops (id 1901 + the area's map, 0x5d8940): a picture on the left, the panel on the right.
+] + [(f"IMG_MAP_{n}", [(MAP_BACKDROP + n, 0, True, EXTEND, {})]) for n in range(7)] + [
     # Not working yet, so shown whole as they are on the disc.
     ("IMG_ACTION_SHOP", "all", ACTION_SHOP),
     ("IMG_GUN_SHOP", "all", GUN_SHOP),
@@ -139,6 +142,7 @@ GROUPS = [
     ("GROUP_EQUIP_BOX", STATUS_EQUIP, 12, True),
     ("GROUP_EQUIP_GUN_NAMES", EQUIP_GUN_NAMES, 0, True),
     ("GROUP_EQUIP_ARM_NAMES", EQUIP_ARM_NAMES, 0, True),
+    ("GROUP_MAP_FRAME", MAP_FRAME, 0, True),   # Status > Map's frame over the backdrop's right half (CUIDStatusMap +0x80)
     # The Game Over screen (CUIDGoldOrb: FUN_001afd50 id 0x125 = id293, through FUN_004392b0's table 0x5c6f70 slot
     # 1708 in English, 1709 in Gold Orb mode). 0: the dark wash, then two digits of the orbs held (bottom right); 2: the
     # Yellow Orb's face, its name, the small orb by the count, the face again; 4: REBIRTH, CONTINUE, RESTART THE

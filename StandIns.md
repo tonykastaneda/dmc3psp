@@ -73,19 +73,34 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (0x5db540) with its level and its EXP bar (colour 0x5db590, filled EXP / 0x594850's 30000 or 99999) and numbers, the
   rows and names of the weapons held. Stand-ins: the game carries two devil arms and two guns and highlights both, the
   port carries all it holds and highlights the one in hand; the port has no gun levels, so the guns show Lv1; the
-  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map and File** aren't ported (shown locked). Traced (Dec 2026), for their port:
+  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map** is ported (menu.c map_*, tools/prepare_map.py, MAP.BIN). **File** isn't (shown locked). Traced (Dec 2026):
   - The Status manager (FUN_0041b910) loads each page's file by id; FUN_004392b0's table gives the slot (English is
-    column 1, the word's high half): index id818 = 2637 with id820 = 2647; Item id830 = 2671; Equip id6000 = 3387
-    (Vergil id6200 = 3422); Map id1908 = 2982 (its frame, and the room names 20600+); File id870 = 2719 with 2647.
-  - Map (CUIDStatusMap, vtable 0x610de0: update 0x489c90, draw 0x48a000; set-up FUN_0048a610). State 3 (FUN_0048a9f0)
-    picks an area from the list at +0x9850 (built by FUN_004953b0, up / down; cross opens it), state 4
-    (FUN_0048aee0) its rooms (+0x9860, a zoom toggle on cross). Area backdrops id 1901 + area = slots 2974-2980 (a
-    picture on the left, a white panel); the map itself is id 0x5d64d0[map] (2000.. = slots 2989.., the map index
-    by 0x5d8940): part 0 its frame, part 2 the doors' markers, then one MOD a room, in map space, shown when visited
-    (+0x97af) and placed by the view matrix +0x9740 from the area's rectangle 0x5d79f0 or a room's record
-    (FUN_004956a0: 16-byte records from 0x5d7b90, by room and map; rooms 0xd's two alternates 0x5d8860 / 0x5d8780). A
-    room's picture is id 0x5dac90[room] + 1000 (FUN_0048d8a0). Not read: which MOD is which room, where the visits
-    are kept (+0x9784's object), the doors' markers' rule.
+    column 1, the word's high half; gp-relative words at gp 0x620170): index id818 = 2637 with id820 = 2647; Item
+    id830 = 2671; Equip id6000 = 3387 (Vergil id6200 = 3422); Map id1908 = 2982 (its frame, the area names 21000+);
+    File id870 = 2719 with 2647.
+  - Map (CUIDStatusMap, vtable 0x610de0: update 0x489c90, draw 0x48a000; set-up FUN_0048a610), as the port does it:
+    the mission's area list 0x5d7970 (four by the mission: 1, 2, 3-13, the rest; FUN_004953b0), an area listed once a
+    room of it is visited (its visit word non-zero, FUN_00495040). State 3 (FUN_0048a9f0) picks an area (up / down,
+    cross to its rooms), state 4 (FUN_0048aee0) its visited rooms, six shown (FUN_0048bcd0; right / left a page), cross
+    toggling the zoom on the room (FUN_004956a0's record from 0x5d7b90: x, y, scale), the stick moving the view 4 a
+    frame within 256 (zoomed 320) of the area's centre. The view is scale then the place (map units, from 0x5d79f0).
+    An area's rooms are 0x5d7560 (20 each, FUN_00495510), each with a record in 0x5d8d10 (room, visit word, bit, the
+    map file's part: MOD 2n with textures 2n + 1; FUN_004955f0); a room is visited when its bit is set in its word
+    (FUN_00494fa0; the word is the area), and a room's number is 0x5dac90[room] (name 30000 + number in GDATA 221,
+    picture id number + 1000 = GDATA 2840 on). Pieces: the backdrop id 1901 + 0x5d8940[area] (dimmed to 0x404040 while
+    the rooms are listed, FUN_0048bf90), the frame (2982), the map file's part 0 (hidden in areas 0, 1, 24 and 25,
+    FUN_001a2020), a visited room's MOD in its colour (FUN_0048cb60: Dante's room 0x8040a0c0, selected it pulses
+    0x804000c0 + n x 0x100; others 0x80606060, selected 0x80 + n x 0x10101; n = 128 + 32 sin(8 x frames)), the doors'
+    markers (part 1: all hidden, then each marker's partner shown and coloured by its bits, FUN_00495950 /
+    FUN_004957a0 over 0x5d9c50's doors: 1 0x306060, 2 green, 4 blue, 8 red, 0x10 0x4088a0), the selected room's picture
+    (FUN_0048d8a0), the texts (FUN_0048bb00 / FUN_0048bcd0, the game's 640 x 448 frame) and the help (12550 / 12556).
+    Stand-ins: the visits are kept for the session (the game's +0x9784 object isn't traced to the save) and only in
+    Missions 1-20; FUN_00495de0's alternates by the game's flags (+0x76c bits 0x4000 / 0x10) and area 13's flooded
+    door swaps aren't kept, and maps 2200 / 2222 show their first variant (the second in Mission 11); a marker's bit 2
+    ("passed", FUN_004950f0) is both rooms visited, bits 4 (shut by enemies) and 0x10 (the door he came in by) aren't
+    kept; the map is clipped to the frame's window; the lists are 1.5 times the game's 12-line pitch to be readable,
+    and "more" is a "v" (21020 is a glyph); the fades are the game's steps without the backdrop's cross-fade; L2 / R2
+    to the other pages aren't ported.
   - File (CUIDStatusFile, 0x60ddf0: 0x42d6b0 / 0x42dc90) is a section index: five model elements from 2719 (FILE,
     ENEMY ITEM, DEVIL ARMS, STYLE GUNS, LIBRARY; motions 0x5c1860) and its six descriptions (20000-20005). A section
     is CUIDStatusFileSec (0x60ed50: update 0x452ac0), which loads its entries' files by computed ids (0x454bf4,

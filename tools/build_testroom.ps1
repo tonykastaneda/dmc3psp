@@ -317,6 +317,12 @@ if ($Regenerate -or $BrandingChanged -or $MenuStale) {
     $Python = (Get-Command python -ErrorAction Stop).Source
     Invoke-Native $Python @((Join-Path $Root "tools\prepare_menu.py"), $Iso.FullName, "--output", $MenuBin, "--header", (Join-Path $Generated "menu_runtime.h"))
 }
+$MapBin = Join-Path $Build "MAP.BIN"
+if ($Regenerate -or -not (Test-Path -LiteralPath $MapBin) -or -not (Test-Path -LiteralPath (Join-Path $Generated "map_runtime.h")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_map.py")).LastWriteTime -gt (Get-Item -LiteralPath $MapBin).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_map.py"), $Iso.FullName, "--output", $MapBin, "--header", (Join-Path $Generated "map_runtime.h"))
+}
 Set-Content -LiteralPath $BrandingStamp -Value $BrandingKey -Encoding ascii
 
 if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "hud_runtime.h"))) {

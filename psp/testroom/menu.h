@@ -85,5 +85,11 @@ void pause_set_gauges(int hp_full, int dt_full);
  * Gunslinger, 2 Trickster, 3 Royalguard, 4 Quicksilver, 5 Doppelganger), its level (0-2) and EXP within it of next. */
 void pause_set_equip(unsigned int owned, int melee, int gun, int style, int level, unsigned int exp, unsigned int next);
 int pause_used_item(void);
+/* Status > Map: MAP.BIN's path, the left stick (it moves the map), and each room entered in a mission (its number,
+ * as ROOM_122.BIN's 122): the game's visit bits, Dante's room and area. pause_map_reset forgets the visits. */
+void pause_set_map_path(const char *path);
+void pause_set_stick(float x, float y);
+void pause_map_room(int mission, int room_number);
+void pause_map_reset(void);
 
 #endif
