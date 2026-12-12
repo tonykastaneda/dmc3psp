@@ -30,7 +30,6 @@
 #define BODY_RADIUS 220.0f            /* [estimate] the body's width (mesh x -179..222) */
 #define DANTE_RADIUS 40.0f
 #define LEGIONS 40                    /* FUN_003d4ca0 counts 0x28 */
-#define LEGION_SPEED 8.0f             /* [estimate] "as fast as Dante runs" */
 #define LEGION_RADIUS 40.0f           /* 3ed200 builds a type-2 sphere with radius40 at +e20. */
 #define VTYPE (GU_TEXTURE_32BITF | GU_NORMAL_32BITF | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D)
 
@@ -50,7 +49,9 @@ static const signed char state_motion[0x19] = {
 
 typedef struct { float m[3][3], p[3]; } Transform;
 typedef struct { float u, v, nx, ny, nz, x, y, z; } Vertex;
-typedef struct { int on; float pos[3], yaw, life; } Legion;
+/* A Legion (CEm033, update FUN_003e9cd0): state +0xefd and its step +5 (+6 in 4), clock +0xec4, speed +0xedc, fall +0xee0,
+ * its heading's unit vector +0x60, the bob's angle +0xefa, which lunge (+0xf01), its contact used this state. */
+typedef struct { int on, state, step, step2, high, touched; float pos[3], yaw, life, clock, speed, fall, dir[3], bob; } Legion;
 typedef struct { int on; float pos[3], vel[3], life; } Missile;
 
 static struct {
@@ -218,18 +219,128 @@ static void fire_missiles(void) {
         ++n;
     }
 }
+/* ---- The Legions' AI (FUN_003e9cd0 and its eleven handlers, 3ebad0-3ece50). Their height is 110 over the floor;
+ * the arena's bounds 500-4500 in x and z (a step out sets +0xf0b: 9, back up from below). Each frame: +0xee4 the
+ * distance to Dante (3ea460: over 500 in 0 / 2 sets +0xf0c: 3, the dash); an interrupt flag picks its state
+ * (3ea6f0), else a state done (+0xf05) picks the next (3ea900 -> 3ea9c0: a third each 0, 2, or 4 while fewer than
+ * 0x5c2200's attackers for the phase, else 2). Not kept: Arkham's formation (state 1 / 5, his +0x1ce1 / +0x1ce2
+ * commands, 3ea4f0), the walls' test 3ea3f0, and the hits' knock-backs 6-8 (a blow kills: 10). */
+#define LEGION_Y 110.0f
+static const unsigned char legion_attackers[9] = {5, 7, 10, 5, 10, 12, 10, 15, 17};   /* 0x5c2200 by phase x 3 */
+static float approach(float v, float to, float rate) { return v < to ? fminf(to, v + rate) : fmaxf(to, v - rate); }   /* FUN_0035a4a0 */
+static float legion_facing(const Legion *l) { return atan2f(ak.dante[0] - l->pos[0], ak.dante[2] - l->pos[2]); }
+static void legion_dir(Legion *l, float yaw, float pitch) {   /* (0, 0, 1) turned by pitch about X, then yaw */
+    l->dir[0] = sinf(yaw) * cosf(pitch); l->dir[1] = -sinf(pitch); l->dir[2] = cosf(yaw) * cosf(pitch);
+}
+static int legion_attacking(void) { int i, n = 0; for (i = 0; i < LEGIONS; ++i) n += ak.legions[i].on && ak.legions[i].state == 4; return n; }
+static void legion_set(Legion *l, int state, float clock) { l->state = state; l->step = l->step2 = 0; l->clock = clock; l->touched = 0; }
+static void legion_attack(Legion *l) {   /* 3eade0 -> 3eb060: a lunge, 30 frames to wind up */
+    float yaw = legion_facing(l) + ((float)(int)(unit_random() * 10.0f) - 5.0f) * PI / 180.0f;
+    legion_set(l, 4, 30.0f);
+    l->high = unit_random() < 0.5f;   /* +0xf01: which lunge [the condition isn't read: a coin] */
+    legion_dir(l, yaw, l->high ? -0.873f : -0.349f);   /* 50 or 20 degrees up */
+    l->speed = l->high ? 5.0f : 3.0f;
+    l->fall = 0.0f;
+    l->yaw = yaw;
+}
+static void legion_next(Legion *l) {   /* 3ea900 / 3ea9c0 */
+    int pick = (int)(unit_random() * 3.0f);
+    if (pick == 0) legion_set(l, 0, 60.0f);
+    else if (pick == 1 || legion_attacking() >= legion_attackers[(ak.phase >= 0 && ak.phase < 3 ? ak.phase : 0) * 3]   /* variant 0 */) legion_set(l, 2, 120.0f);
+    else legion_attack(l);
+}
+static void legion_emerge(Legion *l, int near_dante) {   /* 3eb730: from below the floor, 60 frames up */
+    legion_set(l, 9, unit_random() * 60.0f);
+    if (near_dante) { l->pos[0] = ak.dante[0] + unit_random() * 600.0f - 300.0f; l->pos[2] = ak.dante[2] + unit_random() * 600.0f - 300.0f; }
+    l->pos[1] = ak.floor_y - 200.0f;
+}
 static void summon(int count) {
     int i, n = 0;
     for (i = 0; i < LEGIONS && n < count; ++i) if (!ak.legions[i].on) {
         Legion *l = &ak.legions[i];
         float a = unit_random() * 2.0f * PI;
-        l->on = 1; l->life = 0.0f;
-        l->pos[0] = ak.pos[0] + sinf(a) * 300.0f; l->pos[1] = ak.floor_y + 100.0f; l->pos[2] = ak.pos[2] + cosf(a) * 300.0f;
+        memset(l, 0, sizeof *l);
+        l->on = 1;
+        l->pos[0] = ak.pos[0] + sinf(a) * 300.0f; l->pos[2] = ak.pos[2] + cosf(a) * 300.0f;
         l->yaw = a;
+        legion_emerge(l, 0);   /* [inferred: the summon's own object, 4e9bd0, isn't read] */
         ++n;
     }
 }
-static void shells_update(float f) {
+static int legion_move(Legion *l, float dx, float dz) {   /* a step inside 500-4500, else 1 (+0xf0b) */
+    float x = l->pos[0] + dx, z = l->pos[2] + dz;
+    int out = 0;
+    if (x <= 500.0f || x >= 4500.0f) out = 1; else l->pos[0] = x;
+    if (z <= 500.0f || z >= 4500.0f) out = 1; else l->pos[2] = z;
+    return out;
+}
+static void legion_update(Legion *l, float f) {
+    float d = flat(l->pos, ak.dante), y = l->pos[1] - ak.floor_y;
+    int done = 0, out = 0;
+    l->life += f;
+    if ((l->state == 0 || l->state == 2) && d > 500.0f) {   /* +0xf0c: the dash, 3eabf0 (15 a frame, 40 frames, +-5 degrees) */
+        float yaw = legion_facing(l) + ((float)(int)(unit_random() * 10.0f) - 5.0f) * PI / 180.0f;
+        legion_set(l, 3, 40.0f);
+        l->yaw = yaw; legion_dir(l, yaw, 0.0f); l->speed = 15.0f;
+    }
+    switch (l->state) {
+    case 0:   /* 3ebad0: hover facing him, 60 frames */
+        y = LEGION_Y; l->yaw = legion_facing(l);
+        if ((l->clock -= f) < 0.0f) done = 1;
+        break;
+    case 2:   /* 3ebf50: sideways at 3 a frame, 120 frames */
+        y = LEGION_Y; l->yaw = legion_facing(l) + PI * 0.5f;
+        out = legion_move(l, sinf(l->yaw) * 3.0f * f, cosf(l->yaw) * 3.0f * f);
+        if (!out && (l->clock -= f) < 0.0f) done = 1;
+        break;
+    case 3:   /* 3ec230: the dash, until within 200 */
+        y = LEGION_Y;
+        out = legion_move(l, l->dir[0] * l->speed * f, l->dir[2] * l->speed * f);
+        if (!out && ((l->clock -= f) < 0.0f || d < 200.0f)) done = 1;
+        break;
+    case 4:   /* 3ec460: wind up, then the lunge: speed to 15 (or 18), falling 0.5 (0.4) a frame more, done back at 110 */
+        if (l->step == 0) { if ((l->clock -= f) < 0.0f) { l->step = 1; l->clock = 25.0f; l->step2 = 0; } }
+        else {
+            float s;
+            l->speed = approach(l->speed, l->high ? 18.0f : 15.0f, f * (l->high ? 5.0f : 3.0f));
+            s = fminf(l->speed * l->speed, l->high ? 18.0f : 15.0f);
+            y += f * (l->dir[1] * s + l->fall);
+            l->fall -= f * (l->high ? 0.4f : 0.5f);
+            out = legion_move(l, l->dir[0] * s * f, l->dir[2] * s * f);
+            if (!out) {
+                if (l->step2 == 1) { if (y <= LEGION_Y) done = 1; }
+                else if ((l->clock -= f) < 0.0f) l->step2 = 1;
+            }
+        }
+        break;
+    case 9:   /* 3ece50: wait, then up 5.17 a frame for 60 frames */
+        if (l->step == 0) { if ((l->clock -= f) < 0.0f) { l->step = 1; l->clock = 60.0f; } }
+        else {
+            y += 5.1666665f * f;
+            if ((l->clock -= f) < 0.0f) done = 1;
+        }
+        break;
+    case 10:   /* 3ecca0: a few frames, its burst (V0x397), gone 5 frames later */
+        if ((l->clock -= f) < 0.0f) {
+            if (l->step == 0) { l->step = 1; l->clock = 5.0f; fx_explosion(l->pos); }
+            else { l->on = 0; return; }
+        }
+        break;
+    }
+    if (l->state != 0 && l->state != 2) l->bob = 0.0f;
+    else l->bob += 5.625f * PI / 180.0f * f;   /* +0xefa: y = base + 30 sin while in 0 / 2 */
+    l->pos[1] = ak.floor_y + y;
+    if (out) legion_emerge(l, 1);
+    else if (done) legion_next(l);
+    if (l->state == 4 && l->step) l->yaw = atan2f(l->dir[0], l->dir[2]);
+    /* Its collision set (3ed200): record 0 of 0x5db9d0 (300, reaction 100, light) on a 40 sphere, always on but in
+     * 10; here it lands once a state [inferred: the collider's repeat]. */
+    if (l->state != 10 && !l->touched && l->pos[1] > ak.floor_y &&
+        d < LEGION_RADIUS + DANTE_RADIUS && fabsf(ak.dante[1] + 100.0f - (l->pos[1] + 30.0f * sinf(l->bob))) < 150.0f) {
+        l->touched = 1;
+        land(&arkham_legion_attack);
+    }
+}static void shells_update(float f) {
     int i;
     for (i = 0; i < 8; ++i) {
         Missile *m = &ak.missiles[i];
@@ -245,34 +356,17 @@ static void shells_update(float f) {
         m->pos[0] += m->vel[0] * f; m->pos[1] += m->vel[1] * f; m->pos[2] += m->vel[2] * f;
         if (d < 60.0f + DANTE_RADIUS) { fx_explosion(m->pos); land(&arkham_attacks[5]); m->on = 0; }   /* record 5: 1500, reaction 1000 */
     }
-    for (i = 0; i < LEGIONS; ++i) {
-        Legion *l = &ak.legions[i];
-        float dx, dz, d;
-        if (!l->on) continue;
-        l->life += f;
-        dx = ak.dante[0] - l->pos[0]; dz = ak.dante[2] - l->pos[2];
-        d = sqrtf(dx * dx + dz * dz);
-        l->yaw = atan2f(dx, dz);
-        if (d > 1.0f) { l->pos[0] += dx / d * LEGION_SPEED * f; l->pos[2] += dz / d * LEGION_SPEED * f; }
-        l->pos[1] += (ak.dante[1] + 100.0f - l->pos[1]) * fminf(1.0f, 0.05f * f);
-        /* They burst on touching him (the walkthrough), with the Legion class's one attack record (0x5db9d0, set up
-         * at 3ed244): 300, reaction 100, light */
-        if (d < LEGION_RADIUS + DANTE_RADIUS && fabsf(ak.dante[1] + 100.0f - l->pos[1]) < 150.0f) {
-            fx_explosion(l->pos);
-            land(&arkham_legion_attack);
-            l->on = 0;
-        }
-    }
+    for (i = 0; i < LEGIONS; ++i) if (ak.legions[i].on) legion_update(&ak.legions[i], f);
 }
 void arkham_boss_strike(float x, float y, float z, float yaw, float reach) {
     int i;
     for (i = 0; i < LEGIONS; ++i) {
         Legion *l = &ak.legions[i];
         float dx = l->pos[0] - x, dz = l->pos[2] - z, d = sqrtf(dx * dx + dz * dz), dy = l->pos[1] - y;
-        if (!l->on || d > reach + LEGION_RADIUS || dy < -150.0f || dy > 300.0f) continue;
+        if (!l->on || l->state == 10 || d > reach + LEGION_RADIUS || dy < -150.0f || dy > 300.0f) continue;
         if (d > 1.0f && (dx * sinf(yaw) + dz * cosf(yaw)) / d < 0.2f) continue;
         fx_hit_spark(l->pos);
-        l->on = 0;
+        legion_set(l, 10, (float)(int)(unit_random() * 5.0f));   /* +0xf07 -> 10 (3eb5f0) */
         trace("legion down");
     }
 }
@@ -473,7 +567,8 @@ void arkham_boss_draw(void) {
     }
     sceGuColor(0xffffffffu);
     for (i = 0; i < LEGIONS; ++i) if (ak.legions[i].on) {
-        place(ak.legions[i].pos, ak.legions[i].yaw);
+        float at[3] = {ak.legions[i].pos[0], ak.legions[i].pos[1] + 30.0f * sinf(ak.legions[i].bob), ak.legions[i].pos[2]};
+        place(at, ak.legions[i].yaw);
         draw_part(PART_LEGION);
     }
     for (i = 0; i < 8; ++i) if (ak.missiles[i].on && (ak.tick & 1)) fx_hit_spark(ak.missiles[i].pos);

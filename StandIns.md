@@ -239,12 +239,18 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   chain (em031_01.clt) gets Dante's body capsules [inferred]; the crests' lighting is a glow.
   `doppelganger_boss.c`, DOPPELGANGER_SPEC.md.
 - **Arkham**: one fight runs both rounds; Vergil joins the second as Dante's partner (Dante's input a frame late, as the
-  game), but plays Dante's moveset on his body (his own isn't ported), with his coat and Yamato, untouchable; Arkham stays where the EST puts him; his body radius 220 and Legions' speed 8 [estimates]; Legions drawn
-  in their tail chain's settled pose (its settling and 3ed840's states 4 / 5 not shown), their own AI (3e9cd0) not
-  ported (mapped, Dec 2026: +0xefd picks one of eleven state handlers, 0 `3ebad0`, 1 `3ebb80`, 2 `3ebf50`, 3 `3ec230`,
-  4 / 5 `3ec460`, 6 `3ec830`, 7 `3ec9a0`, 8 `3ecb20`, 9 `3ece50`, 10 `3ecca0`, run while the clock +0xee8 is below 0
-  after `3ea1d0` / `3ea3f0` / `3ea460` / `3ea4f0` (and `3ea5d0` but in 10); in states 0 and 2 it bobs, +0xefa turning
-  5.625° a frame and y = base + 30 sin; its hit set runs at +0xbd0 unless in 10: not decoded further); side-hit geometry still uses zones instead of moving caps, and capture release uses a damaging rescue hit instead of the native cap flags/held handle. Damage records, Legion radius/count/clock and mouth hold/drain are decoded (ARKHAM_SPEC.md). `arkham_boss.c`, ARKHAM_SPEC.md, PortJobs.
+  game), but plays Dante's moveset on his body (his own isn't ported), with his coat and Yamato, untouchable; Arkham stays where the EST puts him; his body radius 220 [estimate]; Legions drawn
+  in their tail chain's settled pose (its settling and 3ed840's states 4 / 5 not shown). The Legions' AI is the game's
+  (FUN_003e9cd0, Dec 2026; arkham_boss.c legion_*): 0 hover facing Dante 60 frames (3ebad0), 2 sideways at 3 a frame
+  120 frames (3ebf50), 3 the dash at 15 a frame 40 frames or to within 200 (3eabf0 / 3ec230, when over 500 away in 0
+  / 2), 4 the lunge (3eb060 / 3ec460: 30 frames, then 20 or 50 degrees up at speed to 15 / 18, falling 0.5 / 0.4 a
+  frame more, done back at 110), 9 back up from 200 under the floor at 5.17 a frame (3eb730 / 3ece50, near Dante,
+  when a step leaves 500-4500), 10 its death (3ecca0); the next state a third each 0, 2 or 4 (3ea9c0; 4 while fewer
+  than 0x5c2200's attackers, else 2); y 110 with the bob +0xefa (5.625 degrees a frame, 30 high) in 0 / 2. Stand-ins:
+  Arkham's formation (states 1 / 5, his +0x1ce1 / +0x1ce2 commands, 3ea4f0 / 3d4f60) and the walls' test 3ea3f0 aren't
+  ported; a blow kills a Legion (10) where the game's hits knock it back (6-8 by the hit's flags); which lunge
+  (+0xf01) is a coin; the attackers are those lunging now (the game counts +0x1cf6); the summon starts each one
+  rising from under its place (4e9bd0's own object isn't read); its contact (record 0) lands once a state. side-hit geometry still uses zones instead of moving caps, and capture release uses a damaging rescue hit instead of the native cap flags/held handle. Damage records, Legion radius/count/clock and mouth hold/drain are decoded (ARKHAM_SPEC.md). `arkham_boss.c`, ARKHAM_SPEC.md, PortJobs.
 - **Hell Vanguard**: the model's fade out and in round P312 (the game hides and shows it). VANGUARD_EFFECTS.md.
 
 ## Missions and rooms

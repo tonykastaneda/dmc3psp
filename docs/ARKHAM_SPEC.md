@@ -74,8 +74,9 @@ Sections 1-3 at variant 0. Approximations:
   simplified homing shells, with native record 5 (1500). The former 700-damage wide burst is replaced by the
   decoded mouth capture, hold and drain; full cap-flag/held-handle release is approximated by a damaging rescue hit.
 - **Legions:** four/five/five by phase at frames 90 and 165 (count table 5c23b8, 4e9b50), with native
-  summon-clock reloads 3000/2700/2400 (5c2390, 3d7dc0). They still fly at an estimated 8 per frame and die to one
-  blade hit. **Their pose:** CEm033 (ctor `3e9340`, vtable `0x60bad0`, alive update `3e9cd0` with its own states
+  summon-clock reloads 3000/2700/2400 (5c2390, 3d7dc0). Their AI is 3e9cd0's states, ported (StandIns.md "Arkham"): hover (0), sideways
+  (2), the dash (3), the lunge (4), back up from under the floor (9), death (10); Arkham's formation (1 / 5) and the
+  knock-backs (6-8) aren't, and one blade hit kills. **Their pose:** CEm033 (ctor `3e9340`, vtable `0x60bad0`, alive update `3e9cd0` with its own states
   0-10) has no motions; its tail, bones 2-6, is a chain (+0x9e0, `FUN_0022f1d0`; em033_00.clt: gravity −0.08,
   spring 0.02, max speed 50, stiffness 0.45, axis Z) ridden with the root, so it only settles under gravity, the same
   in every Legion. The port settles it once (600 steps) and draws them all in that pose. Not shown: the settling as
