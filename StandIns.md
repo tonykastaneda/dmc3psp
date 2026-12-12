@@ -73,11 +73,24 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (0x5db540) with its level and its EXP bar (colour 0x5db590, filled EXP / 0x594850's 30000 or 99999) and numbers, the
   rows and names of the weapons held. Stand-ins: the game carries two devil arms and two guns and highlights both, the
   port carries all it holds and highlights the one in hand; the port has no gun levels, so the guns show Lv1; the
-  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map and File** aren't ported
-  (shown locked). Map is CUIDStatusMap (0x610de0: 0x489c90 / 0x48a000): three loaded files (+0x3c..+0x44), 20 piece objects
-  of 0x600 from +0x1280, and up to 16 rooms at +0x9850 with the one Dante is in (+0x9798) picked out. File is
-  CUIDStatusFile (0x60ddf0: 0x42d6b0 / 0x42dc90): five model elements from its UI pack (+0x13c) with motions
-  0x5c1860, and its sub-pages CUIDStatusFileSec / FileIpu. Their art slots, text and layout aren't read.
+  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map and File** aren't ported (shown locked). Traced (Dec 2026), for their port:
+  - The Status manager (FUN_0041b910) loads each page's file by id; FUN_004392b0's table gives the slot (English is
+    column 1, the word's high half): index id818 = 2637 with id820 = 2647; Item id830 = 2671; Equip id6000 = 3387
+    (Vergil id6200 = 3422); Map id1908 = 2982 (its frame, and the room names 20600+); File id870 = 2719 with 2647.
+  - Map (CUIDStatusMap, vtable 0x610de0: update 0x489c90, draw 0x48a000; set-up FUN_0048a610). State 3 (FUN_0048a9f0)
+    picks an area from the list at +0x9850 (built by FUN_004953b0, up / down; cross opens it), state 4
+    (FUN_0048aee0) its rooms (+0x9860, a zoom toggle on cross). Area backdrops id 1901 + area = slots 2974-2980 (a
+    picture on the left, a white panel); the map itself is id 0x5d64d0[map] (2000.. = slots 2989.., the map index
+    by 0x5d8940): part 0 its frame, part 2 the doors' markers, then one MOD a room, in map space, shown when visited
+    (+0x97af) and placed by the view matrix +0x9740 from the area's rectangle 0x5d79f0 or a room's record
+    (FUN_004956a0: 16-byte records from 0x5d7b90, by room and map; rooms 0xd's two alternates 0x5d8860 / 0x5d8780). A
+    room's picture is id 0x5dac90[room] + 1000 (FUN_0048d8a0). Not read: which MOD is which room, where the visits
+    are kept (+0x9784's object), the doors' markers' rule.
+  - File (CUIDStatusFile, 0x60ddf0: 0x42d6b0 / 0x42dc90) is a section index: five model elements from 2719 (FILE,
+    ENEMY ITEM, DEVIL ARMS, STYLE GUNS, LIBRARY; motions 0x5c1860) and its six descriptions (20000-20005). A section
+    is CUIDStatusFileSec (0x60ed50: update 0x452ac0), which loads its entries' files by computed ids (0x454bf4,
+    0x455b70, 0x4578a4, 0x457914); an entry's picture plays through CUIDStatusFileIpu (0x615740: update 0x518bb0), an
+    IPU (PS2 MPEG-2 intra) stream. Not read: the entries, what unlocks each, the IPU files.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2, with the game's own art, lettering and places (slot 1708, CUIDGoldOrb's id293), and GameOver.sfd played as End is taken. Stand-ins: the orb's rise (its path and size over the 90 frames) is the port's; whether the game plays the movie a second time (FUN_00359380, by a global at gp-0x54cc) isn't decoded, the port plays it once. Rebirth's burst of light rays is the port's explosion. Gold Orb mode isn't modelled: Yellow Orbs only (its art is slot 1709).
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.
