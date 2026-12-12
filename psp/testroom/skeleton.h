@@ -56,5 +56,8 @@ extern int anim_battle_weapon;
 void anim_reset(AnimState *anim);
 void anim_update(AnimState *anim, const Player *player, float dt);
 void anim_pose(const AnimState *anim, const Player *player, const Combat *combat, Pose *pose, float time);
+/* Mission 19's partner (CPlVergil): set while his anim_update / anim_pose run, they play his own motions. */
+extern int anim_vergil;
+void anim_pose_motion(const AnimState *anim, Pose *pose, int m, float frame, int fade_m, float fade_frame, float w);
 
 #endif

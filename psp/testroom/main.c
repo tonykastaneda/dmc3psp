@@ -196,14 +196,14 @@ static int cmp_style_at, cmp_style_rank;   /* tests: "stylerank F R" sets the st
 static AnimState anim;
 /* Mission 19's partner, Vergil (EventTbl19 op 0x7e after demo 53: FUN_0025e540 makes a second player, CPlVergil;
  * docs/ARKHAM_SPEC.md 1). With no second pad he replays Dante's input a frame late (FUN_0021fe30 in mode 3:
- * FUN_00489590 / FUN_00489670, delay 0x594bd8[level], 1 frame at level 0). Stand-ins: Dante's moveset on Vergil's
- * body (his own isn't ported), no coat or sword, untouchable, his shots not fired. */
+ * FUN_00489590 / FUN_00489670, delay 0x594bd8[level], 1 frame at level 0), through his own moveset (vergil_player.c,
+ * docs/VERGIL_PLAYER.md). Stand-in: no enemy aims at him (untouchable). */
 static int partner_on;
 static Player partner;
-static Combat partner_combat;
 static AnimState partner_anim;
 static Pose partner_pose;
 static PlayerInput partner_input;   /* Dante's input a frame back */
+static VergilPlayer partner_vp;     /* his own moveset (CPlVergil, vergil_player.c) */
 static Combat combat;
 
 /* Rebellion is drawn in Dante's right hand (data bone 9: the -X side, which
@@ -1845,8 +1845,12 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
     } else {
         enemy_draw();
     }
-    if (partner_on) vergil_boss_draw_partner((const float (*)[3][3])partner_pose.world_rot, (const float (*)[3])partner_pose.world_pos,
-                                             partner.x, partner.y, partner.z, partner.yaw + MODEL_YAW_OFFSET);
+    if (partner_on && !vergil_player_hidden(&partner_vp)) {
+        VergilSwordPlace sword;
+        vergil_player_sword(&partner_vp, &sword);
+        vergil_boss_draw_partner((const float (*)[3][3])partner_pose.world_rot, (const float (*)[3])partner_pose.world_pos,
+                                 partner.x, partner.y, partner.z, partner.yaw + MODEL_YAW_OFFSET, &sword);
+    }
     {
         float eye[3] = {camera->x, camera->y, camera->z};
         nfx_draw(eye);   /* the PS2's own effects: orbs, Cerberus's ice */
@@ -2782,6 +2786,7 @@ static int cmp_fxtest[16][4], cmp_fxtest_count;   /* "fxtest frame bank kind id"
 static int cmp_no_trace, cmp_heap_leave, cmp_fastwaves, cmp_clear_minions, cmp_events_play, cmp_credits_at, cmp_credits_kills;
 static int cmp_bp_floor, cmp_bp_visits, cmp_bp_boss=-1, cmp_bp_group=-1;
 static int cmp_bp_warp[32][2], cmp_bp_warps;
+static int cmp_vpact[16][2], cmp_vpact_count;   /* "vpact frame action": the partner Vergil starts his action then */
 static int cmp_dact[16][2], cmp_dact_count;   /* "dact frame action": Dante starts that command-table action's move then */
 static int cmp_boss_hits[8][2], cmp_boss_hit_count;   /* "bosshits frame n": every enemy alive then takes n heavy hits */
 static float cmp_hurt;
@@ -2903,6 +2908,9 @@ static void cmp_load(void) {
         else if (strncmp(line, "fxtest ", 7) == 0) {
             if (cmp_fxtest_count < 16 && sscanf(line + 7, "%d %d %d %d", &cmp_fxtest[cmp_fxtest_count][0], &cmp_fxtest[cmp_fxtest_count][1],
                                               &cmp_fxtest[cmp_fxtest_count][2], &cmp_fxtest[cmp_fxtest_count][3]) == 4) ++cmp_fxtest_count;
+        }
+        else if (strncmp(line, "vpact ", 6) == 0) {
+            if (cmp_vpact_count < 16 && sscanf(line + 6, "%d %d", &cmp_vpact[cmp_vpact_count][0], &cmp_vpact[cmp_vpact_count][1]) == 2) ++cmp_vpact_count;
         }
         else if (strncmp(line, "dact ", 5) == 0) {
             if (cmp_dact_count < 16 && sscanf(line + 5, "%d %d", &cmp_dact[cmp_dact_count][0], &cmp_dact[cmp_dact_count][1]) == 2) ++cmp_dact_count;
@@ -5288,6 +5296,7 @@ int main(int argc, char *argv[]) {
     anim_reset(&anim);
     combat_reset(&combat);
     combat_ready = motions_loaded > 0 && combat_init();
+    if (motions_loaded > 0) vergil_player_init();   /* Mission 19's partner's motions (vergil_player.c) */
     dummy_ready = motions_loaded > 0 && enemy_init();
     if (combat_ready && game_file_exists("AUTOEXIT.TXT")) {   /* autotest only: it slows the boot */
         moves_finished = combat_selftest(&moves_total, &moves_failed, &moves_fallbacks);
@@ -6325,7 +6334,8 @@ int main(int argc, char *argv[]) {
             if (!partner_on && arkham_boss_health() > 0.0f && arkham_boss_health() <= 9000.0f && !arkham_boss_dying()) {
                 partner = player;
                 partner.x += cosf(player.yaw) * 200.0f; partner.z -= sinf(player.yaw) * 200.0f;
-                combat_reset(&partner_combat);
+                partner.attacking = partner.gun_stance = partner.free_fall = 0;
+                vergil_player_reset(&partner_vp);
                 partner_anim = anim;
                 memset(&partner_input, 0, sizeof partner_input);
                 partner_on = 1;
@@ -6340,14 +6350,19 @@ int main(int argc, char *argv[]) {
             }
             if (partner_on) {
                 FollowCamera beside = camera;   /* his stick read as Dante's was; Dante's camera untouched */
-                partner_input.reset = partner_input.toggle_viewer = partner_input.taunt = 0;
-                combat_update(&partner_combat, &partner, &partner_input, player.devil ? dt * 1.1f : dt);
+                float dante_at[4] = {player.x, player.y, player.z, player.yaw};
+                partner_input.reset = partner_input.toggle_viewer = 0;
+                { int k; for (k = 0; k < cmp_vpact_count; ++k) if (cmp_vpact[k][0] == frames) vergil_player_force(&partner_vp, &partner, cmp_vpact[k][1]); }
+                /* His moveset (CPlVergil's commands and actions), then the base player code (walking, jumping) and his
+                 * own motions on it (skeleton.c anim_vergil). Devil Trigger runs his clock 1.1 times (main.c's Dante). */
+                vergil_player_update(&partner_vp, &partner, &partner_input, dante_at, &partner_pose, partner.devil ? dt * 1.1f : dt);
+                partner.gun_stance = 0;
                 player_update(&partner, &beside, &partner_input, dt);
+                anim_vergil = 1;
                 anim_update(&partner_anim, &partner, dt);
-                anim_pose(&partner_anim, &partner, &partner_combat, &partner_pose, time);
+                anim_vergil = 0;
+                vergil_player_pose(&partner_vp, &partner_anim, &partner, &partner_pose, time);
                 pose_evaluate(&partner_pose);
-                combat_take_shots(&partner_combat);   /* his shots aren't fired */
-                vergil_boss_partner_drawn(partner_combat.move != MOVE_NONE || partner_combat.sword_out > 0.0f);
                 partner_input = input;
             }
         } else partner_on = 0;

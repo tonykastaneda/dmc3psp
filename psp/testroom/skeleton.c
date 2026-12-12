@@ -1,6 +1,7 @@
 #include "skeleton.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Only the bone tables are used here; the unused mesh/texture arrays are
@@ -170,8 +171,33 @@ void anim_reset(AnimState *anim) {
 
 static int battle_idle_motion(void);
 
+/* Mission 19's partner (CPlVergil): the base code's own requests (bank 0's script n plays motion file 0's n, Dante's
+ * 2-NN) play his file 0 instead (vp0-NN), where he has one (tools/prepare_vergil_player.py). */
+int anim_vergil;
+static int mapm(int m) {
+    static short map[2048];
+    static int ready;
+    if (!anim_vergil || m < 0) return m;
+    if (!ready) {
+        int i, n = motion_count() < 2048 ? motion_count() : 2048;
+        for (i = 0; i < n; ++i) {
+            const char *name = motion_get(i)->name;
+            char own[16];
+            map[i] = (short)i;
+            if (name && name[0] == '2' && name[1] == '-') {
+                int j;
+                snprintf(own, sizeof(own), "vp0-%s", name + 2);
+                j = motion_find(own);
+                if (j >= 0) map[i] = (short)j;
+            }
+        }
+        ready = 1;
+    }
+    return m < 2048 ? map[m] : m;
+}
+
 void anim_update(AnimState *anim, const Player *player, float dt) {
-    const Motion *idle = motion_get(MOTION_IDLE), *walk = motion_get(MOTION_WALK), *run = motion_get(MOTION_RUN);
+    const Motion *idle = motion_get(mapm(MOTION_IDLE)), *walk = motion_get(mapm(MOTION_WALK)), *run = motion_get(mapm(MOTION_RUN));
     int moving = player->speed > 1.0f;
     float frames = dt * MOTION_FPS;
     if (anim->viewer) {
@@ -220,7 +246,7 @@ void anim_update(AnimState *anim, const Player *player, float dt) {
     if (!moving && player->on_ground && player->jump_motion < 0 && !player->attacking && !player->gun_stance &&
         !player->locked_on && !player->devil && battle_idle_motion() < 0) {
         anim->idle_time += frames;
-        if (!anim->long_idle && anim->idle_time >= 600.0f && motion_find("2-03") >= 0) {
+        if (!anim->long_idle && anim->idle_time >= 600.0f && mapm(motion_find("2-03")) >= 0) {
             anim->long_idle = 1;
             anim->long_frame = 0.0f;
         }
@@ -229,7 +255,7 @@ void anim_update(AnimState *anim, const Player *player, float dt) {
         anim->long_idle = 0;
     }
     if (battle_idle_motion() >= 0) anim->battle_frame = motion_wrap(motion_get(battle_idle_motion()), anim->battle_frame + frames);
-    if (anim->long_idle) anim->long_frame = motion_wrap(motion_get(motion_find("2-03")), anim->long_frame + frames);
+    if (anim->long_idle) anim->long_frame = motion_wrap(motion_get(mapm(motion_find("2-03"))), anim->long_frame + frames);
     anim->walk_frame = motion_wrap(walk, anim->walk_frame + frames);
     anim->run_frame = motion_wrap(run, anim->run_frame + frames);
 }
@@ -303,9 +329,13 @@ int anim_battle_weapon = -1;
  * idle, after +0x2870's 2 frames). Nevan's (s26-00) isn't packed: she keeps 2-00. Swordmaster's Rebellion variant
  * (13:6) isn't picked. */
 static int battle_idle_motion(void) {
-    static int cached[5] = {-2, -2, -2, -2, -2};
+    static int cached[5] = {-2, -2, -2, -2, -2}, yamato = -2;
     static const char *names[5] = {"rb-00", "s24-00", "s25-00", "s26-00", "s27-00"};
     if (anim_battle_weapon < 0 || anim_battle_weapon > 4) return -1;
+    if (anim_vergil) {   /* his only weapon, Yamato: bank 3+w's 0 is file 31's 0 for every w (pl001 chunk 5) */
+        if (yamato == -2) yamato = motion_find("vp31-00");
+        return yamato;
+    }
     if (cached[anim_battle_weapon] == -2) cached[anim_battle_weapon] = motion_find(names[anim_battle_weapon]);
     return cached[anim_battle_weapon];
 }
@@ -316,13 +346,13 @@ static void locomotion_sample(const AnimState *anim, const Combat *combat, Motio
     int idle_motion = battle_idle_motion() >= 0 ? battle_idle_motion() : MOTION_IDLE;
     /* Standing with the sword still drawn: Rebellion's ready stance. */
     if (combat && combat->sword_out > 0.0f && combat_idle_motion() >= 0) idle_motion = combat_idle_motion();
-    if (anim->long_idle && idle_motion == MOTION_IDLE) motion_sample(motion_get(motion_find("2-03")), anim->long_frame, &idle);
+    if (anim->long_idle && idle_motion == MOTION_IDLE) motion_sample(motion_get(mapm(motion_find("2-03"))), anim->long_frame, &idle);
     else if (idle_motion == battle_idle_motion()) motion_sample(motion_get(idle_motion), anim->battle_frame, &idle);
-    else motion_sample(motion_get(idle_motion), motion_wrap(motion_get(idle_motion), anim->idle_frame), &idle);
+    else motion_sample(motion_get(mapm(idle_motion)), motion_wrap(motion_get(mapm(idle_motion)), anim->idle_frame), &idle);
     /* Only the motions with weight are sampled: this runs on the PSP every frame. */
     if (anim->move_blend <= 0.0f) { *out = idle; return; }
-    if (anim->run_blend > 0.0f) motion_sample(motion_get(MOTION_RUN), anim->run_frame, &run);
-    if (anim->run_blend < 1.0f) motion_sample(motion_get(MOTION_WALK), anim->walk_frame, &walk);
+    if (anim->run_blend > 0.0f) motion_sample(motion_get(mapm(MOTION_RUN)), anim->run_frame, &run);
+    if (anim->run_blend < 1.0f) motion_sample(motion_get(mapm(MOTION_WALK)), anim->walk_frame, &walk);
     if (anim->run_blend >= 1.0f) moving = &run;
     else if (anim->run_blend <= 0.0f) moving = &walk;
     else { blend_samples(&move, &walk, &run, anim->run_blend); moving = &move; }
@@ -333,21 +363,26 @@ static void locomotion_sample(const AnimState *anim, const Combat *combat, Motio
 
 void anim_pose(const AnimState *anim, const Player *player, const Combat *combat, Pose *pose, float time) {
     static MotionSample sa, sb, sc, sj;
-    static int fall_motion = -2;
-    static float air_weight = 0.0f, fall_frame = 0.0f, last_time = 0.0f;
+    static int fall_motions[2] = {-2, -2};
+    static float air_weights[2], fall_frames[2], last_times[2];   /* Dante's, the partner's */
+    int who = anim_vergil != 0, fall_motion;
+    float *air_weight_p = &air_weights[who], *fall_frame_p = &fall_frames[who];
     int attacking = combat && combat->move != MOVE_NONE;
-    float dt = time - last_time, target;
+    float dt = time - last_times[who], target;
     int air_source = -1;
     float air_frame = 0.0f;
-    last_time = time;
+#define air_weight (*air_weight_p)
+#define fall_frame (*fall_frame_p)
+    last_times[who] = time;
     if (dt < 0.0f || dt > 0.2f) dt = 1.0f / 60.0f;
-    if (fall_motion == -2) fall_motion = motion_find("2-16");  /* in-air loop (6 frames, loops at 5) */
+    if (fall_motions[who] == -2) fall_motions[who] = mapm(motion_find("2-16"));  /* in-air loop (6 frames, loops at 5) */
+    fall_motion = fall_motions[who];
     (void)pose_procedural;
 
     /* Jump / landing / fall pose source, blended over locomotion. */
     if (!anim->viewer && !attacking) {
         if (player->jump_motion >= 0) {
-            air_source = player->jump_motion;
+            air_source = mapm(player->jump_motion);
             air_frame = player->jump_frame;
         } else if (!player->on_ground && fall_motion >= 0) {
             fall_frame = motion_wrap(motion_get(fall_motion), fall_frame + dt * MOTION_FPS);
@@ -411,4 +446,23 @@ void anim_pose(const AnimState *anim, const Player *player, const Combat *combat
     }
     locomotion_sample(anim, combat, &sa);
     apply_sample(pose, &sa, 0, 0.0f, 0);
+#undef air_weight
+#undef fall_frame
+}
+
+/* A move's pose: motion m at frame (m < 0: locomotion), blended from fade_m at fade_frame (fade_m < 0: locomotion) by
+ * weight w (CPlVergil's moves, vergil_player.c). */
+void anim_pose_motion(const AnimState *anim, Pose *pose, int m, float frame, int fade_m, float fade_frame, float w) {
+    static MotionSample a, b, c;
+    reset_offsets(pose);
+    if (m >= 0) motion_sample(motion_get(m), frame, &a);
+    else locomotion_sample(anim, NULL, &a);
+    if (w > 0.0f) {
+        if (fade_m >= 0) motion_sample(motion_get(fade_m), fade_frame, &b);
+        else locomotion_sample(anim, NULL, &b);
+        blend_samples(&c, &a, &b, w);
+        apply_sample(pose, &c, 0, 0.0f, 0);
+    } else {
+        apply_sample(pose, &a, 0, 0.0f, 0);
+    }
 }
