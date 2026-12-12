@@ -50,9 +50,9 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Holy Water is now the game's: no throw
        move (state 0x2b only waits on his cancels); a 40-frame clock (+0x28cc), then every enemy takes Dante's record
        0x5a6a70 for the difficulty (10000 on Easy / Normal) x its class's column 7 (FUN_002f22c0; Cerberus his own,
-       FUN_002abac0), bosses and chessmen included, and V0x36e plays on him (FUN_002e0930). Left open: the three pages, whose classes are mapped (StandIns.md) but
-       not ported: each is a screen of its own (Equip a turning 3D weapon, Map 20 pieces and a room list, File five
-       models and two sub-pages).
+       FUN_002abac0), bosses and chessmen included, and V0x36e plays on him (FUN_002e0930). Equip is ported
+       (CUIDStatusWeapon, slot 3387). Left open: Map (an area list, ~25 map files of room pieces shown by visit, per-room
+       zoom and pictures) and File (six sections of entries, pictures played as IPU streams), mapped in StandIns.md.
 - [x] 20. Game Over: the GameOver.sfd movie on End (MDATA1 entry 2, converted with the others); the game's lettering
        and art (slot 1708, CUIDGoldOrb's id293).
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. Left open: Vergil's player moveset

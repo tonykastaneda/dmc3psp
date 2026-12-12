@@ -952,7 +952,7 @@ int shop_run(ShopState *state, MenuPad pad, MenuAfterFrame after_frame, int fram
 /* ---- The pause menu's Status (CUIDStatusIndex, slot 2637): laid out like Customize. Item (CUIDStatusItem) works;
  * Equip, Map and File aren't in yet. Item uses the item shop's screen (slot 2649), as the game's does, listing what
  * he holds with its name, and uses one as FUN_00427660 in SLUS_213.61 does (main.c's PAUSE_USE_ITEM). */
-enum { STATUS_INDEX = 1, STATUS_ITEM };
+enum { STATUS_INDEX = 1, STATUS_ITEM, STATUS_EQUIP, STATUS_MAP, STATUS_FILE };
 enum { SROW_ITEM, SROW_EQUIP, SROW_MAP, SROW_FILE, SROW_EXIT, STATUS_ROWS };
 #define STATUS_TEXT 4        /* shop_text's screen for 2637's messages */
 #define STATUS_LIST 7        /* the item screen's rows: Vital Star S to the Gold Orb (the Yellow Orb is on its bar) */
@@ -962,6 +962,81 @@ static int status_list[STATUS_LIST], status_count;
 static const short status_item_names[STATUS_LIST] = {20003, 20004, 20005, 20006, 20000, 20001, 20002};
 
 void pause_set_gauges(int hp_full, int dt_full) { status_hp_full = hp_full; status_dt_full = dt_full; }
+/* ---- Status > Equip (CUIDStatusWeapon: vtable 0x612910, update FUN_004c3bd0, set-up of a side FUN_004c4870, its
+ * weapon names FUN_004c4fe0, the EXP text FUN_004c5990). A view: side 0 the guns, side 1 the devil arms (it opens on
+ * 0, +0x3de5); L1 / R1 change side (sound 0xc), cross or triangle leave (sound 3). The game carries two of each and
+ * highlights both; the port carries every weapon it holds, so the one in hand is highlighted [stand-in]. */
+static struct { unsigned int owned; int melee, gun, style, level; unsigned int exp, next; } status_equip;
+static int equip_side;
+void pause_set_equip(unsigned int owned, int melee, int gun, int style, int level, unsigned int exp, unsigned int next) {
+    status_equip.owned = owned; status_equip.melee = melee; status_equip.gun = gun; status_equip.style = style;
+    status_equip.level = level; status_equip.exp = exp; status_equip.next = next;
+}
+/* A PS2 vertex colour (R, G, B, A in memory, 0x80 = 1.0) as the PSP's. */
+static unsigned int ps2_color(unsigned int c) {
+    unsigned int r = (c & 0xff) * 2, g = (c >> 8 & 0xff) * 2, b = (c >> 16 & 0xff) * 2;
+    if (r > 255) r = 255;
+    if (g > 255) g = 255;
+    if (b > 255) b = 255;
+    return 0xff000000u | b << 16 | g << 8 | r;
+}
+/* A quad drawn from its left edge to frac of its width (the EXP bar's fill, its +0x184 scale). */
+static void draw_quad_fill(int group, int index, unsigned int color, float frac) {
+    const Quad *q = group_quad(group, index);
+    if (frac <= 0.0f) return;
+    if (frac > 1.0f) frac = 1.0f;
+    bind_atlas(q->atlas);
+    unit_quad(q->u0, q->v0, q->u0 + (q->u1 - q->u0) * frac, q->v1, q->x0, q->y0, q->x0 + (q->x1 - q->x0) * frac, q->y1, color, 0);
+}
+/* The game's text places are in its 640 x 448 frame. */
+static int equip_text_x(int x) { return (int)(SCR_W / 2.0f + ((float)x * 0.8f - 256.0f) * SPREAD * UNIT); }
+static int equip_text_y(int y) { return (int)(SCR_H / 2.0f - (224.0f - (float)y) * UNIT); }
+
+static void status_draw_equip(void) {
+    /* 0x5db540: the style's quad in part 8 by the game's style (0 Swordmaster, 1 Gunslinger, 2 Trickster, 3 Royalguard,
+     * 4 Quicksilver, 5 Doppelganger) and side; 0x5db590: its bar's colour. */
+    static const unsigned char style_quad[6][2] = {{2, 12}, {3, 13}, {1, 11}, {4, 14}, {5, 15}, {6, 16}};
+    static const unsigned int bar_color[6] = {0x803142b0u, 0x807c3d2fu, 0x801e4a58u, 0x80419a40u, 0x80c040c0u, 0x802060e0u};
+    int side = equip_side, k, style = status_equip.style, levelled = style != 4 && style != 5;
+    char text[32];
+    draw_image(IMG_STATUS_EQUIP);
+    draw_quad(GROUP_EQUIP_RINGS, side ? 2 : 0, BRIGHT);
+    draw_quad(GROUP_EQUIP_RINGS, side ? 3 : 1, BRIGHT);
+    draw_quad(GROUP_EQUIP_LABELS, side ? 2 : 0, BRIGHT);   /* R1 DEVIL ARMS on the guns' side, GUNS L1 on the other */
+    draw_quad(GROUP_EQUIP_LABELS, side ? 3 : 1, BRIGHT);
+    draw_quad(GROUP_EQUIP_LABELS, side ? 7 : 8, BRIGHT);
+    /* The two guns' levels (+0x55 by slot): the port has no gun levels, so Lv1 [stand-in]. */
+    if (!side) { draw_quad(GROUP_EQUIP_LABELS, 9, BRIGHT); draw_quad(GROUP_EQUIP_LABELS, 4, BRIGHT); }
+    if (style >= 0 && style < 6) {
+        draw_quad(GROUP_EQUIP_STYLE, style_quad[style][side], BRIGHT);
+        draw_quad(GROUP_EQUIP_STYLE, side ? 10 : 0, BRIGHT);   /* STYLE */
+        if (levelled) {
+            draw_quad(GROUP_EQUIP_STYLE, status_equip.level + (side ? 0x11 : 7), BRIGHT);
+            draw_quad(GROUP_EQUIP_BAR, side ? 2 : 0, BRIGHT);
+            draw_quad_fill(GROUP_EQUIP_BAR, side ? 3 : 1, ps2_color(bar_color[style]),
+                           status_equip.next ? (float)status_equip.exp / (float)status_equip.next : 0.0f);
+            /* 0x30fc <N00> (EXP), 0x30fe "/", 0x30fd <N01> (the level's EXP); the game puts them at (400 or 0xb0, 0xb2) in
+             * FUN_00319660's frame, which isn't read: here under the bar [stand-in]. */
+            {
+                const Quad *q = group_quad(GROUP_EQUIP_BAR, side ? 2 : 0);
+                snprintf(text, sizeof(text), "%u/%u", status_equip.exp, status_equip.next);
+                text_lines((int)(SCR_W / 2.0f + q->x0 * SPREAD * UNIT), (int)(SCR_H / 2.0f - q->y0 * UNIT) + 2, text, 0xffffffff);
+            }
+        }
+    }
+    for (k = 0; k < 10; ++k) {   /* the rows: the weapons in hand of this side (FUN_00417110: row k is weapon k) */
+        int held = side ? k == status_equip.melee : k == status_equip.gun;
+        if (held && (side ? k < 5 : k >= 5)) draw_quad(GROUP_EQUIP_ROWS, k, BRIGHT);
+    }
+    for (k = 0; k < 5; ++k) {   /* id6003 / id6002's names: shown if held (FUN_004c44a0's masks), tinted if in hand */
+        int weapon = side ? k : 5 + k;
+        int in_hand = side ? weapon == status_equip.melee : weapon == status_equip.gun;
+        if (status_equip.owned >> weapon & 1)
+            draw_quad(side ? GROUP_EQUIP_ARM_NAMES : GROUP_EQUIP_GUN_NAMES, k, ps2_color(in_hand ? 0x8040c0c0u : 0x80808080u));
+    }
+    draw_quad(GROUP_EQUIP_BOX, side ? 1 : 0, BRIGHT);
+    text_lines(equip_text_x(0xaf), SCR_H - 22, "L/R CHANGE   O EXIT", 0xffb0b0b0);   /* 0x3108: <BTN 17> Exit */
+}
 int pause_used_item(void) { return status_used; }
 
 static void status_fill_list(void) {
@@ -999,11 +1074,20 @@ static PauseAction status_update(unsigned int pressed) {
         if (pressed & PSP_CTRL_START) { status_page = 0; return PAUSE_RESUME; }
         if (pressed & PSP_CTRL_CROSS) {
             if (status_cursor == SROW_EXIT) { status_page = 0; return PAUSE_RESUME; }   /* 20004 "Return to game." */
+            if (status_cursor == SROW_EQUIP) { status_page = STATUS_EQUIP; equip_side = 0; return PAUSE_NONE; }
             if (status_cursor == SROW_ITEM) {
                 status_page = STATUS_ITEM; status_item_cursor = 0; status_note = 0; status_confirm = 0;
                 status_fill_list();
             }
         }
+        return PAUSE_NONE;
+    }
+    if (status_page == STATUS_EQUIP) {
+        /* FUN_004c3bd0 state 2: L1 to side 0, R1 to side 1; cross or triangle back (circle here, as the port's menus). */
+        if (pressed & PSP_CTRL_LTRIGGER) equip_side = 0;
+        if (pressed & PSP_CTRL_RTRIGGER) equip_side = 1;
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS | PSP_CTRL_TRIANGLE)) status_page = STATUS_INDEX;
+        if (pressed & PSP_CTRL_START) { status_page = 0; return PAUSE_RESUME; }
         return PAUSE_NONE;
     }
     status_fill_list();
@@ -1039,7 +1123,7 @@ static void status_draw_index(void) {
     draw_quad(GROUP_STATUS_BARS, 1 + status_cursor, BRIGHT);
     draw_quad(GROUP_STATUS_LABELS, 0, BRIGHT);   /* STATUS */
     for (i = 0; i < STATUS_ROWS; ++i) {
-        int working = i == SROW_ITEM || i == SROW_EXIT;
+        int working = i == SROW_ITEM || i == SROW_EQUIP || i == SROW_EXIT;
         draw_quad(GROUP_STATUS_LABELS, 1 + i, i == status_cursor ? BRIGHT : working ? DIM : LOCKED);
     }
     draw_quad(GROUP_STATUS_BOX, 0, 0xe0ffffff);
@@ -1048,7 +1132,7 @@ static void status_draw_index(void) {
         float centre = (b->x0 + b->x1) * 0.5f * SPREAD, half = (b->x1 - b->x0) * 0.5f;
         int x = (int)(SCR_W / 2.0f + (centre - half) * UNIT) + 12, y = (int)(SCR_H / 2.0f - b->y1 * UNIT) + 10;
         text_lines(x, y, shop_message(STATUS_TEXT, 20000 + status_cursor), 0xffffffff);
-        if (status_cursor != SROW_ITEM && status_cursor != SROW_EXIT) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
+        if (status_cursor == SROW_MAP || status_cursor == SROW_FILE) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
     }
 }
 
@@ -1090,6 +1174,7 @@ static void status_draw_items(void) {
 static void status_draw(void) {
     begin_2d();
     if (status_page == STATUS_ITEM && menu_shop) status_draw_items();
+    else if (status_page == STATUS_EQUIP) status_draw_equip();
     else status_draw_index();
     end_2d();
     sceGuEnable(GU_DEPTH_TEST);

@@ -81,6 +81,9 @@ void pause_draw(void);
  * PAUSE_USE_ITEM: main uses pause_used_item() (the shop's numbering: 0 Vital Star S... 3 Holy Water) and takes
  * one away; Holy Water also closes the menu, as the game's does. */
 void pause_set_gauges(int hp_full, int dt_full);
+/* Status > Equip's view: weapons held (bit w), the ones in hand, the style (the game's numbering: 0 Swordmaster, 1
+ * Gunslinger, 2 Trickster, 3 Royalguard, 4 Quicksilver, 5 Doppelganger), its level (0-2) and EXP within it of next. */
+void pause_set_equip(unsigned int owned, int melee, int gun, int style, int level, unsigned int exp, unsigned int next);
 int pause_used_item(void);
 
 #endif

@@ -3048,6 +3048,7 @@ static void cmp_pad(int frame, PlayerInput *input) {
         else if (!strcmp(b, "menu_cross") && pressed) debug_pressed |= PSP_CTRL_CROSS;
         else if (!strcmp(b, "menu_down") && pressed) debug_pressed |= PSP_CTRL_DOWN;
         else if (!strcmp(b, "menu_right") && pressed) debug_pressed |= PSP_CTRL_RIGHT;
+        else if (!strcmp(b, "menu_r") && pressed) debug_pressed |= PSP_CTRL_RTRIGGER;   /* tests: R in the menus (Status > Equip's side) */
         else if (!strcmp(b, "select")) input->taunt = pressed;
         else if (!strcmp(b, "lmelee")) input->next_melee = pressed;   /* L tapped: the next melee weapon */
         else if (!strcmp(b, "lgun")) input->next_gun = pressed;       /* L + square: the next gun */
@@ -5635,6 +5636,12 @@ int main(int argc, char *argv[]) {
             } else if (pause_active) {
                 PauseAction action;
                 pause_set_gauges(player.health >= player.health_max, player.dt_energy >= player.dt_max);
+                {   /* the style in the game's numbering, its level and EXP within it (0x594850: 30000, then 99999 a level) */
+                    static const int game_style[STYLE_COUNT] = {2, 0, 1, 3, 4, 5};
+                    int s = (int)player.style, level = s < STYLE_PROGRESS_COUNT ? player_style_level(player.style) - 1 : 0;
+                    unsigned int xp = s < STYLE_PROGRESS_COUNT ? player_style_xp[s] : 0, base = level == 0 ? 0u : level == 1 ? 30000u : 129999u;
+                    pause_set_equip(player_owned, player.melee_weapon, player.gun_weapon, game_style[s], level, xp - base, level == 0 ? 30000u : 99999u);
+                }
                 action = pause_update(debug_pressed);
                 if (action == PAUSE_RESUME) pause_active = 0;
                 else if (action == PAUSE_USE_ITEM) {

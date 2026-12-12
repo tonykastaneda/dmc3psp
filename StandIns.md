@@ -66,11 +66,15 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (enemy.c enemy_holy_water and each boss's *_holy_water). Stand-ins: the reaction is the kind's own heavy-hit one (the
   game's picks one of three callbacks by the component's mode); Envy's block isn't identified (25 assumed: anything
   from 15 kills its 400); the stun gauges' share (+8 / +0xc) isn't taken. V0x36e is placed 100 up from his feet and plays its own
-  length once (the game holds it until bit 0x52 of 0x1e58e30 ends it, not traced). **The pages** aren't ported (shown
-  locked). Mapped (Dec 2026): Equip is CUIDStatusWeapon (vtable 0x612910: update 0x4c3bd0, draw 0x4c4210): a turning
-  3D weapon (its matrix at +0x3da0), two sides swapped by the shoulder buttons (+0x3de5, sound 0xc) with a fade
-  (DAT_00618ab8), circle / cross / triangle leave (sound 3); FUN_004c44a0 builds the held-weapon bit masks (+0x3dea,
-  +0x3de8). Map is CUIDStatusMap (0x610de0: 0x489c90 / 0x48a000): three loaded files (+0x3c..+0x44), 20 piece objects
+  length once (the game holds it until bit 0x52 of 0x1e58e30 ends it, not traced). **Equip** is ported (menu.c status_draw_equip): CUIDStatusWeapon (vtable 0x612910: update 0x4c3bd0, a side's
+  set-up 0x4c4870, its names 0x4c4fe0, the EXP text 0x4c5990) loads id6000 (slot 3387) and per side id6003 / id6002
+  (3403 guns, 3395 devil arms); it's a view: side 0 the guns, 1 the devil arms (it opens on 0), L1 / R1 change side,
+  cross or triangle leave. Shown as the game shows and hides its quads: the rings, R1 DEVIL ARMS / GUNS L1, the style
+  (0x5db540) with its level and its EXP bar (colour 0x5db590, filled EXP / 0x594850's 30000 or 99999) and numbers, the
+  rows and names of the weapons held. Stand-ins: the game carries two devil arms and two guns and highlights both, the
+  port carries all it holds and highlights the one in hand; the port has no gun levels, so the guns show Lv1; the
+  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map and File** aren't ported
+  (shown locked). Map is CUIDStatusMap (0x610de0: 0x489c90 / 0x48a000): three loaded files (+0x3c..+0x44), 20 piece objects
   of 0x600 from +0x1280, and up to 16 rooms at +0x9850 with the one Dante is in (+0x9798) picked out. File is
   CUIDStatusFile (0x60ddf0: 0x42d6b0 / 0x42dc90): five model elements from its UI pack (+0x13c) with motions
   0x5c1860, and its sub-pages CUIDStatusFileSec / FileIpu. Their art slots, text and layout aren't read.

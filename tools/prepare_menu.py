@@ -79,6 +79,9 @@ ITEM_PRICES = 0x5DB680    # in SLUS_213.61: 8 items x 8 prices, rising with each
 ITEM_MAX_HELD, ITEM_MAX_BUYS = 0x61A868, 0x61A870   # s8 each: how many can be held, and bought (< 1: no limit)
 # The pause menu's Status (CUIDStatusIndex): laid out like Customize, its Item page is the item shop's screen.
 STATUS = 2637
+# Its pages (FUN_0041b910 loads them by id, FUN_004392b0's table gives the English slot): Equip id6000 = 3387 with the
+# weapon names id6003 = 3403 (guns) and id6002 = 3395 (devil arms); Map id1908 = 2982; File id870 = 2719 with id820 = 2647.
+STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
 GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS)
 IMAGES += [
@@ -86,6 +89,7 @@ IMAGES += [
     ("IMG_CUSTOMIZE", [(CUSTOMIZE, 0, True, EXTEND, {}), (CUSTOMIZE, 6, True, CENTRE, {1: None})]),
     ("IMG_ITEM_SHOP", [(ITEM_SHOP, 0, True, EXTEND, {})]),
     ("IMG_STATUS", [(STATUS, 0, True, EXTEND, {}), (STATUS, 6, True, CENTRE, {1: None})]),
+    ("IMG_STATUS_EQUIP", [(STATUS_EQUIP, 0, True, EXTEND, {})]),
     # Not working yet, so shown whole as they are on the disc.
     ("IMG_ACTION_SHOP", "all", ACTION_SHOP),
     ("IMG_GUN_SHOP", "all", GUN_SHOP),
@@ -123,6 +127,18 @@ GROUPS = [
     ("GROUP_STATUS_LABELS", STATUS, 2, True),
     ("GROUP_STATUS_BOX", STATUS, 4, True),
     ("GROUP_STATUS_BARS", STATUS, 8, True),
+    # Status > Equip (CUIDStatusWeapon, FUN_004c4870 shows and hides their quads by the side, 0 guns / 1 devil arms):
+    # 2 the four rings (0-1 side 0, 2-3 side 1); 4 R1 + DEVIL ARMS, GUNS + L1, the gun levels (4-6 the other one's,
+    # 9-11 the one in hand), the arrows 7 / 8; 6 the style's EXP bar (0-1 side 0, 2-3 side 1); 8 STYLE (0 / 10), the six
+    # styles (1-6 / 11-16) and Lv1-3 (7-9 / 17-19); 10 the ten weapons' row strips; 12 the two description boxes.
+    ("GROUP_EQUIP_RINGS", STATUS_EQUIP, 2, True),
+    ("GROUP_EQUIP_LABELS", STATUS_EQUIP, 4, True),
+    ("GROUP_EQUIP_BAR", STATUS_EQUIP, 6, True),
+    ("GROUP_EQUIP_STYLE", STATUS_EQUIP, 8, True),
+    ("GROUP_EQUIP_ROWS", STATUS_EQUIP, 10, True),
+    ("GROUP_EQUIP_BOX", STATUS_EQUIP, 12, True),
+    ("GROUP_EQUIP_GUN_NAMES", EQUIP_GUN_NAMES, 0, True),
+    ("GROUP_EQUIP_ARM_NAMES", EQUIP_ARM_NAMES, 0, True),
     # The Game Over screen (CUIDGoldOrb: FUN_001afd50 id 0x125 = id293, through FUN_004392b0's table 0x5c6f70 slot
     # 1708 in English, 1709 in Gold Orb mode). 0: the dark wash, then two digits of the orbs held (bottom right); 2: the
     # Yellow Orb's face, its name, the small orb by the count, the face again; 4: REBIRTH, CONTINUE, RESTART THE
