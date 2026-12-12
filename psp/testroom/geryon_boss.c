@@ -245,9 +245,9 @@ static void shells_update(float frames) {
         if (s->kind == PART_MISSILE) {
             /* Its collider (FUN_004bd9d0 type 0x81 -> FUN_004bdc30): Geryon's attack record 5 (table 0x5d69b0:
              * 1000, kind 0, reaction 500, so heavy as the records read elsewhere) on a sphere of radius 170 (+0x3f0),
-             * offset 150 along its frame's second axis (+0x3e4): which way that points isn't read, so the sphere is
-             * centred on the missile [inferred]. */
-            float cy = s->pos[1] - (gb.dante[1] + 100.0f);
+             * offset 150 along its frame's second axis (+0x3e4): the frame only turns about Y (4bddf0 / 4be160 set
+             * (0, facing, 0)), so that axis is up and the sphere is 150 over the missile, Dante's middle at its height. */
+            float cy = s->pos[1] + 150.0f - (gb.dante[1] + 100.0f);
             float dm = sqrtf((gb.dante[0] - s->pos[0]) * (gb.dante[0] - s->pos[0]) + cy * cy + (gb.dante[2] - s->pos[2]) * (gb.dante[2] - s->pos[2]));
             if (dm < 170.0f + DANTE_RADIUS) {
                 fx_hit_spark(s->pos);
@@ -265,7 +265,8 @@ static void shells_update(float frames) {
  * at motion frame 107, 11 at 226) that after 30 frames lets out its missiles (FUN_004bd7d0's types): on the bridge
  * (type 0, 4bddf0) two, 100 to each side, 20 a frame along his facing, for 180 frames; on the ground (type 1,
  * 4be160) three at rank 0 (five above), at -90, 0 and +90 degrees from his facing (45 apart above), from 200 out,
- * 30 a frame, for 90 frames. Their hit is attack record 5 (shells_update). */
+ * 30 a frame, for 90 frames. Their hit is attack record 5 (shells_update). Their height is his own: the launcher keeps
+ * its owner's +0x54 at +0x4d0 (FUN_004bdaf0) and 4bddf0 / 4be160 put each missile's y there, so they skim his floor. */
 static void fire_missiles(int bone) {
     float at[3], local[3];
     int i, n;
@@ -280,11 +281,11 @@ static void fire_missiles(int bone) {
         if (gb.phase == 0) {
             float side = i ? 100.0f : -100.0f;
             a = gb.yaw;
-            p[0] = at[0] + cosf(a) * side; p[1] = at[1]; p[2] = at[2] - sinf(a) * side;
+            p[0] = at[0] + cosf(a) * side; p[1] = gb.pos[1]; p[2] = at[2] - sinf(a) * side;
             v[0] = sinf(a) * 20.0f; v[1] = 0.0f; v[2] = cosf(a) * 20.0f;
         } else {
             a = gb.yaw - PI * 0.5f + (float)i * (gb.rank ? PI * 0.25f : PI * 0.5f);
-            p[0] = at[0] + sinf(a) * 200.0f; p[1] = at[1]; p[2] = at[2] + cosf(a) * 200.0f;
+            p[0] = at[0] + sinf(a) * 200.0f; p[1] = gb.pos[1]; p[2] = at[2] + cosf(a) * 200.0f;
             v[0] = sinf(a) * 30.0f; v[1] = 0.0f; v[2] = cosf(a) * 30.0f;
         }
         {

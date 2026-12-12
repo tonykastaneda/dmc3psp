@@ -104,16 +104,20 @@ Sections 3-5 at rank 0. Approximations:
   gives type 0x81 (the missile, update `4bee60`) a collider (`4bdc30`) on Geryon's attack table `0x5d69b0` record 5:
   1000, kind 0 (+0x18), reaction 500 (+0x1c), a sphere (shape 2) of radius 170 offset 150 along its frame's second axis;
   type 0x80 (the launch burst, `4bebe0`) gets record 4 (1500, reaction 750; shape 6, 500 / 150) with mask 0x40.
-  Types 0-3 (the launchers, the spheres) take no collider there. The port uses record 5 for the missiles, centred on
-  the missile [inferred: the offset's axis]; its bridge-phase missiles fly level at the cart bone's height, so in
-  PPSSPP (`germissiles`, 2026-12-11) none reached a grounded Dante: the flight is the stand-in. The missiles rise 30 frames and home at 18 a
+  Types 0-3 (the launchers, the spheres) take no collider there. The missiles' height is his: the launcher keeps its owner's +0x54 (his Y) at +0x4d0
+  (`4bdaf0`), and `4bddf0` / `4be160` put each missile's y there, its frame turned only about Y (0, facing, 0); so they
+  skim his floor and record 5's sphere sits 150 over them (the frame's second axis is up). In PPSSPP (`germissiles`,
+  2026-12-12, `nodemo`) a bridge missile now hits the grounded Dante at his middle. The missiles rise 30 frames and home at 18 a
   frame; the spheres drift at Dante at 7 a frame and hurt (they don't stop time).
   Their effects (decoded 2026-12-10, all in em029 [2], GDATA 134 entry 2): G0x215 at the launcher's bone first
   (`FUN_00208590(2, 0x215)`, 4c04b4 / 4c059c); the launcher (state machine `4bebe0`, timer +0x4d8 from 60): sound
   0x4c and V0xea on its frame, V0x36f once under 57, missiles out at 30; each missile (`4bee60`) V0xfc riding it.
   Tried in the port (bank 34, 2026-12-10) and backed out: V0xea / V0x36f and V0xfc draw their model elements as
-  flat blue sheets (the model elements' blend, FINISH_LINE.md's "needs a PS2 capture"), and G0x215 as a tall pink
-  curtain not checked against the game. Test control: `germissiles frame` starts 0xb.
+  flat blue sheets, and G0x215 as a tall pink curtain not checked against the game. Their elements are read right
+  (2026-12-12): E364 is M23 with its own texture (a blue cloud, v 0-0.5), E958 / E1284 / E1482 / E1484 take M23's or
+  M115's (+0x211 / +0x212) at their own UVs (the burst and the streaks, v 0.5-1), E325 M234; none has the additive
+  flags (+0x1d / +0x56), so they're alpha-blended. What's left is the model elements' blend and colour, which only a
+  PS2 capture settles (FINISH_LINE.md). Test control: `germissiles frame` starts 0xb.
 - **Damage he deals** (only the missiles' record is read): running into Dante 600, heavy; a missile 1000, heavy (record 5); a
   sphere 150; the shockwave 500, heavy.
 - **Damage he takes:** as Vergil's (each blow's record damage, × 1.1; Easy × 2; guns 20%). Swords hit the point of his body

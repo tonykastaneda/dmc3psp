@@ -142,7 +142,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   dropped straight down as Dante's are (the light's direction and the volume draw are estimates). Kinds without SHW
   data in their files keep the round shadow, sized by eye [estimates]; props have none. `enemy.c` shadow_radius.
 - **Effects**: many particle programs and model effects are motes, glows or `fx_explosion` (Geryon's missiles: their own
-  G0x215 / V0xea / V0x36f / V0xfc are decoded but their model elements draw wrong in the port, GERYON_SPEC.md; Cerberus's
+  G0x215 / V0xea / V0x36f / V0xfc are decoded, elements and textures read, but their blend needs a PS2 capture, GERYON_SPEC.md; Cerberus's
   are the game's P records now, through pfx.c). NATIVE_FX.md, VANGUARD_EFFECTS.md, CERBERUS_SPEC.md.
 - **P effects** (particle programs, `pfx.c`, NATIVE_FX.md "P effects"): fake sprite layers face the camera; the
   sheet's top taken as a sprite's top. Line02 (lines along a C record's curve: the just block's V0x265 rays) is the
@@ -234,7 +234,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   is decoded (gauges, flinch windows, the brace), but Dante's blows take estimated amounts from his gauges (Dante's
   attack records aren't decoded); his coat and cord swing as their .clt chains, with Dante's body capsules [inferred];
   his long reaction (motion 111) where the demo takes over. `vergil_boss.c`.
-- **Geryon**: gallop count now consumes 40 decoded script windows (GERYON_SPEC.md); its high-contact box is the native record (the contact test inferred); his death's motion (gh19) [inferred]; the missiles' path and timing are decoded, their hit is attack record 5 (1000, heavy; a 170 sphere, its 150 offset's axis not read, so centred) but the port's bridge missiles fly level over Dante, and their effects aren't drawn; the shockwave comes from his gauges as decoded, Dante's blows' amounts [estimates]; his caps' record [inferred]; the cart's bone layout [inferred]. `geryon_boss.c`, GERYON_SPEC.md.
+- **Geryon**: gallop count now consumes 40 decoded script windows (GERYON_SPEC.md); its high-contact box is the native record (the contact test inferred); his death's motion (gh19) [inferred]; the missiles' path, timing and height (his own Y, 4bdaf0) are decoded, their hit is attack record 5 (1000, heavy; a 170 sphere 150 over the missile); their effects aren't drawn (the model elements' blend needs a PS2 capture); the shockwave comes from his gauges as decoded, Dante's blows' amounts [estimates]; his caps' record [inferred]; the cart's bone layout [inferred]. `geryon_boss.c`, GERYON_SPEC.md.
 - **Doppelganger**: the seven-disc region selector is decoded (550 middle / 600 outer, reverse priority), and so is where he rises when lit (3c4c40); the underground travel is a jump; his coat's
   chain (em031_01.clt) gets Dante's body capsules [inferred]; the crests' lighting is a glow.
   `doppelganger_boss.c`, DOPPELGANGER_SPEC.md.

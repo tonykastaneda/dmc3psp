@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (19 of 22)
+## Must fix (20 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -32,10 +32,11 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        the spear (CEm011Shl00, `0045a330`) flies with record 3, stops, and bursts 62 frames later (radius 300, record 6).
        Left as stand-ins (StandIns.md): the AI value's count and CDifficult's tier multiplier.
 - [x] 13. Beowulf: his feathers are his pack's V0xbe and burst as V0x142 with sound 0x19 on a touch (FUN_0040d6c0).
-- [ ] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
-       Geryon's effects are decoded (GERYON_SPEC.md) but their model elements draw wrong in the port, and the shells'
-       hit is now read (record 5 of 0x5d69b0: 1000, heavy, a 170 sphere) and used: open for the elements' look and the
-       missiles' flight (StandIns.md).
+- [x] 14. Geryon's missiles' effects and hit; Cerberus's particle programs (now motes). Cerberus's are the game's (pfx.c).
+       The shells' hit is record 5 of 0x5d69b0 (1000, heavy, a 170 sphere 150 over the missile), and their flight
+       is the game's: the launcher keeps Geryon's own Y (4bdaf0, +0x4d0) and the missiles skim his floor (4bddf0 /
+       4be160), so a bridge missile hits a grounded Dante (PPSSPP `germissiles`). Their effects' elements and textures
+       are read (GERYON_SPEC.md); their look is the model elements' blend, moved to the PS2-capture list.
 - [x] 15. P effects: Line02 (FUN_001f7c50 / 001f7d80): 24 lines laid back along a C record's B-spline (FUN_001f7880),
        the C records exported with their P. The just block's V0x265 shows its rays (P0); Vergil's P425 waits on his
        deflect, which isn't played (StandIns.md).
@@ -66,7 +67,8 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 ## Needs a PS2 capture to settle (off the line unless captured)
 
 - Cutscenes' glow / depth of field and colour; the fog and brightness fits (Mission 20's street, the cutscenes).
-- Nevan's V0x38e dome, the model elements' blend; Mission 19's mirror glow (E0x2e0's scroll; tried, docs/NATIVE_FX.md).
+- Nevan's V0x38e dome, the model elements' blend (Geryon's missiles' V0xea / V0x36f / V0xfc and G0x215 too: their
+  elements read, M23's blue cloud alpha-blended draws as flat sheets in the port); Mission 19's mirror glow (E0x2e0's scroll; tried, docs/NATIVE_FX.md).
 - The enemies' round shadow sizes (CEfcShadow's caller not found; docs/NATIVE_FX.md); the light's direction.
 - The Bloody Palace's remaining blend and particle differences.
 
