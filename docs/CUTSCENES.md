@@ -54,6 +54,11 @@ fix above wasn't the cause. Two things were:
 - **Each object's blend.** A MOD object record's byte 8 is its blend. The game's GS ALPHA table at `0x566ec0` (read by
   `FUN_00138b30`'s packets with a 4-bit index) holds 0x44 normal for 0 and 1, 0x48 additive (Cs·As + Cd) for 2 and
   0x42 subtractive (Cd − Cs·As) for 3; byte 8 is read as that index [inferred: the byte isn't traced to the packet].
+  The packet side (2026-12-12): `FUN_00138b30` reads a command word (its object +4): bits 0-6 shifted 3 are its
+  flags; with bit 3 set it writes ALPHA_1 (bit 6: ALPHA_2) from the table by bits 8-11, with bit 2 FOGCOL from the
+  word after; bits 14-19 pick the draw routine (table `0x566f80`), bits 20 on go to `FUN_0013b600`. Bits 4 and 5
+  (the byte's 0x10 / 0x20) aren't read there, so they reach only the draw routines; how the MOD's byte 8 becomes
+  this word (the list's compile step) isn't traced.
   Mode 3 is only on Arkham's vein overlays (`pl103_00` object 2 on the crown, `pl103_02` object 2 on his face's left
   side, `pl103_32`: a black page with a blue vein decal, opaque); drawn opaque they were a black and blue patch
   over half his face and a dark cap on his head. Mode 2 is on the eye highlights (`pl100_02`, `pl101_02` object

@@ -62,8 +62,12 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        sideways, dash, lunge, rise and death; StandIns.md). Left open: Vergil's player moveset (CPlVergil, pl001), a
        whole character's.
 - [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
-      0x10 / 0x20). Left open: a hide clip runs only inside its Life (FUN_00211c70), but what an object shows after
-      isn't traced (CUTSCENES.md); the blend byte still isn't traced to the packet.
+      0x10 / 0x20). Done: what an object shows after its hide clip is the last state written (FUN_00214990 steps a
+      .hid only inside its Life; the model's flags persist, FUN_001a2010 / 001a2210; nothing resets them), ported
+      (prepare_demo.py), demo 59's book back on the desk at 3040. Left open: the book in Dante's hand at 3580 (the
+      port's "every object shown as a clip begins" isn't traced); the blend byte's path into FUN_00138b30's command
+      word (its ALPHA index is the word's bits 8-11 under bit 3; bits 4 / 5 only reach the draw routines, 0x566f80).
+      The other DEMO_*.BIN need rebaking (`build_testroom.ps1 -Regenerate`) to take the hide rule.
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 
