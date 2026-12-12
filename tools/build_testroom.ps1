@@ -323,6 +323,12 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $MapBin) -or -not (Test-Path -L
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_map.py"), $Iso.FullName, "--output", $MapBin, "--header", (Join-Path $Generated "map_runtime.h"))
 }
+$FileBin = Join-Path $Build "FILE.BIN"
+if ($Regenerate -or -not (Test-Path -LiteralPath $FileBin) -or -not (Test-Path -LiteralPath (Join-Path $Generated "file_runtime.h")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_file.py")).LastWriteTime -gt (Get-Item -LiteralPath $FileBin).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_file.py"), $Iso.FullName, "--output", $FileBin, "--header", (Join-Path $Generated "file_runtime.h"))
+}
 Set-Content -LiteralPath $BrandingStamp -Value $BrandingKey -Encoding ascii
 
 if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "hud_runtime.h"))) {

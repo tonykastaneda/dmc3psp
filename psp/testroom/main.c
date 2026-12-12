@@ -5365,6 +5365,8 @@ int main(int argc, char *argv[]) {
         char path[320];
         path_in_game_dir(path, sizeof path, "MAP.BIN");
         pause_set_map_path(path);   /* Status > Map's files (read when it's open) */
+        path_in_game_dir(path, sizeof path, "FILE.BIN");
+        pause_set_file_path(path);  /* Status > File's */
         /* Allocate the large menu before stage reserves/capture buffers.
          * Menu runs load their selected room below; street tests need only the street. */
         if ((!focus && !autotest && !recording && !tour) || cmp_menu) {
@@ -5649,6 +5651,12 @@ int main(int argc, char *argv[]) {
                     pause_set_equip(player_owned, player.melee_weapon, player.gun_weapon, game_style[s], level, xp - base, level == 0 ? 30000u : 99999u);
                 }
                 pause_set_stick(input.stick_x, input.stick_y);   /* Status > Map's view */
+                {   /* Status > File's rules: the styles' levels (0-2) in the game's order (0 Swordmaster, 1 Gunslinger, 2 Trickster, 3 Royalguard) */
+                    static const int port_style[4] = {1, 2, 0, 3};
+                    int levels[4], k;
+                    for (k = 0; k < 4; ++k) levels[k] = player_style_level((Style)port_style[k]) - 1;   /* 0-2, as the game's +0xc9 */
+                    pause_set_file_state(item_state, ITEM_ID_MAX, player_owned, levels);
+                }
                 action = pause_update(debug_pressed);
                 if (action == PAUSE_RESUME) pause_active = 0;
                 else if (action == PAUSE_USE_ITEM) {

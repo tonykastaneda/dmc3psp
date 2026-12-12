@@ -91,5 +91,10 @@ void pause_set_map_path(const char *path);
 void pause_set_stick(float x, float y);
 void pause_map_room(int mission, int room_number);
 void pause_map_reset(void);
+/* Status > File: FILE.BIN's path, an enemy class seen (its spawn class), and what unlocks the files: the item states
+ * (by the game's item id), the weapons owned (player_owned) and the styles' levels (the game's order, 1-3). */
+void pause_set_file_path(const char *path);
+void pause_file_seen(int spawn_class);
+void pause_set_file_state(const unsigned char *items, int count, unsigned int owned, const int *style_levels);
 
 #endif

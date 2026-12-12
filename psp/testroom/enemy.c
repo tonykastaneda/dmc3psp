@@ -1,4 +1,5 @@
 #include "enemy.h"
+#include "menu.h"
 #include "chess.h"
 
 #include "fx.h"
@@ -747,6 +748,7 @@ static void enemy_sound(int id) { sfx_enemy(enemy_sound_bank(e->kind), id); }
 
 static unsigned int boss_preload_us[6];
 void enemy_preload_class(int spawn_class) {
+    pause_file_seen(spawn_class);   /* Status > File: a boss's room loaded counts as seen [stand-in] */
     int kind = enemy_kind_for_class(spawn_class), b = boss_slot(kind);
     unsigned int t0 = sceKernelGetSystemTimeLow();
     sfx_enemy_prepare(enemy_sound_bank(kind));
@@ -800,6 +802,7 @@ int enemy_add(float x, float z) { return enemy_add_kind(ENEMY_PRIDE, x, z); }
 int enemy_add_class(int spawn_class, float x, float z) {
     Enemy *selected = e;
     int i, kind = enemy_kind_for_class(spawn_class), hp = 0;
+    pause_file_seen(spawn_class);   /* Status > File: the enemies seen (the game's 0x5c9910 bits by class) */
     if (spawn_class >= 24 && spawn_class <= 27 && kind == ENEMY_PRIDE) hp = 1500;
     for (i = 0; i < ENEMY_MAX; ++i) {
         if (!enemies[i].active) {

@@ -46,7 +46,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Saves** (`savegame.c`, GAME_FLOW.md "Saves"): the PSP's own save screens, by design (a native PSP game uses them in place of the PS2's memory card screen). Stand-in: a mid-mission save loads into that mission's start [inferred]. Progress is written only when the player saves.
 - **Status** (pause menu, `menu.c` status_*, GAME_FLOW.md "Pause"): the game's Status index (slot 2637) and its Item
   page on the item shop's screen, with the game's messages and item effects (FUN_00427450 / FUN_00427660 in
-  SLUS_213.61). Stand-ins: Equip, Map and File are shown locked; the list is the held items without the game's paging
+  SLUS_213.61). Stand-ins: the list is the held items without the game's paging
   or its own name places (the names sit where the shop's price digits are); Blue and Purple Orbs say "This item is
   used automatically." because the port already counts them when bought; the item-use count the game keeps (+200 /
   +400, likely for the ranking) isn't kept. **Holy Water** is the game's (Dec 2026): FUN_00427660 case 3 calls
@@ -73,7 +73,7 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   (0x5db540) with its level and its EXP bar (colour 0x5db590, filled EXP / 0x594850's 30000 or 99999) and numbers, the
   rows and names of the weapons held. Stand-ins: the game carries two devil arms and two guns and highlights both, the
   port carries all it holds and highlights the one in hand; the port has no gun levels, so the guns show Lv1; the
-  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map** is ported (menu.c map_*, tools/prepare_map.py, MAP.BIN). **File** isn't (shown locked). Traced (Dec 2026):
+  constructor's two further MOD objects (+0x30c0) aren't identified and aren't drawn. **Map** and **File** are ported (menu.c map_* / file_*, tools/prepare_map.py / prepare_file.py, MAP.BIN / FILE.BIN). Traced (Dec 2026):
   - The Status manager (FUN_0041b910) loads each page's file by id; FUN_004392b0's table gives the slot (English is
     column 1, the word's high half; gp-relative words at gp 0x620170): index id818 = 2637 with id820 = 2647; Item
     id830 = 2671; Equip id6000 = 3387 (Vergil id6200 = 3422); Map id1908 = 2982 (its frame, the area names 21000+);
@@ -101,11 +101,20 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
     kept; the map is clipped to the frame's window; the lists are 1.5 times the game's 12-line pitch to be readable,
     and "more" is a "v" (21020 is a glyph); the fades are the game's steps without the backdrop's cross-fade; L2 / R2
     to the other pages aren't ported.
-  - File (CUIDStatusFile, 0x60ddf0: 0x42d6b0 / 0x42dc90) is a section index: five model elements from 2719 (FILE,
-    ENEMY ITEM, DEVIL ARMS, STYLE GUNS, LIBRARY; motions 0x5c1860) and its six descriptions (20000-20005). A section
-    is CUIDStatusFileSec (0x60ed50: update 0x452ac0), which loads its entries' files by computed ids (0x454bf4,
-    0x455b70, 0x4578a4, 0x457914); an entry's picture plays through CUIDStatusFileIpu (0x615740: update 0x518bb0), an
-    IPU (PS2 MPEG-2 intra) stream. Not read: the entries, what unlocks each, the IPU files.
+  - File (CUIDStatusFile, 0x60ddf0: update 0x42d6b0) is a section index: six rows (items, enemies, devil arms, guns,
+    styles, library; 2719's labels, bars and box), each described by 0x5c1840 (20000-20005). A section is
+    CUIDStatusFileSec (0x60ed50: update 0x452ac0) on Dante's file id880 = GDATA 2760 (its screen and its texts): its
+    categories (0x5cbbd0[mode][section]; L1 / R1, FUN_00455e80's carousel of three) each with entries of 16 bytes
+    (FUN_00456390: name texture and row in the category's name file 0x5c9a20, 256 x 32 strips; icon texture and cell in
+    its icon file 0x5c9ab0, 4 x 5 cells of 64 x 51.2; the description id; the page id; the rule), the category's text
+    0x5c9990. An entry shows when its rule holds (FUN_00456e90): 0 always; 1 an enemy seen (FUN_00457580: 0x5c9910's
+    64 pairs by class, the port's spawns and boss rooms); 0x80nn the session's item bit nn (the port's item states;
+    the devil arms' and guns' by the weapons owned); 0x1000 a style's level. The port shows them five a row, three
+    rows, the chosen one's name strip and description. Stand-ins: rules 0x40nn (moves bought), 0x2000 (library flags)
+    and 2-7 (counts, clears) aren't kept, so those entries show; the seen enemies are kept for the session; the
+    carousel is the category's text with "L1 n / m R1"; the icons' grid places and the panel's large icon are the
+    port's; cross on an entry (its page: an item's MOT picture file, 500..; a move's IPU film, 5500-5999 / 6900-6999
+    through CUIDStatusFileIpu 0x615740; a library page) isn't ported; Vergil's files (mode 1, ids 6800+) aren't used.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2, with the game's own art, lettering and places (slot 1708, CUIDGoldOrb's id293), and GameOver.sfd played as End is taken. Stand-ins: the orb's rise (its path and size over the 90 frames) is the port's; whether the game plays the movie a second time (FUN_00359380, by a global at gp-0x54cc) isn't decoded, the port plays it once. Rebirth's burst of light rays is the port's explosion. Gold Orb mode isn't modelled: Yellow Orbs only (its art is slot 1709).
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.

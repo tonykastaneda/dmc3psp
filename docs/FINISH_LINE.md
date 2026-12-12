@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (18 of 22)
+## Must fix (19 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -47,12 +47,14 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
 - [x] 18. Bloody Palace: the bosses' entrance and defeat cameras: EventTbl21's already played; its trigger blocks now
        wait for the game's trigger bits (evt+0x5c) where the bosses' code sets them, not the clear (435's climb
        cameras checked in PPSSPP). Left: the Jester's bits 1 / 2 need his own moves 0x14 / 0x15 (StandIns.md).
-- [ ] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Holy Water is now the game's: no throw
+- [x] 19. Status: the Equip, Map and File pages; Holy Water as Dante's throw. Holy Water is now the game's: no throw
        move (state 0x2b only waits on his cancels); a 40-frame clock (+0x28cc), then every enemy takes Dante's record
        0x5a6a70 for the difficulty (10000 on Easy / Normal) x its class's column 7 (FUN_002f22c0; Cerberus his own,
        FUN_002abac0), bosses and chessmen included, and V0x36e plays on him (FUN_002e0930). Equip is ported
-       (CUIDStatusWeapon, slot 3387). Left open: Map (an area list, ~25 map files of room pieces shown by visit, per-room
-       zoom and pictures) and File (six sections of entries, pictures played as IPU streams), mapped in StandIns.md.
+       (CUIDStatusWeapon, slot 3387). Map is the game's tables (CUIDStatusMap: the mission's areas, visited rooms by
+       their visit bits, the zoom on a room's record, the doors' markers, the room pictures; MAP.BIN). File is its
+       index, sections, categories and entries with their unlock rules, names, icons and descriptions (FILE.BIN);
+       an entry's own page (pictures, the moves' IPU films) isn't (StandIns.md).
 - [x] 20. Game Over: the GameOver.sfd movie on End (MDATA1 entry 2, converted with the others); the game's lettering
        and art (slot 1708, CUIDGoldOrb's id293).
 - [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. Left open: Vergil's player moveset

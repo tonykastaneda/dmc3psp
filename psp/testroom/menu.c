@@ -1445,6 +1445,235 @@ static void map_draw(void) {
     }
 }
 
+/* ---- Status > File (CUIDStatusFile: vtable 0x60ddf0, update FUN_0042d6b0; a section is CUIDStatusFileSec: 0x60ed50,
+ * update FUN_00452ac0). The index's six rows (up / down, cross opens one) are described by 2719's 20000-20005; a section
+ * shows a category at a time (L1 / R1 change it, FUN_00455e80's carousel), its entries' icons five a row (the cursor
+ * +0xa925, three rows shown, FUN_00452ac0 states 6-8), the chosen entry's name strip and its description (2760). An
+ * entry is shown when its rule holds (FUN_00456e90); the others are hidden. The tables are file_runtime.h
+ * (prepare_file.py); the name and icon textures are FILE.BIN, read when the category changes. */
+#include "file_runtime.h"
+#define FILE_TEXT_SCREEN 5   /* shop_text's screen for 2719's messages */
+static char file_path[256];
+static unsigned char *file_names, *file_icons;
+static int file_names_loaded = -1, file_icons_loaded = -1;
+static int file_state, file_row, file_category, file_entry;
+static unsigned int file_seen_bits[2], file_owned;
+static const unsigned char *file_items;
+static int file_items_count, file_style_levels[4];
+
+void pause_set_file_path(const char *path) { snprintf(file_path, sizeof file_path, "%s", path); }
+void pause_file_seen(int spawn_class) { if (spawn_class >= 0 && spawn_class < 64) file_seen_bits[spawn_class >> 5] |= 1u << (spawn_class & 31); }
+void pause_set_file_state(const unsigned char *items, int count, unsigned int owned, const int *style_levels) {
+    int k;
+    file_items = items; file_items_count = count; file_owned = owned;
+    for (k = 0; k < 4; ++k) file_style_levels[k] = style_levels ? style_levels[k] : 0;
+}
+
+/* FUN_00456e90's rule. 0: shown. 1: an enemy seen (FUN_00457580: any class whose 0x5c9910 pair is this one). 0x80nn:
+ * the session's item bit nn (+0x770): the port's item states, and its weapons for the devil arms' and guns' ids. 0x1000:
+ * a style's level (+0xc9). The rest (0x40nn the moves bought, 0x2000 the library's flags, 2-7 the counts and the clears)
+ * aren't kept by the port: shown [stand-in]. */
+static int file_rule_holds(int section, int category, int entry, unsigned int rule) {
+    int k;
+    if (rule == 0) return 1;
+    if (rule == 1) {
+        int c = category, e = entry;
+        if (c == 1 && e == 1) e = 2;
+        if (c == 1 && e == 12) e = 11;
+        for (k = 0; k < 64; ++k)
+            if (file_seen[k][0] == c && file_seen[k][1] == e && (file_seen_bits[k >> 5] >> (k & 31) & 1u)) return 1;
+        return 0;
+    }
+    if (rule & 0x8000) {
+        int item = rule & 0xff;
+        if (section == 2) return file_owned >> category & 1u;        /* Cerberus 0x17 ... Beowulf 0x1b */
+        if (section == 3) return file_owned >> (5 + category) & 1u;  /* the guns 0x1d ... 0x21 */
+        return file_items && item < file_items_count && file_items[item] != 0;
+    }
+    if (rule & 0x1000) {
+        int style = rule >> 8 & 0xf;
+        return style < 4 && file_style_levels[style] >= (int)(rule >> 4 & 0xf);
+    }
+    return 1;
+}
+static int file_category_first(int section);
+static int file_entry_shown(int category, int k) {
+    const FileCategory *c = &file_categories[category];
+    return file_rule_holds(c->section, category - file_category_first(c->section), k, file_entries[c->first + k].rule);
+}
+static const char *file_text(int id) {
+    int k;
+    for (k = 0; k < FILE_TEXTS; ++k) if (file_texts[k].id == id) return file_texts[k].text;
+    return "";
+}
+
+static unsigned char *file_read(int entry) {
+    unsigned int at[2];
+    unsigned char *data = 0;
+    SceUID fd = file_path[0] && entry >= 0 ? sceIoOpen(file_path, PSP_O_RDONLY, 0) : -1;
+    if (fd < 0) return 0;
+    sceIoLseek(fd, 8 + 8 * entry, PSP_SEEK_SET);
+    if (sceIoRead(fd, at, 8) == 8 && at[1] && (data = memalign(16, at[1])) != 0) {
+        sceIoLseek(fd, at[0], PSP_SEEK_SET);
+        if (sceIoRead(fd, data, at[1]) != (int)at[1]) { free(data); data = 0; }
+        else sceKernelDcacheWritebackRange(data, at[1]);
+    }
+    sceIoClose(fd);
+    return data;
+}
+static void file_load(unsigned char **data, int *loaded, int entry) {
+    if (entry == *loaded) return;
+    free(*data);
+    *loaded = entry;
+    *data = file_read(entry);
+}
+static void file_free(void) {
+    free(file_names); free(file_icons);
+    file_names = file_icons = 0;
+    file_names_loaded = file_icons_loaded = -1;
+}
+/* A texture of a FILE.BIN file, bound; 0 if it hasn't it. */
+static int file_bind(const unsigned char *data, int texture) {
+    const unsigned int *t;
+    if (!data || texture < 0 || texture >= (int)((const unsigned int *)data)[0]) return 0;
+    t = (const unsigned int *)data + 1 + 4 * texture;
+    texture_w = (float)t[0]; texture_h = (float)t[1];
+    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+    sceGuClutLoad(256 / 8, data + t[2]);
+    sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+    sceGuTexImage(0, (int)t[0], (int)t[1], (int)t[0], data + t[3]);
+    sceGuTexFlush();
+    return 1;
+}
+
+static int file_category_first(int section) {
+    int k;
+    for (k = 0; k < FILE_CATEGORIES; ++k) if (file_categories[k].section == section) return k;
+    return 0;
+}
+static int file_category_count(int section) {
+    int k, n = 0;
+    for (k = 0; k < FILE_CATEGORIES; ++k) n += file_categories[k].section == section;
+    return n;
+}
+static void file_first_entry(void) {
+    int k, n = file_categories[file_category].count;
+    file_entry = -1;
+    for (k = 0; k < n && file_entry < 0; ++k) if (file_entry_shown(file_category, k)) file_entry = k;
+}
+
+static void file_open(void) { file_state = 1; file_row = 0; }
+
+static void file_update(unsigned int pressed) {
+    if (file_state == 1) {   /* FUN_0042d6b0: up / down through the six, cross opens, circle back */
+        if (pressed & PSP_CTRL_UP) file_row = (file_row + 5) % 6;
+        if (pressed & PSP_CTRL_DOWN) file_row = (file_row + 1) % 6;
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { file_free(); status_page = STATUS_INDEX; }
+        if (pressed & PSP_CTRL_CROSS) { file_state = 2; file_category = file_category_first(file_row); file_first_entry(); }
+        return;
+    }
+    {
+        int first = file_category_first(file_row), count = file_category_count(file_row), n = file_categories[file_category].count;
+        int step = 0, k;
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { file_state = 1; return; }
+        if (pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) {   /* L1 / R1: the category (+0xa924) */
+            file_category = first + (file_category - first + ((pressed & PSP_CTRL_RTRIGGER) ? 1 : count - 1)) % count;
+            file_first_entry();
+            return;
+        }
+        if (file_entry < 0) return;
+        if (pressed & PSP_CTRL_RIGHT) step = 1;
+        if (pressed & PSP_CTRL_LEFT) step = -1;
+        if (pressed & PSP_CTRL_DOWN) step = 5;
+        if (pressed & PSP_CTRL_UP) step = -5;
+        if (step) {   /* to the next shown entry that way */
+            for (k = file_entry + step; k >= 0 && k < n; k += step > 0 ? 1 : -1)
+                if (file_entry_shown(file_category, k) && (step == 1 || step == -1 || k % 5 == file_entry % 5 || (step > 0 ? k >= file_entry + 5 : k <= file_entry - 5))) { file_entry = k; break; }
+        }
+    }
+}
+
+static void file_draw(void) {
+    int k;
+    if (file_state == 1) {
+        draw_image(IMG_FILE);
+        draw_quad(GROUP_FILE_LABELS, 0, BRIGHT);   /* FILE */
+        draw_quad(GROUP_FILE_BARS, file_row, BRIGHT);
+        draw_quad(GROUP_FILE_BOX, 0, BRIGHT);
+        for (k = 0; k < 6; ++k) draw_quad(GROUP_FILE_LABELS, 1 + k, k == file_row ? BRIGHT : DIM);
+        {   /* 0x5c1840's description at the box (FUN_0042ded0) */
+            const Quad *b = group_quad(GROUP_FILE_BOX, 0);
+            float l, t, r, bb;
+            unit_box(b->x0, b->y0, b->x1, b->y1, &l, &t, &r, &bb);
+            text_lines((int)l + 10, (int)t + 10, shop_message(FILE_TEXT_SCREEN, 20000 + file_row), 0xffffffff);
+        }
+        text_lines(SCR_W - 150, SCR_H - 22, "X CONFIRM   O EXIT", 0xffb0b0b0);
+        return;
+    }
+    {
+        const FileCategory *c = &file_categories[file_category];
+        int first = file_category_first(file_row), count = file_category_count(file_row), top;
+        char text[48];
+        draw_image(IMG_FILE_SECTION);
+        file_load(&file_names, &file_names_loaded, c->names);
+        file_load(&file_icons, &file_icons_loaded, c->icons);
+        /* The band: the category's own text, and which of the section's it is. */
+        {
+            float l, t, r, b;
+            unit_box(-256.0f, 95.0f, 256.0f, 130.0f, &l, &t, &r, &b);
+            snprintf(text, sizeof text, "L1  %d / %d  R1", file_category - first + 1, count);
+            menu_font_draw(r - menu_font_width(14.0f, text) - 10.0f, t + 4.0f, 14.0f, text, 0xffffffff);
+            {
+                char line[48];
+                int n = 0;
+                const char *s = c->text;
+                while (*s && n < 47) { line[n++] = *s == '\n' ? ' ' : *s; ++s; }
+                line[n] = 0;
+                menu_font_draw(l + 12.0f, t + 4.0f, 14.0f, line, 0xffffffff);
+            }
+        }
+        /* The icons, five a row, three rows from the chosen one's (FUN_00452ac0 state 8: +0xa928). */
+        top = file_entry >= 0 ? (file_entry / 5 > 1 ? file_entry / 5 - 1 : 0) : 0;
+        for (k = top * 5; k < c->count && k < (top + 3) * 5; ++k) {
+            const FileEntry *e = &file_entries[c->first + k];
+            float x0 = -230.0f + (float)(k % 5) * 40.0f, y1 = 50.0f - (float)(k / 5 - top) * 34.0f;
+            int shown = file_entry_shown(file_category, k);
+            if (shown && file_bind(file_icons, e->icon_tex)) {
+                float cw = 0.25f, ch = 0.2f;   /* 20 cells a texture: 4 x 5 of 64 x 51.2 */
+                float u0 = (float)(e->icon_cell % 4) * cw, v0 = (float)(e->icon_cell / 4) * ch;
+                unit_quad(u0, v0 + 0.002f, u0 + cw, v0 + ch - 0.006f, x0, y1 - 30.0f, x0 + 37.5f, y1, k == file_entry ? BRIGHT : DIM, 0);
+            }
+            if (k == file_entry) {
+                float l, t, r, b;
+                unit_box(x0 - 2.0f, y1 - 32.0f, x0 + 39.5f, y1 + 2.0f, &l, &t, &r, &b);
+                sceGuDisable(GU_TEXTURE_2D);
+                sprite(0, 0, 0, 0, l, t, r, t + 1.0f, 0xffffffff); sprite(0, 0, 0, 0, l, b - 1.0f, r, b, 0xffffffff);
+                sprite(0, 0, 0, 0, l, t, l + 1.0f, b, 0xffffffff); sprite(0, 0, 0, 0, r - 1.0f, t, r, b, 0xffffffff);
+                sceGuEnable(GU_TEXTURE_2D);
+            }
+        }
+        if (file_entry >= 0) {
+            const FileEntry *e = &file_entries[c->first + file_entry];
+            /* Its name strip (256 x 32, by texture and row) over the panel, and its icon large in the panel [port's]. */
+            if (file_bind(file_names, e->name_tex)) {
+                float v0 = (float)e->name_row * 32.0f / texture_h;
+                unit_quad(0.0f, v0, 1.0f, v0 + 32.0f / texture_h, -30.0f, 80.0f, 195.0f, 108.0f, BRIGHT, 0);
+            }
+            if (file_bind(file_icons, e->icon_tex)) {
+                float cw = 0.25f, ch = 0.2f;
+                float u0 = (float)(e->icon_cell % 4) * cw, v0 = (float)(e->icon_cell / 4) * ch;
+                unit_quad(u0, v0 + 0.002f, u0 + cw, v0 + ch - 0.006f, 17.0f, -100.0f, 167.0f, 20.0f, BRIGHT, 0);
+            }
+            {
+                float l, t, r, b;
+                unit_box(-240.0f, -183.0f, -34.0f, -60.0f, &l, &t, &r, &b);
+                text_lines((int)l + 8, (int)t + 6, file_text(e->text), 0xffffffff);
+            }
+        } else text_lines(SCR_W / 2 - 80, SCR_H / 2, "No files yet.", 0xffffffff);
+        text_lines(SCR_W - 170, SCR_H - 22, "L1/R1 CHANGE   O EXIT", 0xffb0b0b0);
+    }
+}
+
 int pause_used_item(void) { return status_used; }
 
 static void status_fill_list(void) {
@@ -1484,11 +1713,17 @@ static PauseAction status_update(unsigned int pressed) {
             if (status_cursor == SROW_EXIT) { status_page = 0; return PAUSE_RESUME; }   /* 20004 "Return to game." */
             if (status_cursor == SROW_EQUIP) { status_page = STATUS_EQUIP; equip_side = 0; return PAUSE_NONE; }
             if (status_cursor == SROW_MAP) { status_page = STATUS_MAP; map_open(); return PAUSE_NONE; }
+            if (status_cursor == SROW_FILE) { status_page = STATUS_FILE; file_open(); return PAUSE_NONE; }
             if (status_cursor == SROW_ITEM) {
                 status_page = STATUS_ITEM; status_item_cursor = 0; status_note = 0; status_confirm = 0;
                 status_fill_list();
             }
         }
+        return PAUSE_NONE;
+    }
+    if (status_page == STATUS_FILE) {
+        if (pressed & PSP_CTRL_START) { file_free(); status_page = 0; return PAUSE_RESUME; }
+        file_update(pressed);
         return PAUSE_NONE;
     }
     if (status_page == STATUS_MAP) {
@@ -1537,7 +1772,7 @@ static void status_draw_index(void) {
     draw_quad(GROUP_STATUS_BARS, 1 + status_cursor, BRIGHT);
     draw_quad(GROUP_STATUS_LABELS, 0, BRIGHT);   /* STATUS */
     for (i = 0; i < STATUS_ROWS; ++i) {
-        int working = i != SROW_FILE;
+        int working = 1;
         draw_quad(GROUP_STATUS_LABELS, 1 + i, i == status_cursor ? BRIGHT : working ? DIM : LOCKED);
     }
     draw_quad(GROUP_STATUS_BOX, 0, 0xe0ffffff);
@@ -1546,7 +1781,6 @@ static void status_draw_index(void) {
         float centre = (b->x0 + b->x1) * 0.5f * SPREAD, half = (b->x1 - b->x0) * 0.5f;
         int x = (int)(SCR_W / 2.0f + (centre - half) * UNIT) + 12, y = (int)(SCR_H / 2.0f - b->y1 * UNIT) + 10;
         text_lines(x, y, shop_message(STATUS_TEXT, 20000 + status_cursor), 0xffffffff);
-        if (status_cursor == SROW_FILE) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
     }
 }
 
@@ -1590,6 +1824,7 @@ static void status_draw(void) {
     if (status_page == STATUS_ITEM && menu_shop) status_draw_items();
     else if (status_page == STATUS_EQUIP) status_draw_equip();
     else if (status_page == STATUS_MAP) map_draw();
+    else if (status_page == STATUS_FILE) file_draw();
     else status_draw_index();
     end_2d();
     sceGuEnable(GU_DEPTH_TEST);
