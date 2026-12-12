@@ -2371,3 +2371,4 @@
 [2026-12-12 12:37:16.637 -08:00] Item 21: CPlVergil (pl001) ported as Mission 19's partner: his command table (0x5b7160), action handlers 1-14 and the taunt (FUN_00323410 / 00324bd0), pl001's scripts, motions, caps and records (tools/prepare_vergil_player.py, psp/testroom/vergil_player.c); PPSSPP vp1 / vp2 (room 421): the combo, R1 moves, teleport, air slash, taunt and Square combo play, blows land with his records.
 [2026-12-12 12:39:33.805 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,359,547 bytes)
 [2026-12-12 12:40:47.052 -08:00] Item 21: the partner's Devil Trigger: 0:50 (vp0-50) on L3 with the gauge, his DT body pl014 [1] (em035 [45], textures [44]) drawn while it lasts; PPSSPP vp3.
+[2026-12-12 12:41:56.138 -08:00] Item 21 ticked: docs/VERGIL_PLAYER.md (CPlVergil decoded), ARKHAM_SPEC, StandIns and FINISH_LINE (21 of 22).

@@ -23,11 +23,10 @@ value under 700).
   or the game's partner AI), not as an enemy class. **op 0x78 [23]** (`FUN_00211150`) shows hint 23 once (bit 23
   of the save's +0x70). With no second pad, he **replays Dante's input** a frame late (`FUN_0021fe30` in mode 3: the input recorder
   `FUN_00489590` / `FUN_00489670`, the Doppelganger's, delayed `0x594bd8`[level]: 1, 30, 60 frames).
-  **In the port** (`main.c` partner, `vergil_boss_draw_partner`): as the second round begins (9000) a second Player /
-  Combat beside Dante takes Dante's input a frame late and hits Arkham as Dante's blows do. Stand-ins: Dante's moveset
-  (Vergil's player moveset, `CPlVergil` / pl001, isn't ported) on Vergil's body (em035 [1], Dante's bone layout),
-  untouchable, his shots not fired. He wears the boss's coat (its .clt chains, as VERGIL_SPEC) and scabbard, and
-  Yamato is in his right hand while a move plays or the sword is out, else sheathed (the boss's attach records).
+  **In the port** (`main.c` partner, `vergil_boss_draw_partner`): as the second round begins (9000) a second player
+  beside Dante takes Dante's input a frame late through his own moveset (`CPlVergil` / pl001: his commands, actions,
+  scripts, motions, caps and records, Devil Trigger; docs/VERGIL_PLAYER.md, `vergil_player.c`), on his body (em035 [1]
+  = pl001 [1]) with the coat's chains and Yamato and its scabbard by his place table. Stand-in: untouchable.
 - The phase byte `+0x15d1` follows his health (`3d4540`): over 9000 → 0, over 3000 → 1, else 2.
 
 ## 2. The states (`+0x1424`, `3d2220`'s switch; `3d3760` sets one and starts its script)

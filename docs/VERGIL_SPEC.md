@@ -12,7 +12,7 @@ The repo's Ghidra export has none of these functions; they were decompiled from 
 ## 1. Which class is boss Vergil
 
 - `CPlVergil` (vtable `0x6066b0`, constructor `2058c0`, made by the player factory `204210` with kind 1) is a
-  player-class Vergil, not the boss. `CPlNewVergil` (kind 3, `0x615e70`) is the SE's playable Vergil.
+  player-class Vergil, not the boss: Mission 19's partner (docs/VERGIL_PLAYER.md). `CPlNewVergil` (kind 3, `0x615e70`) is the SE's playable Vergil.
 - **The boss is `CEm035`.** EST spawn id **58** → class **40** (byte table `0x599690`) → pack **26** → the pack
   pointer table `0x58e740` → **GDATA 139, em035.pac**. The factory `2acf40` case 0x28 calls `4d0d60`, which
   allocates 0xbbc0 bytes and constructs with `4d1ee0` (vtable `0x613580`, typeinfo name `CEm035`). Its shells are

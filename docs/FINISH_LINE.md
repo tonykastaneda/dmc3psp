@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (20 of 22)
+## Must fix (21 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -58,9 +58,11 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        an entry's own page (pictures, the moves' IPU films) isn't (StandIns.md).
 - [x] 20. Game Over: the GameOver.sfd movie on End (MDATA1 entry 2, converted with the others); the game's lettering
        and art (slot 1708, CUIDGoldOrb's id293).
-- [ ] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. The Legions' AI is ported (3e9cd0's hover,
-       sideways, dash, lunge, rise and death; StandIns.md). Left open: Vergil's player moveset (CPlVergil, pl001), a
-       whole character's.
+- [x] 21. Arkham: Vergil's own moveset as the partner; the Legions' own AI. The Legions' AI is ported (3e9cd0's hover,
+       sideways, dash, lunge, rise and death; StandIns.md). The partner is CPlVergil (pl001, docs/VERGIL_PLAYER.md): his
+       command table (0x5b7160), action handlers 1-14 and taunt (FUN_00323410 / 00324bd0: the Yamato combos on TRI and
+       SQ, R1's 6 / 7, the air slash 8, the teleport 9), his scripts, motions, caps and records (0x5a7500), Yamato's places
+       and motions (0x598930, plwp_vergilsword), Devil Trigger (0:50, pl014's body); PPSSPP `vp1`-`vp3`.
 - [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
       0x10 / 0x20). Done: what an object shows after its hide clip is the last state written (FUN_00214990 steps a
       .hid only inside its Life; the model's flags persist, FUN_001a2010 / 001a2210; nothing resets them), ported

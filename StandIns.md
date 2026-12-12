@@ -239,7 +239,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   chain (em031_01.clt) gets Dante's body capsules [inferred]; the crests' lighting is a glow.
   `doppelganger_boss.c`, DOPPELGANGER_SPEC.md.
 - **Arkham**: one fight runs both rounds; Vergil joins the second as Dante's partner (Dante's input a frame late, as the
-  game), but plays Dante's moveset on his body (his own isn't ported), with his coat and Yamato, untouchable; Arkham stays where the EST puts him; his body radius 220 [estimate]; Legions drawn
+  game) with his own moveset (CPlVergil, pl001: docs/VERGIL_PLAYER.md, `vergil_player.c`); stand-ins there: no enemy
+  aims at him (untouchable, no reactions), his blows reach as Dante's do the enemies without hurt caps (a cap activation,
+  260 in front) with a light kind, his effects from em035's pack, the DT body's second piece (pl014 [2]) not drawn; Arkham stays where the EST puts him; his body radius 220 [estimate]; Legions drawn
   in their tail chain's settled pose (its settling and 3ed840's states 4 / 5 not shown). The Legions' AI is the game's
   (FUN_003e9cd0, Dec 2026; arkham_boss.c legion_*): 0 hover facing Dante 60 frames (3ebad0), 2 sideways at 3 a frame
   120 frames (3ebf50), 3 the dash at 15 a frame 40 frames or to within 200 (3eabf0 / 3ec230, when over 500 away in 0
