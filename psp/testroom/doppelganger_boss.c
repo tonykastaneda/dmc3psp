@@ -644,6 +644,8 @@ void doppelganger_boss_spawn(float x, float y, float z) {
     set_state(S_START);
     trace("spawn");
 }
+/* Holy Water (FUN_002f22c0 through his component at +0x5c8, FUN_003be480): x column 7 of 0x5c2ab0, 25%. */
+void doppelganger_boss_holy_water(float damage) { if (db.active && !db.dying) db.hp = fmaxf(0.0f, db.hp - damage * 0.25f); }
 void doppelganger_boss_kill(void) { if (db.active && !db.dying) { db.hp = 0.0f; db.dying = 1; set_state(S_DEATH); } }
 int doppelganger_boss_dying(void) { return db.dying; }
 int doppelganger_boss_hidden(void) { return db.hidden; }

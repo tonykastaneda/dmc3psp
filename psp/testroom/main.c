@@ -674,6 +674,8 @@ static int pause_active;
 /* Holy Water's clock (Dante +0x28b4 / +0x28cc, FUN_0021f080: 40 frames): at 0 its blow and V0x36e (FUN_002e0930). */
 static float holy_water_clock;
 static int holy_water_fx;
+static int holy_water_kills = -1;           /* tests: what the last one killed, and the boss bar either side of it */
+static float holy_water_bar[2];
 static int dummy_count = 1, dummy_attacks, dummy_kind;
 static const char *const kind_names[] = {"PRIDE", "GLUTTONY", "LUST", "SLOTH", "WRATH", "GREED", "ENIGMA", "BLOOD-GOYLE", "JESTER", "AGNI", "RUDRA", "ENVY", "ARACHNE", "NEVAN", "PAWN", "DULLAHAN", "BEOWULF", "FALLEN", "LADY", "BISHOP", "ABYSS", "SOUL", "KNIGHT", "QUEEN", "KING", "ROOK"};
 static unsigned int debug_pressed;   /* buttons pressed this frame */
@@ -2813,7 +2815,7 @@ static int cmp_realdt;   /* "realdt 1": the real clock, as in play, not a fixed 
 static int cmp_start_room = -1, cmp_start_pos;   /* "startroom number start": for a test, the mission begins in that room */
 static int cmp_cleared[8], cmp_cleared_count;   /* "cleared number": for a test, that room's fight is already over */
 static int cmp_mirror_at, cmp_mirror_k, cmp_sand_at, cmp_sand_to, cmp_m6_lit_at, cmp_beam_at, cmp_bw_volley_at, cmp_ger_missiles_at;
-static int cmp_fallen_fall_at;   /* "fallenfall frame": tests, every Fallen drops to the ground (his wings broken) */
+static int cmp_fallen_fall_at, cmp_holy_water_at;   /* "holywater frame": tests, Holy Water used then (as Status > Item does) */   /* "fallenfall frame": tests, every Fallen drops to the ground (his wings broken) */
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
@@ -2912,6 +2914,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "germissiles ", 12) == 0) cmp_ger_missiles_at = atoi(line + 12);   /* "germissiles frame": Geryon's 0xb */
         else if (strncmp(line, "bwvolley ", 9) == 0) cmp_bw_volley_at = atoi(line + 9);   /* "bwvolley frame": Beowulf's feathers */
         else if (strncmp(line, "fallenfall ", 11) == 0) cmp_fallen_fall_at = atoi(line + 11);
+        else if (strncmp(line, "holywater ", 10) == 0) cmp_holy_water_at = atoi(line + 10);
         else if (strncmp(line, "beamsolve ", 10) == 0) cmp_beam_at = atoi(line + 10);   /* "beamsolve frame": the beam at its end */
         else if (strncmp(line, "m6lit ", 6) == 0) cmp_m6_lit_at = atoi(line + 6);   /* "m6lit frame": 124's switches lit */
         else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
@@ -5797,6 +5800,7 @@ int main(int argc, char *argv[]) {
     if (cmp_beam_at && frames == cmp_beam_at) sm_test_solve();
     if (cmp_bw_volley_at && frames == cmp_bw_volley_at) enemy_test_beowulf_volley();
     if (cmp_fallen_fall_at && frames == cmp_fallen_fall_at) { extern void enemy_test_fallen_fall(void); enemy_test_fallen_fall(); }
+    if (cmp_holy_water_at && frames == cmp_holy_water_at) holy_water_clock = 40.0f;
     if (cmp_ger_missiles_at && frames == cmp_ger_missiles_at) geryon_boss_test_missiles();
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
@@ -6095,7 +6099,13 @@ int main(int argc, char *argv[]) {
                      * it until a flag bit (0x1e58e30, bit 0x52) ends it, which isn't traced: here it plays its own length once. */
                     float root[3] = {player.x, player.y + 100.0f, player.z};
                     holy_water_clock = 0.0f;
-                    enemy_holy_water();
+                    {   /* record 0x5a6a70 + difficulty x 0x40, +4: Easy, Normal, Hard, Very Hard, Dante Must Die */
+                        static const float damage[5] = {10000.0f, 10000.0f, 7500.0f, 5000.0f, 2500.0f};
+                        float bar_max;
+                        if (!enemy_boss_health(&holy_water_bar[0], &bar_max)) holy_water_bar[0] = -1.0f;
+                        holy_water_kills = enemy_holy_water(damage[mission_choice.difficulty >= 0 && mission_choice.difficulty < 5 ? mission_choice.difficulty : 1]);
+                        if (!enemy_boss_health(&holy_water_bar[1], &bar_max)) holy_water_bar[1] = -1.0f;
+                    }
                     holy_water_fx = nfx_spawn(NFX_STATIC, 0x36e, root, player.yaw, 0);
                     if (!holy_water_fx) fx_explosion(root);
                 }
@@ -6582,6 +6592,7 @@ int main(int argc, char *argv[]) {
                     fputs(enemy_giga_log(), report);
                     { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d fill=%.3f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_fill()); }
                     { extern int enemy_test_fallen_spears(int landed); fprintf(report, "fallen_spears thrown=%d landed=%d aivalue=%.0f\n", enemy_test_fallen_spears(0), enemy_test_fallen_spears(1), chess_difficulty_value()); }
+                    fprintf(report, "holy_water kills=%d bar=%.0f->%.0f\n", holy_water_kills, holy_water_bar[0], holy_water_bar[1]);
                     { float se[3]; bullets_last_end(se); fprintf(report, "shot_end=%.0f,%.0f,%.0f\n", se[0], se[1], se[2]); }
                     fprintf(report,"own=0x%04x melee=%d gun=%d style=%d room=%d pos=%.0f,%.0f,%.0f alive=%d item34=%d\n",player_owned,player.melee_weapon,player.gun_weapon,(int)player.style,room_number(mission_room),player.x,player.y,player.z,enemy_alive_count(),item_state[34]);
                     if (cmp_campaign) fprintf(report,"campaign mission=%d difficulty=%d cleared=%05x/%05x available=%05x/%05x got=%04x previous=%d start=%d continues=%d\n",

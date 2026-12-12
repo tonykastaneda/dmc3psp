@@ -56,9 +56,16 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   as he is. The clock ticks each frame (FUN_002e0930); while it runs the pause menu won't open (FUN_0023cdd0 via
   FUN_002e0c70). At 0: FUN_002e09b0 calls every live enemy's damage handler (vfunc +0xcc) with Dante's attack record
   0x5a6a70 + difficulty × 0x40 (10000 Easy and Normal, 7500, 5000, 2500), and player effect 0x52 (FUN_00331f90 ->
-  FUN_00332240) plays V0x36e on his bone 0. In the port the regular enemies die of it (their health is in hits; the
-  Fallen, the Dullahan and the Soul Eater through their own brains). Stand-ins: the bosses' and the chessmen's own
-  handlers aren't decoded, so Holy Water leaves them alone; V0x36e is placed 100 up from his feet and plays its own
+  FUN_00332240) plays V0x36e on his bone 0. Nearly every class's +0xcc hands the record to its damage component
+  (FUN_00259d40 -> +0x118; the Doppelganger, Agni & Rudra and the chessmen through their own forwarders), whose
+  vfunc +0x18 (FUN_002f22c0) takes damage x the class's parameter block column 7 / 100: Hells and Abyss 25, Enigma 50,
+  Blood-goyle 15, Dullahan 20, Arachne 18, Fallen 16, Soul Eater 30, Pawn / Knight / Bishop / Rook 7, Queen / King 4.5,
+  Gigapede 12, Jester 20, Agni & Rudra 30, Nevan 20, Beowulf 25, Geryon 20, Vergil 20 / 18 / 10, Doppelganger 25,
+  Arkham 30, Vanguard 25, Lady 4, Leviathan 25; at 0 the owner dies, else it gets its hit reaction. Cerberus's +0xcc is
+  his own (FUN_002abac0: his table's 25%, the body's pool first, then a third on each head). The port does all of that
+  (enemy.c enemy_holy_water and each boss's *_holy_water). Stand-ins: the reaction is the kind's own heavy-hit one (the
+  game's picks one of three callbacks by the component's mode); Envy's block isn't identified (25 assumed: anything
+  from 15 kills its 400); the stun gauges' share (+8 / +0xc) isn't taken. V0x36e is placed 100 up from his feet and plays its own
   length once (the game holds it until bit 0x52 of 0x1e58e30 ends it, not traced). **The pages** aren't ported (shown
   locked). Mapped (Dec 2026): Equip is CUIDStatusWeapon (vtable 0x612910: update 0x4c3bd0, draw 0x4c4210): a turning
   3D weapon (its matrix at +0x3da0), two sides swapped by the shoulder buttons (+0x3de5, sound 0xc) with a fade

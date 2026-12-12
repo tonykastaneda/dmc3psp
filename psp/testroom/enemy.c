@@ -420,7 +420,6 @@ static void trace_row(int did_land);
 static void arrows_update(float f, float px, float py, float pz);
 static void fallen_spears_update(float f, float px, float py, float pz);
 static void fallen_spears_clear(void);
-static int holy_water_brain(void);
 static void arrows_draw(void);
 static void arrows_clear(int i);
 static int giga_init(void);
@@ -897,33 +896,6 @@ void enemy_mirror_kill(void) {
         died();
     }
     e = was;
-}
-
-/* Holy Water's blow (FUN_002e09b0, 40 frames after the item is used): every live enemy (+0x18 == 2) gets its
- * damage handler (vfunc +0xcc) called with Dante's attack record 0x5a6a70 + difficulty x 0x40: 10000 on Easy and
- * Normal (7500 Hard, 5000 Very Hard, 2500 Dante Must Die). The regular enemies' health is in hits here (the Pride's
- * 250 is ENEMY_HEALTH), so that's more than any of them has: they die. The bosses' and the chessmen's own handlers
- * aren't decoded, so they're left alone [stand-in]. Returns how many died. */
-int enemy_holy_water(void) {
-    Enemy *was = e;
-    int i, n = 0;
-    for (i = 0; i < ENEMY_MAX; ++i) {
-        int k = enemies[i].kind;
-        if (!enemies[i].active || enemies[i].plan == P_DEATH) continue;
-        /* Bosses, and 17's chess pieces (a puzzle, not a fight). */
-        if (k == ENEMY_VANGUARD || k == ENEMY_CERBERUS || k == ENEMY_VERGIL || k == ENEMY_GERYON || k == ENEMY_DOPPELGANGER ||
-            k == ENEMY_ARKHAM || k == ENEMY_LEVIATHAN || k == ENEMY_GIGAPEDE || k == ENEMY_JESTER || k == ENEMY_AGNI ||
-            k == ENEMY_RUDRA || k == ENEMY_NEVAN || k == ENEMY_BEOWULF || k == ENEMY_LADY || k == ENEMY_PAWN ||
-            k == ENEMY_BISHOP || k == ENEMY_KNIGHT || k == ENEMY_QUEEN || k == ENEMY_KING || k == ENEMY_ROOK) continue;
-        e = &enemies[i];
-        ++n;
-        if (holy_water_brain()) continue;   /* the kinds that run their own brains die through them */
-        e->health = 0; e->air = 0;
-        plan_set(P_DEATH);
-        died();
-    }
-    e = was;
-    return n;
 }
 
 void enemy_kill_all(void) {
@@ -8176,29 +8148,94 @@ void jester_projectiles_draw(const JesterProjectiles *w) {
 
 #include "rook.inc"
 
-/* Holy Water's blow on the kinds whose own brains run their deaths (the plan alone leaves them going): a killing
- * heavy hit from behind (past the Fallen's wings and the Dullahan's front), whatever the test room's mortal says. */
-static int holy_water_brain(void) {
-    float bx = e->pos[0] - sinf(e->yaw) * 100.0f, bz = e->pos[2] - cosf(e->yaw) * 100.0f;
-    int was = mortal;
-    mortal = 1;
-    if (e->kind == ENEMY_FALLEN) {
-        FallenBrain *b = &fallen_brain[e - enemies];
-        b->health = 1;
-        if (fallen_hit(b, 1, bx, bz, 1)) { e->plan = P_DEATH; died(); }
-        fallen_play(b->want, b->restart); b->restart = 0;
-    } else if (e->kind == ENEMY_DULLAHAN) {
-        DullahanBrain *b = &dullahan_brain[e - enemies];
-        b->health = 1;
-        if (dullahan_hit(b, 1, bx, bz, 1)) { e->plan = P_DEATH; died(); }
-        dullahan_play(b->want, b->restart); b->restart = 0;
-    } else if (e->kind == ENEMY_SOUL) {
-        e->health = 1;
-        soul_hit_glue(HIT_HEAVY);
-    } else {
-        mortal = was;
-        return 0;
+/* ---- Holy Water's blow (FUN_002e09b0, 40 frames after the item is used; FUN_002e0930). Every live enemy's vfunc
+ * +0xcc gets Dante's attack record 0x5a6a70 + difficulty x 0x40 (+4: 10000 on Easy and Normal, 7500, 5000, 2500;
+ * +1 = 7, +2 = 1, +0x30 = 0, so it can kill). Nearly every class hands it to its damage component (FUN_00259d40 ->
+ * +0x118, or its own forwarder: the Doppelganger's +0x5c8, Agni & Rudra's +0xc18, the Queen's and King's +0xef4),
+ * whose vfunc +0x18 is FUN_002f22c0: health -= damage x the class's parameter block[+1 x 4] / 100 (its column 7);
+ * at 0 the owner's death, else its hit reaction (one of three by the component's mode). Cerberus's +0xcc is his
+ * own (cerberus_boss_holy_water). The columns, from each block: */
+static float holy_water_column(int kind) {
+    switch (kind) {
+    case ENEMY_ENIGMA: return 50.0f;                        /* 0x5b56b0 */
+    case ENEMY_GOYLE: return 15.0f;                         /* 0x5bf4c0 */
+    case ENEMY_DULLAHAN: return 20.0f;                      /* 0x5ccad0 */
+    case ENEMY_ARACHNE: return 18.0f;                       /* 0x5c3870.. (every variant) */
+    case ENEMY_FALLEN: return 16.0f;                        /* 0x5c32a0 */
+    case ENEMY_SOUL: return 30.0f;                          /* 0x5c1440 */
+    case ENEMY_NEVAN: return 20.0f;                         /* 0x5bc300 */
+    case ENEMY_BEOWULF: return 25.0f;                       /* 0x5b84e0 */
+    case ENEMY_LADY: return 4.0f;                           /* 0x5cbe40 */
+    case ENEMY_JESTER: return 20.0f;                        /* 0x5e3a60.. */
+    case ENEMY_AGNI: case ENEMY_RUDRA: return 30.0f;        /* 0x5cfc70 / 0x5cfd20 / 0x5cfdd0 / 0x5cfe80 */
+    case ENEMY_GIGAPEDE: return 12.0f;                      /* 0x5baf40 */
+    case ENEMY_LEVIATHAN: return 25.0f;                     /* 0x5ccf70 (the heart's 6500) */
+    case ENEMY_QUEEN: case ENEMY_KING: return 4.5f;         /* 0x5c0030 / 0x5bfc90 */
+    case ENEMY_PAWN: case ENEMY_KNIGHT: case ENEMY_BISHOP: case ENEMY_ROOK: return 7.0f;   /* 0x5c1030 / 07f0 / 0bd0 / 0410 */
+    default: return 25.0f;   /* the Hells (0x5a7840.., 0x5aace0, 0x5ac100, 0x5b0080, 0x5b05c0, 0x5b1144), the Abyss
+                              * (0x5ce060); Envy's block isn't identified [estimate: 25 kills its 400 as 15-50 would] */
     }
+}
+/* The kind's own hit path with a heavy blow from behind (past the Fallen's wings, the Dullahan's front): mortal on, to
+ * finish one the blow has left at its last point; off, for the reaction only. */
+static void holy_water_blow(int lethal) {
+    int was = mortal;
+    mortal = lethal;
+    enemy_hit(HIT_HEAVY, e->pos[0] - sinf(e->yaw) * 100.0f, e->pos[2] - cosf(e->yaw) * 100.0f);
     mortal = was;
-    return 1;
+}
+int enemy_holy_water(float record_damage) {
+    Enemy *was = e;
+    int i, n = 0, giga_done = 0;
+    for (i = 0; i < ENEMY_MAX; ++i) {
+        float damage;
+        e = &enemies[i];
+        if (!e->active || e->plan == P_DEATH) continue;
+        if (e->kind == ENEMY_GIGAPEDE && giga_done++) continue;   /* its head and segments share the one pool (+0x7310) */
+        damage = record_damage * holy_water_column(e->kind) / 100.0f;
+        switch (e->kind) {
+        case ENEMY_CERBERUS:
+            if (cerberus_boss_holy_water(record_damage)) { e->plan = P_DEATH; died(); }
+            break;
+        case ENEMY_LEVIATHAN:
+            if (leviathan_boss_hit(leviathan_boss_target(), damage, 1)) { e->plan = P_DEATH; died(); }
+            break;
+        /* Health in the game's units: take it, then the hit with mortal off runs the reaction, the thresholds and
+         * the death check (each of these checks its health after any hit). */
+        case ENEMY_GERYON: geryon_boss_holy_water(record_damage); holy_water_blow(0); break;
+        case ENEMY_VERGIL: vergil_boss_holy_water(record_damage); holy_water_blow(0); break;
+        case ENEMY_DOPPELGANGER: doppelganger_boss_holy_water(record_damage); holy_water_blow(0); break;
+        case ENEMY_ARKHAM: arkham_boss_holy_water(record_damage); holy_water_blow(0); break;
+        case ENEMY_VANGUARD: vanguard_select(i); vanguard_holy_water(record_damage); holy_water_blow(0); break;
+        case ENEMY_JESTER: case ENEMY_AGNI: case ENEMY_RUDRA:   /* +ar_health, the game's units */
+            if (e->ar_health - damage > 0.0f) { e->ar_health -= damage; holy_water_blow(0); }
+            else { e->ar_health = 1.0f; holy_water_blow(1); }
+            break;
+        case ENEMY_GIGAPEDE: {
+            float hits = damage * ENEMY_HEALTH / 250.0f;   /* its pool is in the hits' units (GIGA_HEALTH) */
+            if (giga.health - hits > 0.0f) { giga.health -= hits; holy_water_blow(0); }
+            else { giga.health = 0.01f; holy_water_blow(1); }
+            break;
+        }
+        default: {
+            /* Health in hits (a sixth of the Pride's 250): the brains' own, else the body's. */
+            int hits = (int)(damage * ENEMY_HEALTH / 250.0f + 0.5f), *brain = NULL, left, lethal;
+            if (e->kind == ENEMY_FALLEN) brain = &fallen_brain[i].health;
+            else if (e->kind == ENEMY_DULLAHAN) brain = &dullahan_brain[i].health;
+            else if (e->kind == ENEMY_NEVAN) brain = &nevan_brain.health;
+            else if (e->kind == ENEMY_LADY) { if (lady_brain.ally) continue; brain = &lady_brain.health; }
+            left = (brain ? *brain : e->kind == ENEMY_BISHOP ? (int)bishop_brain[i].health : e->health) - hits;
+            lethal = left <= 0;
+            if (lethal) left = 1;   /* at its last point: the kind's own heavy hit finishes it */
+            if (brain) *brain = left;
+            if (e->kind == ENEMY_BISHOP) bishop_brain[i].health = (float)left;
+            e->health = (short)left;
+            holy_water_blow(lethal);
+            break;
+        }
+        }
+        if (e->plan == P_DEATH) ++n;
+    }
+    e = was;
+    return n;
 }

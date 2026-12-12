@@ -27,4 +27,5 @@ void cerberus_boss_trace(const char *path);
 
 void cerberus_boss_data_release(void);   /* frees its model's buffers unless it's active (made again at its next spawn) */
 int cerberus_boss_data_load(void);   /* makes its model's buffers now (a room load, ahead of its spawn) */
+int cerberus_boss_holy_water(float damage);   /* FUN_002abac0: 1 if it killed him */
 #endif

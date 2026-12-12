@@ -257,6 +257,8 @@ static void move_ground(float dx,float dz) {
     }
 }
 static void start_death(void) {vg.hp=0;vg.dying=1;vg.hidden=0;vg.visible=1;vg.dissolve=0;vg.dissolve_rate=0;vg.emit_mode=0;vg.plan=20;vg.action=26;vg.timer=0;play(29);trace("death");}
+/* Holy Water (FUN_002f22c0): x column 7 of 0x5cd590, 25%. */
+void vanguard_holy_water(float damage) { if (vg.active && !vg.dying) { vg.hp = fmaxf(0.0f, vg.hp - damage * 0.25f); trace("holy_water"); } }
 void vanguard_kill(void) {if(vg.active && !vg.dying)start_death();}
 int vanguard_hit(int kind,int mortal) {
     int pistol=kind==HIT_PISTOL,stagger=1;

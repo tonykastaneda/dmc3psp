@@ -557,6 +557,8 @@ void arkham_boss_spawn(float x, float y, float z) {
     set_state(S_IDLE);
     trace("spawn");
 }
+/* Holy Water (FUN_002f22c0): x column 7 of 0x5c1e40, 30%. */
+void arkham_boss_holy_water(float damage) { if (ak.active && !ak.dying) ak.hp = fmaxf(0.0f, ak.hp - damage * 0.30f); }
 void arkham_boss_kill(void) { if (ak.active && !ak.dying) { ak.hp = 0.0f; ak.dying = 1; set_state(S_DEATH); } }
 int arkham_boss_dying(void) { return ak.dying; }
 int arkham_boss_hidden(void) { return 0; }

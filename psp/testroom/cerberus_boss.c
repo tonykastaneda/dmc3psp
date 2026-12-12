@@ -729,6 +729,29 @@ static void damage_head(int head, float damage) {
         if (!alive) begin_death();
     }
 }
+/* Holy Water: his vfunc +0xcc is FUN_002abac0, not the damage component: the record's damage x his own table 0x5b3850
+ * by its byte +1 (7: 25%), no armour. Phase 0 takes it from the body's pool and splits what's left over the three
+ * heads; later phases split it over the heads (a third each), phase 1 turning 2 at 3200 left (DAT_005b334c). A head
+ * at 0 dies (sound 10), the last one with him. Returns 1 if he died. */
+int cerberus_boss_holy_water(float damage) {
+    int i;
+    if (!cb.active || cb.dying) return 0;
+    damage *= 0.25f;
+    if (cb.phase == 0) {
+        float left = cb.body_hp - damage;
+        cb.body_hp = fmaxf(0.0f, left);
+        if (left <= 0.0f) {
+            for (i = 0; i < 3; ++i) damage_head(i, -left / 3.0f);
+            cb.phase = 1;
+            cb.phase_changed = 1;
+            trace("phase1");
+        }
+    } else {
+        for (i = 0; i < 3; ++i) damage_head(i, damage / 3.0f);
+        if (!cb.dying && cb.phase == 1 && cb.head_hp[0] + cb.head_hp[1] + cb.head_hp[2] <= 3200.0f) { cb.phase = 2; trace("phase2"); }
+    }
+    return cb.dying;
+}
 static int interruptible(void) {
     return cb.action == CB_IDLE || cb.action == CB_TURN || cb.action == CB_STRUGGLE || cb.action == CB_ROTATE ||
            cb.action == CB_DASH_RETURN || cb.action == CB_SCRATCH || cb.action == CB_SWIPE ||

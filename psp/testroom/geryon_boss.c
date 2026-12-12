@@ -863,6 +863,9 @@ void geryon_boss_spawn(float x, float y, float z) {
     go_think();
     trace("spawn");
 }
+/* Holy Water (FUN_002e09b0 -> the damage component, FUN_002f22c0): the record's damage x his block 0x5d6bf0's column 7,
+ * 20%. The caller then gives him the hit's reaction (geryon_boss_hit, mortal off), which runs his thresholds. */
+void geryon_boss_holy_water(float damage) { if (gb.active && !gb.dying) gb.hp = fmaxf(0.0f, gb.hp - damage * 0.20f); }
 void geryon_boss_kill(void) { if (gb.active && !gb.dying) { gb.hp = 0.0f; gb.dying = 1; set_action(A_DEATH, 0); set_state(S_DEATH); } }
 int geryon_boss_dying(void) { return gb.dying; }
 int geryon_boss_hidden(void) { return gb.hidden; }

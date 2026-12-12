@@ -1219,6 +1219,11 @@ void vergil_boss_spawn(float x, float y, float z) {
     set_action(0);
     trace("spawn");
 }
+/* Holy Water (FUN_002f22c0): the record's damage x column 7 of his block 0x5dca50 + variant x 0x54: 20%, 18%, 10%. */
+void vergil_boss_holy_water(float damage) {
+    static const float column[3] = {20.0f, 18.0f, 10.0f};
+    if (vb.active && !vb.dying) vb.hp = fmaxf(0.0f, vb.hp - damage * column[vb.variant >= 0 && vb.variant < 3 ? vb.variant : 0] / 100.0f);
+}
 void vergil_boss_kill(void) { if (vb.active && !vb.dying) { vb.hp = 0.0f; vb.dying = 1; set_state(S_DEATH); } }
 int vergil_boss_dying(void) { return vb.dying; }
 int vergil_boss_hidden(void) { return vb.hidden; }
