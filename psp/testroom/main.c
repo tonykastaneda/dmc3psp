@@ -5133,6 +5133,14 @@ static void sync_mission_unlocks(void) {
         if (!campaign_progression || unlocks_mode_open(k)) open |= 1 << k;
     }
     if (!campaign_progression || unlocks_has(11)) open |= 1 << 6;   /* Bloody Palace: row 6, unlock bit 11 */
+    {   /* Total Ranking's: each mode's best ranks, the Secret Missions, the unlocks (FUN_004e8650) */
+        signed char ranks[MODE_COUNT][20];
+        int m;
+        for (k = 0; k < MODE_COUNT; ++k) for (m = 0; m < 20; ++m) {
+            ranks[k][m] = (signed char)savegame_best_rank(m + 1, k);   /* a clear from before saves kept ranks: none */
+        }
+        menu_set_ranking(ranks, sm_cleared(), campaign_progression ? savegame.unlock[0] : 0xffffffffu, savegame.character != 0);
+    }
     menu_set_mission_masks(masks, open);
 }
 
@@ -5187,6 +5195,10 @@ static int new_hook(MenuChoice *c) {
     int i;
     savegame_clear();
     savegame.gold_orb = (unsigned char)(c->gold_orb != 0);   /* New Game's orb mode (0x1d0d740) */
+    if (focus_cmp && cmp_all_cleared >= 0) {   /* tests: "allcleared R" on Normal and Hard, for the menus */
+        int m;
+        for (m = 1; m <= SAVEGAME_STORY_MISSIONS; ++m) { savegame_record_clear(m, 1, 0); savegame_record_rank(m, 1, cmp_all_cleared); savegame_record_rank(m, 2, (m * 7) % 6); }
+    }
     menu_gold_orb = savegame.gold_orb;
     if (campaign_progression) c->difficulty = savegame.last_difficulty;
     if (!keep_session) {

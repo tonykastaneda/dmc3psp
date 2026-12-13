@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <pspctrl.h>
 #include "secret_missions.h"
+#include "savegame.h"
 #include "fx.h"
 #include "sfx.h"
 #include "nfx.h"
@@ -255,7 +256,8 @@ static char caption_buf[48];
 
 static void say(const char *text, float seconds) { caption = text; caption_time = seconds; }
 
-void sm_reset(void) { current = -1; ending = 0; caption = 0; caption_time = 0.0f; crystal_room = -1; layout = -1; }
+unsigned int sm_cleared(void) { return cleared | savegame.secret_missions; }
+void sm_reset(void) { cleared |= savegame.secret_missions; current = -1; ending = 0; caption = 0; caption_time = 0.0f; crystal_room = -1; layout = -1; }
 int sm_active(void) { return current >= 0; }
 
 static int rule_met(const SecretMission *s, const SmView *v) {
@@ -323,7 +325,7 @@ int sm_update(float dt, const SmView *v, int *prompt, int *go_room, int *go_star
             return 0;
         }
         if (rule_met(s, v)) {
-            ending = 1; end_wait = END_WAIT; cleared |= 1u << current;
+            ending = 1; end_wait = END_WAIT; cleared |= 1u << current; savegame.secret_missions |= (unsigned short)(1u << current);
             say("SECRET MISSION CLEAR  BLUE ORB FRAGMENT", END_WAIT);
             return 0;
         }

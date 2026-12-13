@@ -35,7 +35,8 @@ typedef struct {
     unsigned int achieved;
     unsigned int game_overs;
     unsigned char costume, character, gold_orb, last_mode;   /* the costume (0x1d0d7c6), Vergil (0x1d0d741), Gold Orbs (0x1d0d740) */
-    unsigned char reserved3[512 - 252];
+    unsigned short secret_missions;   /* bit n: Secret Mission n + 1 cleared (the game's 0x1d0d828, 12 of them) */
+    unsigned char reserved3[512 - 254];
 } SaveGame;
 #define SAVEGAME_VERSION 3u
 #define SAVEGAME_MODES 6   /* Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell */

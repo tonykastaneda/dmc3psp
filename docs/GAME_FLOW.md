@@ -7,7 +7,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; the Debug Room in Gallery's place; Save and Load. SQUARE toggles the Turbo tag. Demo Digest, Total Ranking and Gallery aren't in ("Difficulties and unlocks" below) |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest and Gallery aren't in ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
 | `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
@@ -58,6 +58,22 @@ Choosing a mode sets the difficulty byte 0x1d0d73c and the Heaven or Hell byte 0
   2800 HP in 8 blows, Normal 6300 in 9, Dante Must Die and Heaven or Hell emptied it; on Dante Must Die all five
   enemies triggered; every mission at S on Normal opened Easy, Hard, Gallery, Bloody Palace, bit 12, costumes 1 and 2
   (unlock 0x0300da03, conditions 0x1004); Mission Select shows the six rows.
+
+## Total Ranking
+
+Mission Select's row 8 opens `CUIDTotalRanking` (vtable 0x6138a0; made by `FUN_004e8530`, its art id 4000: GDATA 3132
+in English, `FUN_004392b0`'s 0x5c8a30). Its update (`FUN_004e8650`) reads each mode's best rank per mission (the
+session's for the mode being played, else 0x1d0d730 + 0x644 + mode x 21), the furthest mission with one per mode, the
+twelve Secret Missions' flags (0x1d0d828) and the unlock bits 0-3. `FUN_004e9220` then sets its 15 models: model 0 the
+background (1 for Vergil), 3 / 4 the two blocks' lines (4 only once Easy, Normal, Hard or Dante Must Die has passed
+Mission 10; the Hard, Very Hard and Dante Must Die columns' lines with those modes), 6 the missions' numbers up to the
+furthest (of Easy, Normal, Hard, Dante Must Die), 8 the columns' heads (E N H V D, each with its mode), 9-12 and 14 the
+Easy, Normal, Hard, Very Hard and Dante Must Die letters (a mission's letter the S cell moved by 0x5dfb00's pixels by
+rank: D (0, 96), C (48, 48), B (0, 48), A (48, 0), S (0, 0), every row S (48, 96)), 5 / 7 / 13 the Secret Missions'
+panel, names and marks once one is cleared (`FUN_004e8a20` draws only those wanted). Heaven or Hell has no column.
+X or triangle leaves (0x50). The port: `menu.c` draw_ranking (GROUP_RANK_0..14), its data from the save (main.c
+`menu_set_ranking`; the Secret Missions now kept in it); test lines `allcleared R` with `--menu`:
+`analysis/testroom/rank_sheet.png`.
 
 ## Mission Clear
 

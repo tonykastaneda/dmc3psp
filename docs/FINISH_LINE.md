@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (2 of 9)
+## Overlooked (2026-12-13) (3 of 9)
 
 Whole features of the game the port never started.
 
@@ -97,7 +97,9 @@ Whole features of the game the port never started.
   labels), kept in the save; the shop's last row the mode's orb (0x5db628); Game Over's two flows (FUN_005140d0 Gold:
   Rebirth spends a Gold Orb, Continue free; FUN_00514840 Yellow: Continue spends a Yellow Orb, none: Restart / End)
   acted on as FUN_0023bd80 does; slot 1709's art.
-- [ ] 3. Total Ranking on Mission Select, over the best ranks the results screen saves.
+- [x] 3. Total Ranking on Mission Select (docs/GAME_FLOW.md "Total Ranking"): CUIDTotalRanking's 15 models from GDATA
+  3132 shown by FUN_004e9220's rules over each mode's saved best ranks, the Secret Missions (now saved) and the unlocks;
+  Mission Select in the game's row order.
 - [ ] 4. Demo Digest on Mission Select: the cutscenes and movies unlocked so far.
 - [ ] 5. Gallery on Mission Select: the game's art galleries and their unlocks.
 - [ ] 6. The boot screen (CSceneBoot): the saving-icon notice that needs OK, with the game's own art.

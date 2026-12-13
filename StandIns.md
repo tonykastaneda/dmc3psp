@@ -37,6 +37,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Total Ranking** (`menu.c` draw_ranking; docs/GAME_FLOW.md "Total Ranking"): the game's models, rules and offsets.
+  Left as the port's: the background stretched across the 16:9 screen and the rest kept as one 4:3 block; its bottom
+  line's button (message 12552's glyph) drawn as "O"; Mission Select's Debug Room moved to SELECT so the game's rows
+  keep their places.
 - **Mission Clear results** (`result.c`, `menu.c` menu_result; docs/GAME_FLOW.md "Mission Clear"): the game's
   counters, table, bonus and screen. Left as the port's: the best rank is kept per difficulty (the game's session holds
   the played mission's; the port's Mission Select has a row per difficulty); in Turbo the clock counts real seconds

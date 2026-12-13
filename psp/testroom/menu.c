@@ -63,9 +63,10 @@ enum { TITLE_NEW, TITLE_LOAD, TITLE_OPTIONS, TITLE_ITEMS };
 enum { LABEL_NORMAL = 1, LABEL_EASY = 12 };
 enum { TAG_TURBO = 0 };
 /* Mission Select's rows down the screen, as the game's (0x5db2d0): the six modes (Easy, Normal, Hard, Very Hard, Dante
- * Must Die, Heaven or Hell; the cursor skips one not open), Bloody Palace, then the Debug Room in Gallery's place
- * (Demo Digest and Total Ranking aren't in yet), Save and Load. */
-enum { ROW_EASY, ROW_NORMAL, ROW_HARD, ROW_VERY_HARD, ROW_DMD, ROW_HOH, ROW_PALACE, ROW_DEBUG, ROW_SAVE, ROW_LOAD, SELECT_ROWS };
+ * Must Die, Heaven or Hell; the cursor skips one not open), Bloody Palace, Demo Digest, Total Ranking, Gallery, Save,
+ * Load. The port's Debug Room is SELECT there. */
+enum { ROW_EASY, ROW_NORMAL, ROW_HARD, ROW_VERY_HARD, ROW_DMD, ROW_HOH, ROW_PALACE, ROW_DIGEST, ROW_RANKING, ROW_GALLERY,
+       ROW_SAVE, ROW_LOAD, SELECT_ROWS };
 MenuSaveHook menu_save_hook, menu_load_hook, menu_new_hook;
 enum { LABEL_GALLERY = 6 };
 /* The briefing strip holds the bar and both labels on one texture and one quad; the labels' places
@@ -394,46 +395,36 @@ static void sync_mission_rows(const MenuChoice *choice) {
     row_mission[difficulty] = mission_available(choice->mission, difficulty) ? choice->mission : 1;
 }
 
-/* Easy and Normal only, for now. Row 0's arrows and digit sit one row-height above row 1's. */
+/* Mission Select, every row where the disc lays it out (its bar, its label), in the game's order (0x5db2d0): the six
+ * modes, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save and Load (sharing a bar). A row not open is dim and
+ * the cursor skips it. The modes' arrows and digits are the disc's, each mode's row a row-height under the last. */
+static int row_open(int r) {
+    if (r <= ROW_PALACE) return modes_open >> r & 1;
+    if (r == ROW_RANKING) return 1;
+    if (r == ROW_SAVE) return menu_save_hook != 0;
+    if (r == ROW_LOAD) return menu_load_hook != 0;
+    return 0;   /* Demo Digest and Gallery aren't in yet */
+}
 static void draw_missions(const MenuChoice *c, int row) {
-    /* The HD Collection's Mission Select, every row where the disc lays it out (bar, label): Easy and Normal
-     * work; the others are greyed out until they're in. Gallery's row is the port's Debug Room. */
-    /* The port's order: the difficulties, two empty rows, Bloody Palace and the Debug Room (in Total Ranking's
-     * and Gallery's places), then Save and Load. Demo Digest and Total Ranking are left out for now. */
-    static const signed char bars[] = {0, 1, 2, 8, 3, 4, 5, 6, 7, 7};
-    static const signed char labels[] = {LABEL_EASY, LABEL_NORMAL, 2, 13, 3, 4, 5, 6, 7, 8};
+    static const signed char bars[SELECT_ROWS] = {0, 1, 2, 8, 3, 4, 9, 10, 5, 6, 7, 7};
+    static const signed char labels[SELECT_ROWS] = {LABEL_EASY, LABEL_NORMAL, 2, 13, 3, 4, 14, 15, 5, 6, 7, 8};
+    static const signed char arrows[MENU_MODES] = {0, 2, 4, 14, 6, 8};
     const float row_height = 26.7f, block_middle = -106.5f;   /* the containers' middle, in screen units */
     int i;
     draw_image(IMG_MISSION);
     /* One block, as on the HD Collection: where the containers' middle would spread to. */
     layout_spread = 1.0f;
     layout_dx = block_middle * (SPREAD - 1.0f);
-    for (i = 0; i < (int)sizeof(bars); ++i) {
-        int working = i < MENU_MODES && (modes_open >> i & 1);
-        unsigned int color = !working ? LOCKED : i == row ? BRIGHT : DIM;
-        if (i == 6) {
-            draw_quad(GROUP_MISSION_ROWS, bars[i], BRIGHT);
-            draw_quad_left(GROUP_MISSION_LABELS, labels[i], !(modes_open >> 6 & 1) ? LOCKED : row == ROW_PALACE ? BRIGHT : DIM);
-            continue;
-        }
-        if (labels[i] == LABEL_GALLERY) {
-            /* The Debug Room, in Gallery's place (its label is drawn from the font: tools/prepare_menu.py). */
-            draw_quad(GROUP_MISSION_ROWS, bars[i], BRIGHT);
-            draw_quad_left(GROUP_MISSION_LABELS, LABEL_GALLERY, row == ROW_DEBUG ? BRIGHT : DIM);
-            continue;
-        }
-        if (i == 0 || bars[i] != bars[i - 1]) draw_quad(GROUP_MISSION_ROWS, bars[i], working ? BRIGHT : 0xa0ffffff);
-        /* Everything but Save and Load lines up on the difficulties' left edge. */
-        if (i < 7) draw_quad_left(GROUP_MISSION_LABELS, labels[i], color);
-        else {
-            /* Save and Load: the PSP's save utility (savegame.c, through main's hooks). */
-            int r = i == 8 ? ROW_SAVE : ROW_LOAD;
-            draw_quad(GROUP_MISSION_LABELS, labels[i], !(r == ROW_SAVE ? menu_save_hook : menu_load_hook) ? LOCKED : row == r ? BRIGHT : DIM);
-        }
-        if (!working) continue;
+    for (i = 0; i < SELECT_ROWS; ++i) {
+        int open = row_open(i);
+        unsigned int color = !open ? LOCKED : i == row ? BRIGHT : DIM;
+        if (i != ROW_LOAD) draw_quad(GROUP_MISSION_ROWS, bars[i], open || i >= ROW_SAVE ? BRIGHT : 0xa0ffffff);
+        if (i < ROW_SAVE) draw_quad_left(GROUP_MISSION_LABELS, labels[i], color);
+        else draw_quad(GROUP_MISSION_LABELS, labels[i], color);   /* Save and Load: the PSP's save utility */
+        if (i >= MENU_MODES || !open) continue;
         if (i == row) {
-            draw_quad_offset(GROUP_MISSION_ARROWS, i * 2, BRIGHT, 0.0f, 0.0f, 0);
-            draw_quad_offset(GROUP_MISSION_ARROWS, i * 2 + 1, BRIGHT, 0.0f, 0.0f, 1);
+            draw_quad_offset(GROUP_MISSION_ARROWS, arrows[i], BRIGHT, 0.0f, 0.0f, 0);
+            draw_quad_offset(GROUP_MISSION_ARROWS, arrows[i] + 1, BRIGHT, 0.0f, 0.0f, 1);
         }
         draw_quad_offset(GROUP_MISSION_NUMBERS, row_mission[i] - 1, color, 0.0f, -row_height * (float)i, 0);
     }
@@ -455,6 +446,109 @@ static void draw_missions(const MenuChoice *c, int row) {
         bind_atlas(q->atlas);
         sprite(q->u0, q->v0, q->u1, q->v1, SCR_W - 10.0f - w, SCR_H / 2.0f - q->y1 * UNIT, SCR_W - 10.0f, SCR_H / 2.0f - q->y0 * UNIT, BRIGHT);
     }
+}
+
+/* ---- Total Ranking (CUIDTotalRanking, vtable 0x6138a0: FUN_004e8650 / 004e9220 / 004e8a20; art GDATA 3132, id 4000):
+ * its 15 models (GROUP_RANK_k), each mode's best rank per mission as a letter (the S cell offset by 0x5dfb00's pixels by
+ * rank), the columns and their lines shown as the modes are open, the missions' numbers up to the furthest cleared,
+ * the Secret Missions' panel once one is cleared. */
+static signed char ranking_ranks[MENU_MODES][20];   /* -1 none, 0 D .. 4 S, 5 every row S (main.c: the save) */
+static unsigned int ranking_secret, ranking_unlocks;
+static int ranking_vergil;
+void menu_set_ranking(const signed char ranks[6][20], unsigned int secret_missions, unsigned int unlock_bits, int vergil) {
+    memcpy(ranking_ranks, ranks, sizeof ranking_ranks);
+    ranking_secret = secret_missions;
+    ranking_unlocks = unlock_bits;
+    ranking_vergil = vergil;
+}
+static int ranking_last(int mode) {   /* the furthest mission with a rank (FUN_004e8650: +0x5ac1 + mode) */
+    int m, last = 0;
+    for (m = 1; m <= 20; ++m) if (ranking_ranks[mode][m - 1] >= 0) last = m;
+    return last;
+}
+static void rank_quad(int k, int index, unsigned int color, float du, float dv) {
+    const Group *g = (const Group *)at(header->group_table) + GROUP_RANK_0 + k;
+    const Quad *q;
+    if (index < 0 || (unsigned int)index >= g->count) return;
+    q = group_quad(GROUP_RANK_0 + k, index);
+    bind_atlas(q->atlas);
+    unit_quad(q->u0 + du / texture_w, q->v0 + dv / texture_h, q->u1 + du / texture_w, q->v1 + dv / texture_h,
+              q->x0, q->y0, q->x1, q->y1, color, 0);
+}
+static void rank_model(int k, unsigned int hidden_mask_lo, unsigned int hidden_mask_hi) {
+    const Group *g = (const Group *)at(header->group_table) + GROUP_RANK_0 + k;
+    unsigned int i;
+    for (i = 0; i < g->count; ++i) {
+        unsigned int hidden = i < 32 ? hidden_mask_lo >> i & 1u : hidden_mask_hi >> (i - 32) & 1u;
+        if (!hidden) rank_quad(k, (int)i, BRIGHT, 0.0f, 0.0f);
+    }
+}
+static void draw_ranking(void) {
+    static const short letter_uv[6][2] = {{0, 96}, {48, 48}, {0, 48}, {48, 0}, {0, 0}, {48, 96}};   /* 0x5dfb00 */
+    static const signed char column_model[5] = {9, 10, 11, 12, 14};   /* Easy, Normal, Hard, Very Hard, DMD */
+    int easy = ranking_unlocks & 1, hard = ranking_unlocks >> 1 & 1, vhard = ranking_unlocks >> 2 & 1, dmd = ranking_unlocks >> 3 & 1;
+    int page2 = ranking_last(0) >= 11 || ranking_last(1) >= 11 || ranking_last(2) >= 11 || ranking_last(4) >= 11;
+    int secret = ranking_secret != 0, mode, i, furthest = 0;
+    unsigned int lines_hidden = (hard ? 0u : 1u << 14) | (vhard ? 0u : 1u << 15) | (dmd ? 0u : 1u << 16);
+    unsigned int numbers_hidden = 0, headers_hidden = 0;
+    const Quad *bg = group_quad(GROUP_RANK_0 + (ranking_vergil ? 1 : 0), 0);
+    for (mode = 0; mode < 5; ++mode) if (mode != 3 && ranking_last(mode) > furthest) furthest = ranking_last(mode);
+    for (i = 0; i < 10; ++i) {
+        if (furthest < i + 1) numbers_hidden |= 1u << i;
+        if (furthest < i + 11) numbers_hidden |= 1u << (i + 10);
+    }
+    if (!page2) headers_hidden |= 1u << 5 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 9;
+    if (!easy) headers_hidden |= 1u << 0 | 1u << 4;
+    if (!hard) headers_hidden |= 1u << 2 | 1u << 6;
+    if (!vhard) headers_hidden |= 1u << 3 | 1u << 7;
+    if (!dmd) headers_hidden |= 1u << 8 | 1u << 9;
+    /* the background (Dante's model 0, Vergil's 1), across the screen */
+    bind_atlas(bg->atlas);
+    span_quad(bg->u0, bg->v0, bg->u1, bg->v1, bg->y0, bg->y1, BRIGHT);
+    layout_spread = 1.0f;
+    layout_dx = 0.0f;
+    rank_model(2, secret ? 0u : 1u << 1, 0);
+    rank_model(3, lines_hidden, 0);
+    if (page2) rank_model(4, lines_hidden, 0);
+    if (secret) { rank_model(5, 0, 0); rank_model(7, 0, 0); }
+    rank_model(6, numbers_hidden, 0);
+    rank_model(8, headers_hidden, 0);
+    for (mode = 0; mode < 5; ++mode) {
+        int k = column_model[mode], m;
+        if ((mode == 0 && !easy) || (mode == 2 && !hard) || (mode == 3 && !vhard) || (mode == 4 && !dmd)) continue;
+        for (m = 0; m < 20; ++m) {
+            int r = ranking_ranks[mode][m];
+            if (r >= 0 && r <= 5) rank_quad(k, m, BRIGHT, (float)letter_uv[r][0], (float)letter_uv[r][1]);
+        }
+    }
+    if (secret) rank_model(13, ~ranking_secret & 0xfffu, 0);
+    layout_spread = SPREAD;
+    menu_font_draw(16.0f, SCR_H - 22.0f, 16.0f, "O : Exit", BRIGHT);   /* message 12552 (its button glyph the port's) */
+}
+static int ranking_run(MenuPad pad, MenuAfterFrame after_frame, int frame) {
+    static SceCtrlData data;
+    unsigned int held = 0xffffffffu;
+    for (;;) {
+        unsigned int now, pressed;
+        if (pad) now = pad(frame);
+        else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
+        pressed = now & ~held;
+        held = now;
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS | PSP_CTRL_TRIANGLE)) { sfx_play(3, 0.0f, 1.0f); break; }   /* FUN_004e8650: 0x50 */
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff000000);
+        sceGuClear(GU_COLOR_BUFFER_BIT);
+        begin_2d();
+        draw_ranking();
+        end_2d();
+        sceGuFinish();
+        sceGuSync(0, 0);
+        if (after_frame) after_frame(frame);
+        sceDisplayWaitVblankStart();
+        menu_draw_buffer = sceGuSwapBuffers();
+        ++frame;
+    }
+    return frame;
 }
 
 static void draw_briefing(const MenuChoice *c, int cursor) {
@@ -528,9 +622,9 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 break;
             case SCREEN_MISSIONS:
                 {
-                    /* Down the screen, skipping the modes not open (FUN_004a1090) and Save / Load without hooks. */
-                    int n = menu_save_hook ? SELECT_ROWS : ROW_SAVE, step = (pressed & PSP_CTRL_UP) ? -1 : (pressed & PSP_CTRL_DOWN) ? 1 : 0;
-                    if (step) do row = (row + step + n) % n; while (row <= ROW_PALACE && !(modes_open >> row & 1));
+                    /* Down the screen, skipping the rows not open (FUN_004a1090: its row mask) */
+                    int step = (pressed & PSP_CTRL_UP) ? -1 : (pressed & PSP_CTRL_DOWN) ? 1 : 0;
+                    if (step) do row = (row + step + SELECT_ROWS) % SELECT_ROWS; while (!row_open(row));
                 }
                 if ((pressed & PSP_CTRL_CROSS) && (row == ROW_SAVE || row == ROW_LOAD)) {
                     MenuSaveHook hook = row == ROW_SAVE ? menu_save_hook : menu_load_hook;
@@ -541,12 +635,13 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     held = 0xffffffffu;
                     break;
                 }
-                if ((pressed & PSP_CTRL_CROSS) && row == ROW_DEBUG) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }
+                if (pressed & PSP_CTRL_SELECT) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }   /* the port's */
+                if ((pressed & PSP_CTRL_CROSS) && row == ROW_RANKING) { frame = ranking_run(pad, after_frame, frame); held = 0xffffffffu; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_PALACE) { c->mission = MENU_BLOODY_PALACE; c->difficulty = 1; next = SCREEN_DONE; leaving = 1; break; }
                 if (row < MENU_MODES && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
                 if (row < MENU_MODES && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);
                 if (pressed & PSP_CTRL_SQUARE) c->turbo = !c->turbo;
-                if (pressed & PSP_CTRL_CROSS) { c->difficulty = row; c->mission = row_mission[row]; next = SCREEN_BRIEFING; leaving = 1; }
+                if ((pressed & PSP_CTRL_CROSS) && row < MENU_MODES) { c->difficulty = row; c->mission = row_mission[row]; next = SCREEN_BRIEFING; leaving = 1; }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }
                 break;
             case SCREEN_BRIEFING:

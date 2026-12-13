@@ -92,6 +92,7 @@ STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
 FILE_INDEX, FILE_SECTION = 2719, 2760   # Status > File's index (id870) and its sections' screen (id880, Dante's)
 MAP_FRAME, MAP_BACKDROP = 2982, 2974   # the Map's frame (id1908) and its first backdrop (id1901); the rest: prepare_map.py
 GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
+RANKING = 3132   # Total Ranking (CUIDTotalRanking: FUN_001afd50 id 4000 -> 0x5c8a30, English)
 GAMEOVER_GOLD = 1709   # the same in Gold Orb mode (FUN_004392b0 by 0x1d0d740): the Gold Orb's face
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS, FILE_INDEX)
 IMAGES += [
@@ -166,6 +167,22 @@ GROUPS = [
     ("GROUP_GOLDOVER_COUNT", GAMEOVER_GOLD, 0, True),
     ("GROUP_GOLDOVER_ORB", GAMEOVER_GOLD, 2, True),
     ("GROUP_GOLDOVER_WORDS", GAMEOVER_GOLD, 4, True),
+    # Total Ranking's 15 models (FUN_004e8c10: model k's MOD, its texture set the one before it).
+    ("GROUP_RANK_0", RANKING, 1, False),
+    ("GROUP_RANK_1", RANKING, 3, False),
+    ("GROUP_RANK_2", RANKING, 5, False),
+    ("GROUP_RANK_3", RANKING, 7, False),
+    ("GROUP_RANK_4", RANKING, 8, False),
+    ("GROUP_RANK_5", RANKING, 9, False),
+    ("GROUP_RANK_6", RANKING, 11, False),
+    ("GROUP_RANK_7", RANKING, 12, False),
+    ("GROUP_RANK_8", RANKING, 14, False),
+    ("GROUP_RANK_9", RANKING, 16, False),
+    ("GROUP_RANK_10", RANKING, 17, False),
+    ("GROUP_RANK_11", RANKING, 18, False),
+    ("GROUP_RANK_12", RANKING, 19, False),
+    ("GROUP_RANK_13", RANKING, 20, False),
+    ("GROUP_RANK_14", RANKING, 21, False),
 ]
 
 
@@ -208,9 +225,9 @@ RECREATE = {
     "GROUP_TITLE_OPTIONS": {0: ("NEW GAME", MIDDLE), 1: ("LOAD GAME", MIDDLE), 2: ("OPTIONS", MIDDLE)},
     "GROUP_MISSION_LABELS": {12: ("EASY", LEFT_EDGE), 1: ("NORMAL", LEFT_EDGE), 2: ("HARD", LEFT_EDGE),
                              13: ("VERY HARD", LEFT_EDGE), 3: ("DANTE MUST DIE", LEFT_EDGE), 4: ("HEAVEN OR HELL", LEFT_EDGE),
-                             # The port's own order: two empty rows after Heaven or Hell, then Bloody Palace and the
-                             # Debug Room in Total Ranking's and Gallery's places, lined up with the difficulties.
-                             5: ("BLOODY PALACE", ("left at", DIFFICULTY_LEFT)), 6: ("DEBUG ROOM", ("left at", DIFFICULTY_LEFT)),
+                             # The game's order after Heaven or Hell, lined up with the difficulties.
+                             14: ("BLOODY PALACE", ("left at", DIFFICULTY_LEFT)), 15: ("DEMO DIGEST", ("left at", DIFFICULTY_LEFT)),
+                             5: ("TOTAL RANKING", ("left at", DIFFICULTY_LEFT)), 6: ("GALLERY", ("left at", DIFFICULTY_LEFT)),
                              7: ("SAVE", BAR_LEFT + 0.31 * (BAR_RIGHT - BAR_LEFT)),
                              8: ("LOAD", BAR_LEFT + 0.72 * (BAR_RIGHT - BAR_LEFT))},
     "GROUP_PAUSE": {2: ("STATUS", MIDDLE), 3: ("SAVE DATA", MIDDLE), 4: ("QUIT THE MISSION", MIDDLE),

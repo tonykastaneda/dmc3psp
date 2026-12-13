@@ -17,6 +17,7 @@ typedef struct {
 } SmView;
 
 void sm_reset(void);                  /* a mission starts */
+unsigned int sm_cleared(void);         /* bit n: Secret Mission n + 1 cleared (kept in the save) */
 int sm_active(void);                  /* in a Secret Mission now */
 /* Each frame. Returns 1 when he's to go elsewhere: room *go_room, at its start *go_start, or (go_place[3] != 0) at
  * go_place's x, y, z. prompt: set when O does something here. */
