@@ -741,17 +741,32 @@ static int sphere_visible(const ScePspFMatrix4 *m, const float c[3], float r, fl
     return w > -s && x > -w - s && x < w + s && y > -w - s && y < w + s && z < w + s;
 }
 
-/* A cut's hide channel for object k: its last key at or before the clip's own frame (stepped); shown without one. */
+/* A cut's hide channel for object k: its last key at or before the clip's own frame (stepped); shown without one;
+ * -1 for an object at or past the .hid's own count (key count 0xffffffff): the clip doesn't touch it. */
 static int object_shown(const DemoHideClip *h, unsigned int k) {
     const unsigned int (*table)[2] = (const unsigned int (*)[2])(blob + h->table);
     const struct { float frame; unsigned int shown; } *keys;
     float local = h->first + (demo_clock - h->start) / (h->scale > 0.0f ? h->scale : 1.0f);
     unsigned int i, shown = 1;
-    if (k >= h->objects || !table[k][0]) return 1;
+    if (k >= h->objects) return 1;
+    if (table[k][0] == 0xffffffffu) return -1;
+    if (!table[k][0]) return 1;
     keys = (const void *)(blob + table[k][1]);
     for (i = 0; i < table[k][0] && keys[i].frame <= local; ++i) shown = keys[i].shown;
     if (keys[0].frame > local) shown = keys[0].shown;
     return (int)shown;
+}
+
+/* Object k under the slot's clips 0..last (the model's own flags, which only a running clip writes: FUN_00214ae0 /
+ * FUN_001a1f00 / FUN_001a2090): the latest clip that touches it decides; DispOff / DispOn touch every object. */
+static int object_state(const DemoHideClip *sw, int last, unsigned int k) {
+    for (; last >= 0; --last) {
+        int s;
+        if (sw[last].mode == 0) return 0;
+        if (sw[last].mode == 1) return 1;
+        if ((s = object_shown(&sw[last], k)) >= 0) return s;
+    }
+    return 1;
 }
 
 /* The demo's lights on one actor (FUN_0027f230). A CDraw's light flag defaults to 2 (FUN_00281010, the word at
@@ -1000,18 +1015,22 @@ void demo_draw(void) {
         Actor *a = &actors[i];
         const DemoObject *obj;
         const unsigned short *idx;
-        const DemoHideClip *hide;
-        int near = 0;
+        const DemoHideClip *hide, *hide_all;
+        int near = 0, hide_last;
         if (!a->d) continue;
         if (a->d->slot == demo_hide_slot || demo_hide_slot == -3) continue;   /* test "demohide N" (-3: all) */
         obj = (const DemoObject *)(blob + a->d->object_at);
         idx = (const unsigned short *)(blob + a->d->index_at);
         if (demo_clock < a->d->shown_from || demo_clock >= a->d->shown_to) continue;
         hide = 0;
+        hide_all = 0;
+        hide_last = -1;
         {   /* its hide track: the last clip begun (DispOff hides it all, a cut's own .hid object by object) */
             const DemoHideClip *sw = (const DemoHideClip *)(blob + a->d->switch_at);
             unsigned int n;
             for (n = 0; n < a->d->switches && sw[n].start <= demo_clock; ++n) hide = &sw[n];
+            hide_all = sw;
+            hide_last = (int)n - 1;
             if (hide && hide->mode == 0) continue;
             if (hide && hide->mode != 2) hide = 0;
         }
@@ -1032,7 +1051,7 @@ void demo_draw(void) {
                 sceGuTexImage(0, (int)t->width, (int)t->height, (int)t->width, blob + t->pixels);
                 sceGuTexFlush();
             }
-            if (hide && !object_shown(hide, (unsigned int)k)) continue;
+            if (hide && !object_state(hide_all, hide_last, (unsigned int)k)) continue;
             /* The object's blend (its MOD record's byte 8, model_blend.h): 2 adds (eye highlights), 3 subtracts
              * (Arkham's veins), 4 subtracts the colour whole, else normal. Blending stays on in demos. */
             if (mode >= 2) model_object_blend(mode, 1);

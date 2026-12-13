@@ -153,6 +153,33 @@ def parse_hid(data: bytes):
     return first, channels
 
 
+def hide_clip_start(clip, files):
+    """What a Hide clip does as it begins (CHideClip, FUN_0024d290), by its HideKind (FUN_0021c280: D 2, H 1, A or none
+    0 at +0x5d): H hides every object (FUN_001a2020), D shows every object (FUN_001a1ea0), whatever file the clip names
+    (demo 1's slot 2 names DispOn.hid with H, demo 114's stage st501_3_c002.hid with D); A plays its file as a .hid
+    (FUN_00214870 / 00214ae0, stepped by FUN_00214990 only while it runs) and, without one, changes nothing. The file
+    isn't checked: the three .mot files named in Hide clips are read as .hid, and each has 0 objects at +0x1c, so they
+    change nothing either. Returns ("off" | "on" | "hid" | None, first frame, channels): the channels trimmed to the
+    clip's Life (FUN_00211c70: CutFrame <= t < CutFrame + ClipScale x Life). A channel's value before its first key is
+    that key's (FUN_001fae10), and the player applies it as the clip begins (FUN_00214870 steps it at the .hid's first
+    frame): a channel whose keys all lie past the Life keeps its first key's state, moved to that first frame."""
+    kind = (str(clip.get("HideKind", "") or "A").upper() + "A")[0]
+    if kind == "H":
+        return "off", 0.0, []
+    if kind == "D":
+        return "on", 0.0, []
+    data = files.get(str(clip.get("Hide", "") or ""))
+    if not data or len(data) < 0x1D or not data[0x1C]:
+        return None, 0.0, []
+    try:
+        first, channels = parse_hid(data)
+    except (ValueError, struct.error):
+        return None, 0.0, []
+    life = float(clip.get("Life", 0.0))
+    channels = [([k for k in keys if k[0] - first < life] or [(first, keys[0][1])]) if keys else keys for keys in channels]
+    return "hid", first, channels
+
+
 def scm_rig(data: bytes):
     """A stage piece (.scm) as a rigid rig (tools/scm_ps2.py has the format): a bone per node record (its parent, its
     local translation and rotation, R = Rz Ry Rx), each object's vertices in its node's own space, wholly on that
@@ -523,31 +550,16 @@ def bake_cast(timeline, files, blob: bytearray, work: Path = None):
         # each of the model's objects, counts as on [its per-object channels: not yet]).
         switches = []   # (start, scale, mode 0 off / 1 on / 2 per object, first frame, channels)
         for hclip in (tracks.get(("Hide", slot)) or {"clips": []})["clips"]:
-            hid = str(hclip.get("Hide", "") or "")
             start, scale = float(hclip.get("SetFrame", 0.0)), float(hclip.get("ClipScale", 1.0) or 1.0)
-            if not hid:
-                # HideKind without a file: H hides the slot, D shows it (A plays a .hid). These were skipped, so
-                # pieces meant to stay hidden showed: demo 3's ss001_01 (slot 35, hidden until 2964), its
-                # coats in slots 32 / 33.
-                kind = str(hclip.get("HideKind", "")).upper()[:1]
-                if kind in ("H", "D"):
-                    switches.append((start, scale, 0 if kind == "H" else 1, 0.0, []))
-                continue
-            if hid.lower() in ("dispoff.hid", "dispon.hid") or not files.get(hid):
-                switches.append((start, scale, 0 if hid.lower() == "dispoff.hid" else 1, 0.0, []))
-            else:
-                try:
-                    first, channels = parse_hid(files[hid])
-                    # A per-object .hid clip runs only inside its Life (FUN_00211c70: CutFrame <= t < CutFrame +
-                    # ClipScale x Life, Life 10 included): its player (FUN_00214990) steps only then, and the objects'
-                    # states are the model's own flags (FUN_001a2010 / 001a2190 / 001a2210), which nothing resets
-                    # (CHideClip writes only while running, the demo update FUN_00215280 not at all). So its keys past
-                    # the Life never play and what it last set stays until another clip of the slot begins.
-                    life = float(hclip.get("Life", 0.0))
-                    channels = [[k for k in keys if k[0] - first < life] if keys else keys for keys in channels]
-                    switches.append((start, scale, 2, first, channels))
-                except (ValueError, struct.error):   # not a hide track we read: shown
-                    switches.append((start, scale, 1, 0.0, []))
+            # hide_clip_start: H hides the slot, D shows it, A plays its .hid (H / D without a file were skipped once,
+            # so pieces meant to stay hidden showed: demo 3's ss001_01, slot 35, hidden until 2964). What an object
+            # shows once no clip runs is what was last set: the states are the model's own flags (FUN_001a2010 /
+            # 001a2190 / 001a2210), which CHideClip writes only while running and the demo update FUN_00215280 never.
+            kind, first, channels = hide_clip_start(hclip, files)
+            if kind in ("off", "on"):
+                switches.append((start, scale, 0 if kind == "off" else 1, 0.0, []))
+            elif kind == "hid":
+                switches.append((start, scale, 2, first, channels))
         switches.sort(key=lambda s: s[0])
         cns = clip.get("CnsPos")
         cloth = pack_cloth_block(model["clips"], (tracks.get(("Motion", slot)) or {"clips": []})["clips"],
@@ -620,10 +632,16 @@ def bake_cast(timeline, files, blob: bytearray, work: Path = None):
                 key_at = []
                 # A .hid keys the model's own objects; the draw objects are their sub-meshes (demo 59's ss506_00: 9
                 # SCM objects, 11 draws, so its object 6, the neon sign, hid a door). One channel per draw object.
-                draws = [channels[o["source"]] if o.get("source", k) < len(channels) else []
+                # FUN_00214ae0 shows each object below the .hid's own count (+0x1c) and hides those its keys hide;
+                # an object at or past that count isn't touched: it keeps what the slot's clips before set (None here,
+                # a key count of 0xffffffff in the table; demo.c object_state walks back).
+                # An object below the count without a channel is shown ([]); past the count, None.
+                draws = [(channels[o.get("source", k)] or []) if o.get("source", k) < len(channels) else None
                          for k, o in enumerate(mesh["objects"])]
                 for keys in draws:
-                    if keys:
+                    if keys is None:
+                        key_at.append((0xFFFFFFFF, 0))
+                    elif keys:
                         key_at.append((len(keys), align(blob)))
                         for frame, shown in keys:
                             blob += struct.pack("<fI", float(frame), 1 if shown else 0)
@@ -735,24 +753,20 @@ def stage_hide_events(timeline, files):
     events = []
     for clip in sorted(track["clips"], key=lambda c: float(c.get("SetFrame", 0.0))):
         start, scale = float(clip.get("SetFrame", 0.0)), float(clip.get("ClipScale", 1.0) or 1.0)
-        hid = str(clip.get("Hide", "") or "")
-        channels = []
-        if hid and hid.lower() not in ("dispon.hid", "dispoff.hid") and files.get(hid):
-            try:
-                first, channels = parse_hid(files[hid])
-            except (ValueError, struct.error):
-                channels = []
-        if not hid and str(clip.get("HideKind", "")).upper()[:1] == "H":
-            events.append((start, 0xfffe, 1))   # HideKind H: the whole stage hidden
-            continue
-        events.append((start, 0xffff, 0))   # a clip begins: every object shown, then its own keys
-        life = float(clip.get("Life", 0.0))
-        for obj, keys in enumerate(channels):
-            if not keys:
-                continue
-            events.append((start, obj, 0 if keys[0][1] else 1))   # before its first key: that key's state
-            for local, shown in keys:
-                if local - first < life:   # only inside its Life (FUN_00211c70); its last state then stays
+        kind, first, channels = hide_clip_start(clip, files)
+        if kind == "off":
+            events.append((start, 0xfffe, 1))   # H: the whole stage hidden
+        elif kind == "on":
+            events.append((start, 0xffff, 0))   # D: every object shown
+        elif kind == "hid":
+            # FUN_00214ae0: each object below the .hid's own count shown, then hidden where its keys hide it; the rest
+            # keep their state. Its keys play only inside its Life (hide_clip_start); its last state then stays.
+            for obj, keys in enumerate(channels):
+                if not keys:
+                    events.append((start, obj, 0))
+                    continue
+                events.append((start, obj, 0 if keys[0][1] else 1))   # before its first key: that key's state
+                for local, shown in keys:
                     events.append((start + max(0.0, local - first) * scale, obj, 0 if shown else 1))
     events.sort(key=lambda e: e[0])
     return events
