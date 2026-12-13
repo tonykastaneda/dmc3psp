@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (22 of 22)
+## Must fix (22 of 23)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -70,6 +70,11 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       is one rigid object no .hid keys, as on the PS2. The model's draw state is its record word at +8 (FUN_00199380):
       the ALPHA table at 0x58ddf0, depth by bit 20, fog by bit 16, unlit 0x20 / bit 17, vertex alpha 0x10, ported for
       the cutscenes, stage, enemies and bosses. Every cutscene regenerated; PPSSPP sc_d59, blend_flags_demos.
+- [ ] 23. The Mission Clear results screen (CSceneResult / CUIDResult): the port shows only the heading and goes back to
+      Mission Select. Port the game's own: the results it grades (time, red orbs, style, damage, items) tracked in the
+      mission where the game does, each row's rank and the overall rank (D-S) by the game's table for the mission and
+      difficulty, the bonus, its screen with the game's art and lettering, and the best rank saved per mission and
+      difficulty.
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 
