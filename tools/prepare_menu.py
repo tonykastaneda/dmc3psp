@@ -92,6 +92,7 @@ STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
 FILE_INDEX, FILE_SECTION = 2719, 2760   # Status > File's index (id870) and its sections' screen (id880, Dante's)
 MAP_FRAME, MAP_BACKDROP = 2982, 2974   # the Map's frame (id1908) and its first backdrop (id1901); the rest: prepare_map.py
 GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
+GAMEOVER_GOLD = 1709   # the same in Gold Orb mode (FUN_004392b0 by 0x1d0d740): the Gold Orb's face
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS, FILE_INDEX)
 IMAGES += [
     # Chunk 6's second quad is a rotated brush stroke, which a box of its corners can't draw.
@@ -162,6 +163,9 @@ GROUPS = [
     ("GROUP_GAMEOVER_COUNT", GAMEOVER, 0, True),
     ("GROUP_GAMEOVER_ORB", GAMEOVER, 2, True),
     ("GROUP_GAMEOVER_WORDS", GAMEOVER, 4, True),
+    ("GROUP_GOLDOVER_COUNT", GAMEOVER_GOLD, 0, True),
+    ("GROUP_GOLDOVER_ORB", GAMEOVER_GOLD, 2, True),
+    ("GROUP_GOLDOVER_WORDS", GAMEOVER_GOLD, 4, True),
 ]
 
 

@@ -2509,3 +2509,9 @@
 [2026-12-13 13:20:33.686 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,582,923 bytes)
 [2026-12-13 13:25:34.387 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,582,987 bytes)
 [2026-12-13 13:27:14.805 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,583,403 bytes)
+[2026-12-13 13:28:17.920 -08:00] RUN Ghidra: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra DMC3 -process SLUS_213.61 -noanalysis -scriptPath C:\Users\tonyk\Documents\GitHub\dmc3psp\tools\ghidra -postScript ExportDmc3Inventory.java C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export 0x004a2070 0x004c6c80 0x004c7370 0x004c7920 0x004c82a0 0x00513c10 0x002f2690 0x00427d20 0x00456e90 0x00232960 -log C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export.log
+[2026-12-13 13:28:27.914 -08:00] Ghidra inventory/decompilation export completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export
+[2026-12-13 13:33:26.538 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,584,635 bytes)
+[2026-12-13 13:34:29.908 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,584,779 bytes)
+[2026-12-13 13:36:56.580 -08:00] RUN Ghidra: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra DMC3 -process SLUS_213.61 -noanalysis -scriptPath C:\Users\tonyk\Documents\GitHub\dmc3psp\tools\ghidra -postScript ExportDmc3Inventory.java C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export 0x0023bd80 -log C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export.log
+[2026-12-13 13:37:03.867 -08:00] Ghidra inventory/decompilation export completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export

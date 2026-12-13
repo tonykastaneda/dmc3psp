@@ -12,6 +12,7 @@ typedef struct {
     int mission;      /* 1 to 20, Bloody Palace, or MENU_DEBUG_ROOM */
     int difficulty;   /* the mode: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard, 4 Dante Must Die, 5 Heaven or Hell (unlocks.h) */
     int turbo;
+    int gold_orb;     /* New Game's choice (CSceneStartMenu, 0x1d0d740): 0 Yellow Orb mode, 1 Gold Orb mode */
 } MenuChoice;
 
 typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA, PAUSE_USE_ITEM } PauseAction;
@@ -66,6 +67,8 @@ extern MenuDebug menu_debug;
  * in PSP pixels, height the line's. Usable inside any open display list; returns the width. */
 float menu_font_draw(float x, float y, float height, const char *text, unsigned int color);
 float menu_font_width(float height, const char *text);
+extern int menu_gold_orb;   /* Gold Orb mode (0x1d0d740): the shop's orb row (main.c sets it) */
+void menu_gameover_gold(int gold);   /* gameover.c: Gold Orb mode's art (slot 1709) */
 void menu_draw_yellow_orb(float cx, float cy, float h, unsigned int color);   /* gameover.c: the Yellow Orb's face */
 void menu_draw_wash(unsigned int color);   /* a full-screen colour (ABGR) over what's drawn */
 /* gameover.c: the Game Over screen's own art (slot 1708): part 0 the orbs held (digit >= 0 on quads 1-2), 1 the orb,

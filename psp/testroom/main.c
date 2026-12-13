@@ -2823,6 +2823,7 @@ static void bench_add(unsigned int gap, unsigned int update, unsigned int skin) 
 static int cmp_melee = -1, cmp_gun = -1, cmp_lineup, cmp_ownall, cmp_m6_got;
 static int cmp_debug_at = -1;   /* "debugat N" */
 static int cmp_all_cleared = -1;   /* "allcleared R" */
+static int cmp_gold_orbs = -2;   /* "goldorb N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
 /* "mkey button frame" and "mshot frame" drive and picture the menus, for tests. */
 #define MENU_SCRIPT_MAX 32
@@ -3046,6 +3047,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nofog ", 6) == 0) demo_no_fog = atoi(line + 6);     /* tests: 1 leaves GFG off */
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
+        else if (strncmp(line, "goldorb ", 8) == 0) cmp_gold_orbs = atoi(line + 8);   /* tests: Gold Orb mode with N Gold Orbs (-1 Yellow) */
         else if (strncmp(line, "devilgauge ", 11) == 0) { extern float enemy_devil_test; enemy_devil_test = (float)atof(line + 11); }   /* tests: every gauge set to N at a spawn */
         else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
         else if (strncmp(line, "debugat ", 8) == 0) cmp_debug_at = atoi(line + 8);   /* tests: the debug menu opens at frame N */
@@ -5177,12 +5179,15 @@ static int load_hook(MenuChoice *c) {
     if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
     c->turbo = savegame.turbo;
     bp_set_best(savegame.bp_best);
+    menu_gold_orb = savegame.gold_orb;
     sync_mission_unlocks();
     return 1;
 }
 static int new_hook(MenuChoice *c) {
     int i;
     savegame_clear();
+    savegame.gold_orb = (unsigned char)(c->gold_orb != 0);   /* New Game's orb mode (0x1d0d740) */
+    menu_gold_orb = savegame.gold_orb;
     if (campaign_progression) c->difficulty = savegame.last_difficulty;
     if (!keep_session) {
         memset(&shop_state, 0, sizeof shop_state);
@@ -5205,6 +5210,8 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     music_stop();   /* the rooms' music from here (music_room) */
     sfx_enemy_mission();
     unlocks_mode = choice->difficulty >= 0 && choice->difficulty < MODE_COUNT ? choice->difficulty : MODE_NORMAL;
+    if (focus_cmp && cmp_gold_orbs >= -1) { savegame.gold_orb = cmp_gold_orbs >= 0; if (cmp_gold_orbs >= 0) shop_state.owned[6] = (unsigned char)cmp_gold_orbs; }
+    menu_gold_orb = savegame.gold_orb;   /* the shop's orb row and the Game Over flow (0x1d0d740) */
     if (focus_cmp && cmp_all_cleared >= 0) {   /* tests: "allcleared R" */
         int m;
         for (m = 1; m <= SAVEGAME_STORY_MISSIONS; ++m) { savegame_record_clear(m, unlocks_mode, 0); savegame_record_rank(m, unlocks_mode, cmp_all_cleared); }
@@ -5802,11 +5809,15 @@ int main(int argc, char *argv[]) {
                 if (action == GAMEOVER_TOOK_EASY) unlocks_take_easy();
                 if (action == GAMEOVER_REBIRTH) {
                     float chest[3] = {player.x, player.y + 100.0f, player.z};
-                    if (shop_state.owned[7]) --shop_state.owned[7];
-                    result_item(500);   /* a Yellow Orb's rebirth: +500 on the items row (FUN_00513c10) */
+                    /* Gold Orb mode's rebirth spends a Gold Orb (item 6, save +0x25): +500 on the items row (FUN_00513c10) */
+                    if (shop_state.owned[6]) --shop_state.owned[6];
+                    result_item(500);
                     combat_revive(&combat, &player);
                     fx_explosion(chest);   /* the game's burst of light rays [stand-in] */
                 } else if (action == GAMEOVER_CONTINUE && mission_room != ROOM_NONE) {
+                    /* Yellow Orb mode's Continue spends a Yellow Orb (item 7, +0x26): +500 on the items row (FUN_00513c10);
+                     * Gold Orb mode's is free */
+                    if (!savegame.gold_orb) { if (shop_state.owned[7]) --shop_state.owned[7]; result_item(500); }
                     result_room_continue();   /* the style sums as the room was entered (FUN_0025b420) */
                     enter_room_at(mission_room, room_entry_start, room_entry_previous, &player, &camera);
                     combat_revive(&combat, &player);
@@ -6316,7 +6327,7 @@ int main(int argc, char *argv[]) {
              * lain dead 150 frames the mission starts again (an approximation of the Game Over / Continue screen). */
             combat_dante_can_die = mission_mode && ((!focus && !autotest) || cmp_death);
             /* A second after he lies dead, the Game Over (gameover.c), with the Yellow Orbs he holds. */
-            if (combat_dead_frames(&combat) > 60.0f && !gameover_active()) gameover_start(shop_state.owned[7], !bp_active() && unlocks_game_over());
+            if (combat_dead_frames(&combat) > 60.0f && !gameover_active()) gameover_start(shop_state.owned[savegame.gold_orb ? 6 : 7], !bp_active() && unlocks_game_over(), savegame.gold_orb);
             {
             int landed = enemy_attack_landed(&from_x, &from_z, &heavy), blow_kind = 0;
             /* While a script's event is on the game sets ctx+8, and its hit manager resolves nothing (FUN_002fa1f0 /

@@ -16,7 +16,7 @@
 enum { GO_OFF, GO_FALL, GO_EASY, GO_REBIRTH, GO_MENU };
 enum { ROW_CONTINUE, ROW_RESTART, ROW_END, ROWS };
 
-static int phase, cursor, confirm, yes, orbs, easy_offer;
+static int phase, cursor, confirm, yes, orbs, easy_offer, gold, first_row;
 static float clock;
 
 #define FALL_FRAMES 90.0f   /* the darkening and the orb's rise, before the prompt (PCSX2: about 1.5 s) */
@@ -26,12 +26,17 @@ static float clock;
 void gameover_reset(void) { phase = GO_OFF; }
 int gameover_active(void) { return phase != GO_OFF; }
 
-void gameover_start(int yellow_orbs, int offer_easy) {
+void gameover_start(int orbs_held, int offer_easy, int gold_mode) {
     phase = GO_FALL;
     easy_offer = offer_easy;
+    gold = gold_mode;
     clock = 0.0f;
-    orbs = yellow_orbs;
-    cursor = ROW_CONTINUE;
+    orbs = orbs_held;
+    /* Yellow Orb mode (FUN_00514840): no rebirth, Continue costs an orb, without one only Restart and End. Gold Orb
+     * mode (FUN_005140d0): Rebirth spends a Gold Orb, Continue is free. */
+    first_row = !gold && orbs <= 0 ? ROW_RESTART : ROW_CONTINUE;
+    cursor = first_row;
+    menu_gameover_gold(gold);
     confirm = 0;
     yes = 0;
 }
@@ -40,11 +45,11 @@ GameOverAction gameover_update(unsigned int pressed, float dt) {
     if (phase == GO_OFF) return GAMEOVER_NONE;
     clock += dt * 60.0f;
     if (phase == GO_FALL) {
-        if (clock >= FALL_FRAMES) { phase = easy_offer ? GO_EASY : orbs > 0 ? GO_REBIRTH : GO_MENU; yes = 0; }
+        if (clock >= FALL_FRAMES) { phase = easy_offer ? GO_EASY : gold && orbs > 0 ? GO_REBIRTH : GO_MENU; yes = 0; }
         return GAMEOVER_NONE;
     }
     if (phase == GO_EASY) {   /* FUN_005140d0's first step: message 12601 until X, then Easy is open */
-        if (pressed & PSP_CTRL_CROSS) { phase = orbs > 0 ? GO_REBIRTH : GO_MENU; return GAMEOVER_TOOK_EASY; }
+        if (pressed & PSP_CTRL_CROSS) { phase = gold && orbs > 0 ? GO_REBIRTH : GO_MENU; return GAMEOVER_TOOK_EASY; }
         return GAMEOVER_NONE;
     }
     if (phase == GO_REBIRTH) {
@@ -67,8 +72,8 @@ GameOverAction gameover_update(unsigned int pressed, float dt) {
         }
         return GAMEOVER_NONE;
     }
-    if (pressed & PSP_CTRL_UP) cursor = (cursor + ROWS - 1) % ROWS;
-    if (pressed & PSP_CTRL_DOWN) cursor = (cursor + 1) % ROWS;
+    if (pressed & PSP_CTRL_UP) cursor = cursor > first_row ? cursor - 1 : ROWS - 1;
+    if (pressed & PSP_CTRL_DOWN) cursor = cursor < ROWS - 1 ? cursor + 1 : first_row;
     if (pressed & PSP_CTRL_CROSS) { confirm = 1; yes = 0; }
     return GAMEOVER_NONE;
 }
@@ -105,7 +110,7 @@ void gameover_draw(void) {
     }
     {
         int i;
-        for (i = 0; i < ROWS; ++i) {
+        for (i = first_row; i < ROWS; ++i) {
             menu_draw_gameover(2, 1 + i, i == cursor ? BRIGHT : DIM, -1);
             if (confirm && i == cursor) {
                 menu_draw_gameover(2, 6 + 2 * i, yes ? BRIGHT : DIM, -1);

@@ -324,7 +324,7 @@ static void fade_overlay(float amount) {
     sceGuEnable(GU_TEXTURE_2D);
 }
 
-typedef enum { SCREEN_TITLE, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_DONE } Screen;
+typedef enum { SCREEN_TITLE, SCREEN_ORB_MODE, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_DONE } Screen;
 ShopState *menu_shop;   /* the briefing's Customize: set by main */
 /* The menus' sounds, as the game's menu code plays them from the system bank (00415290): 2 as the cursor moves, 3
  * on a choice, 4 going back. */
@@ -336,6 +336,30 @@ static void menu_sounds(unsigned int pressed) {
 
 static int debug_combo(unsigned int now, unsigned int pressed);
 int shop_run(ShopState *state, MenuPad pad, MenuAfterFrame after_frame, int frame);
+
+/* New Game's orb mode (FUN_003300e0 state 5): the title with its two labels (the start menu's model objects 5 and 6,
+ * GROUP_TITLE_DIFFICULTY 5 / 6), the chosen one bright (0xa0a0a0) and the other dim (0x404040); left or right flips
+ * 0x1d0d740 (0 Yellow Orb, 1 Gold Orb), X or START goes on. The two sit side by side, centred [the game's places
+ * for them aren't read]. */
+static void draw_orb_mode(int gold) {
+    int i;
+    float total = 0.0f, x, gap = 26.0f;
+    draw_image(IMG_TITLE);
+    for (i = 0; i < 2; ++i) {
+        const Quad *q = group_quad(GROUP_TITLE_DIFFICULTY, 5 + i);
+        total += (q->x1 - q->x0) * UNIT + (i ? gap * UNIT : 0.0f);
+    }
+    x = (SCR_W - total) * 0.5f;
+    for (i = 0; i < 2; ++i) {
+        const Quad *q = group_quad(GROUP_TITLE_DIFFICULTY, 5 + i);
+        float w = (q->x1 - q->x0) * UNIT;
+        int lit = (i == 0) == !gold;
+        bind_atlas(q->atlas);
+        sprite(q->u0, q->v0, q->u1, q->v1, x, SCR_H / 2.0f - q->y1 * UNIT, x + w, SCR_H / 2.0f - q->y0 * UNIT,
+               lit ? BRIGHT : DIM);
+        x += w + gap * UNIT;
+    }
+}
 
 static void draw_title(int cursor) {
     int i;
@@ -479,9 +503,9 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                         int k;
                         c->mission = 1;
                         for (k = 0; k < MENU_MODES; ++k) row_mission[k] = 1;
-                        if (menu_new_hook) menu_new_hook(c);
+                        c->gold_orb = 0;   /* FUN_003300e0: Yellow first */
                         row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
-                        next = SCREEN_MISSIONS;
+                        next = SCREEN_ORB_MODE;
                         leaving = 1;
                     } else if (!menu_load_hook || menu_load_hook(c)) {
                         sync_mission_rows(c);
@@ -491,6 +515,16 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     }
                     held = 0xffffffffu;
                 }
+                break;
+            case SCREEN_ORB_MODE:
+                if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) c->gold_orb = !c->gold_orb;
+                if (pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
+                    if (menu_new_hook) menu_new_hook(c);   /* a new save, in the mode chosen */
+                    row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
+                    next = SCREEN_MISSIONS;
+                    leaving = 1;
+                }
+                if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }
                 break;
             case SCREEN_MISSIONS:
                 {
@@ -540,6 +574,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
         begin_2d();
         switch (screen) {
         case SCREEN_TITLE: draw_title(title_cursor); break;
+        case SCREEN_ORB_MODE: draw_orb_mode(c->gold_orb); break;
         case SCREEN_MISSIONS: draw_missions(c, row); break;
         case SCREEN_BRIEFING: draw_briefing(c, briefing_cursor); break;
         default: break;
@@ -949,11 +984,13 @@ PauseAction pause_update(unsigned int pressed) {
 
 /* The Yellow Orb's face (the Game Over screen's own, GROUP_GAMEOVER_ORB quad 0) and a dark wash over the screen, for
  * the Game Over's rising orb (gameover.c): centred at cx, cy in PSP pixels, h tall, its aspect kept. */
+static int gameover_gold;   /* Gold Orb mode: slot 1709's art (GROUP_GOLDOVER_*), else 1708's */
+void menu_gameover_gold(int gold) { gameover_gold = gold != 0; }
 void menu_draw_yellow_orb(float cx, float cy, float h, unsigned int color) {
     const Quad *q;
     float w;
     if (!header) return;
-    q = group_quad(GROUP_GAMEOVER_ORB, 0);
+    q = group_quad(gameover_gold ? GROUP_GOLDOVER_ORB : GROUP_GAMEOVER_ORB, 0);
     w = h * (q->x1 - q->x0) / (q->y1 - q->y0);
     begin_2d();
     bind_atlas(q->atlas);
@@ -964,11 +1001,12 @@ void menu_draw_yellow_orb(float cx, float cy, float h, unsigned int color) {
  * at their places on the disc, the 4:3 layout kept whole in the middle. A count quad with digit >= 0 shows that
  * digit: the sheet's 0-4 on its first row and 5-9 on its second, a cell the quad's own size. */
 void menu_draw_gameover(int part, int index, unsigned int color, int digit) {
-    static const int groups[3] = {GROUP_GAMEOVER_COUNT, GROUP_GAMEOVER_ORB, GROUP_GAMEOVER_WORDS};
+    static const int groups[2][3] = {{GROUP_GAMEOVER_COUNT, GROUP_GAMEOVER_ORB, GROUP_GAMEOVER_WORDS},
+                                     {GROUP_GOLDOVER_COUNT, GROUP_GOLDOVER_ORB, GROUP_GOLDOVER_WORDS}};
     const Quad *q;
     float du = 0.0f, dv = 0.0f, spread = layout_spread;
     if (!header || part < 0 || part > 2) return;
-    q = group_quad(groups[part], index);
+    q = group_quad(groups[gameover_gold][part], index);
     if (digit >= 0) { du = (float)(digit % 5) * (q->u1 - q->u0); dv = (float)(digit / 5) * (q->v1 - q->v0); }
     begin_2d();
     bind_atlas(q->atlas);
@@ -1018,6 +1056,10 @@ void pause_draw(void) {
 enum { SHOP_INDEX, SHOP_ITEM, SHOP_STATIC };
 enum { ROW_STYLE, ROW_EQUIP, ROW_ITEM, ROW_ACTION, ROW_GUNS, ROW_EXIT, INDEX_ROWS };
 #define ITEM_ROWS 7
+/* The Item screen's rows (0x5db628 by 0x1d0d740): Vital Star S .. Purple Orb, then the mode's orb, the Yellow Orb (item
+ * 7) in Yellow Orb mode, the Gold Orb (6) in Gold Orb mode. */
+int menu_gold_orb;
+static int row_item(int row) { return row < 6 ? row : menu_gold_orb ? 6 : 7; }
 MenuText menu_text;
 MenuDebug menu_debug;
 MenuOptions menu_options;
@@ -1115,7 +1157,7 @@ int shop_update(unsigned int pressed) {
             if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) shop_yes = !shop_yes;
             if (pressed & PSP_CTRL_CIRCLE) shop_confirm = 0;
             if (pressed & PSP_CTRL_CROSS) {
-                int item = shop_cursor, price = (int)shop_item_prices[item][shop->bought[item] < 7 ? shop->bought[item] : 7];
+                int item = row_item(shop_cursor), price = (int)shop_item_prices[item][shop->bought[item] < 7 ? shop->bought[item] : 7];
                 shop_confirm = 0;
                 if (shop_yes) {
                     if (!shop->infinite_orbs && shop->red_orbs < price) shop_note = 20102;
@@ -1133,8 +1175,8 @@ int shop_update(unsigned int pressed) {
         if (pressed & PSP_CTRL_DOWN) { shop_cursor = (shop_cursor + 1) % ITEM_ROWS; shop_note = 0; }
         if (pressed & PSP_CTRL_CIRCLE) { shop_screen = SHOP_INDEX; break; }
         if (pressed & PSP_CTRL_CROSS) {
-            int buys = shop_item_max_buys[shop_cursor];
-            if (shop->owned[shop_cursor] >= shop_item_max_held[shop_cursor] || (buys > 0 && shop->bought[shop_cursor] >= buys)) shop_note = 20103;
+            int item = row_item(shop_cursor), buys = shop_item_max_buys[item];
+            if (shop->owned[item] >= shop_item_max_held[item] || (buys > 0 && shop->bought[item] >= buys)) shop_note = 20103;
             else { shop_confirm = 1; shop_yes = 1; shop_note = 0; }
         }
         break;
@@ -1172,9 +1214,13 @@ static void shop_draw_items(void) {
     draw_image(IMG_ITEM_SHOP);
     for (i = 0; i < ITEM_ROWS; ++i) {
         unsigned int color = i == shop_cursor ? BRIGHT : DIM;
-        int price = (int)shop_item_prices[i][shop->bought[i] < 7 ? shop->bought[i] : 7];
-        draw_quad(GROUP_ITEM_ROWS, i, color);
-        draw_quad(GROUP_ITEM_ICONS, i, BRIGHT);
+        int item = row_item(i), price = (int)shop_item_prices[item][shop->bought[item] < 7 ? shop->bought[item] : 7];
+        if (item == 7) {   /* the Yellow Orb's row: its name in the font in the Gold Orb's place [the row's own lettering isn't read] */
+            font_in_quads(GROUP_ITEM_ROWS, i, 0, "YELLOW ORB", -1, color);
+        } else {
+            draw_quad(GROUP_ITEM_ROWS, i, color);
+            draw_quad(GROUP_ITEM_ICONS, i, BRIGHT);
+        }
         shop_number(i, price, 0.0f, color);
     }
     /* The bottom bar: Yellow Orbs held, and Blue Orb fragments of 4, in the small font. */
@@ -1191,7 +1237,7 @@ static void shop_draw_items(void) {
     /* How many of the chosen one are held, of how many. */
     {
         char text[16];
-        snprintf(text, sizeof(text), "%02d/%02d", shop->owned[shop_cursor], shop_item_max_held[shop_cursor]);
+        snprintf(text, sizeof(text), "%02d/%02d", shop->owned[row_item(shop_cursor)], shop_item_max_held[row_item(shop_cursor)]);
         font_in_quads(GROUP_ITEM_COUNT, 0, 4, text, 0, BRIGHT);
     }
     {
@@ -1200,10 +1246,10 @@ static void shop_draw_items(void) {
         text_lines(SCR_W - 10 - (int)menu_font_width(18.0f, orbs), 8, orbs, 0xff4040ff);
     }
     {
-        static const short names[ITEM_ROWS] = {20003, 20004, 20005, 20006, 20000, 20001, 20002};
+        static const short names[8] = {20003, 20004, 20005, 20006, 20000, 20001, 20002, 20028};   /* 0x5db640 by item */
         const char *text = shop_confirm ? shop_message(1, 20101) : shop_note ? shop_message(1, shop_note) : shop_message(1, 20100);
         int x = SCR_W / 2 + 40;
-        text_lines(x, 60, shop_message(1, names[shop_cursor]), 0xff60e0ff);
+        text_lines(x, 60, shop_message(1, names[row_item(shop_cursor)]), 0xff60e0ff);
         text_lines(x, 80, text, 0xffffffff);
         if (shop_confirm) text_lines(x, 112, shop_yes ? "> YES     NO" : "  YES   > NO", 0xffffffff);
         text_lines(x, SCR_H - 22, "X BUY   O BACK", 0xffb0b0b0);

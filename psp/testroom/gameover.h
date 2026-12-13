@@ -10,7 +10,8 @@ typedef enum { GAMEOVER_NONE, GAMEOVER_REBIRTH, GAMEOVER_CONTINUE, GAMEOVER_REST
 
 /* offer_easy: the third Game Over or later with Easy not open shows "Easy mode is now selectable." first (FUN_005140d0;
  * GAMEOVER_TOOK_EASY as X is pressed). */
-void gameover_start(int yellow_orbs, int offer_easy);
+/* orbs_held: the mode's orbs (Gold in Gold Orb mode, Yellow in Yellow Orb mode), gold_mode 0x1d0d740. */
+void gameover_start(int orbs_held, int offer_easy, int gold_mode);
 int gameover_active(void);
 /* One frame of input (pressed: the buttons just down) over dt seconds; returns what was chosen, once. */
 GameOverAction gameover_update(unsigned int pressed, float dt);

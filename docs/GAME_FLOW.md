@@ -6,7 +6,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | --- | --- | --- |
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
-| `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game and Load Game (the PSP's save dialog) go to Mission Select; Options is the port's retail-style Options screen |
+| `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
 | `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; the Debug Room in Gallery's place; Save and Load. SQUARE toggles the Turbo tag. Demo Digest, Total Ranking and Gallery aren't in ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
@@ -871,7 +871,18 @@ Measured on PCSX2 (Mission 2's street, the 100% US save with three Yellow Orbs, 
    - End plays GameOver.sfd (MDATA1 entry 2, "REST IN PEACE", 9 s; `prepare_movies.py` GAMEOVER), START skipping it,
      then Mission Select. Stills: `analysis/testroom/go_art_330.png` (rebirth), `_420` (menu), `_462` (End's
      YES / NO), `go_art_menu_movie0.png` (the movie).
-   - Not modelled: Gold Orb mode (`0x1d0d740`).
+   - **Gold Orb and Yellow Orb modes** (`0x1d0d740`): New Game first asks which (`FUN_003300e0` state 5: the title
+     with its two labels, GROUP_TITLE_DIFFICULTY 5 / 6, left or right to flip, Yellow first); the save keeps it. The
+     Game Over object (`FUN_00513c10`) runs one of two flows: Gold Orb mode (`FUN_005140d0`) the REBIRTH YES / NO
+     prompt while he holds a Gold Orb (item 6, save +0x25; YES spends one: result 1, revived on the spot by
+     `FUN_0021f080`), then CONTINUE / RESTART THE MISSION / END, Continue free; Yellow Orb mode (`FUN_00514840`) no
+     rebirth: CONTINUE / RESTART / END, Continue spending a Yellow Orb (item 7, +0x26), and with none only RESTART /
+     END. Either orb spent adds 500 to the results' items row. `FUN_0023bd80` acts on the result: 1 back on his feet,
+     2 the room again (`FUN_0025b020`), 3 the mission again, 4 GameOver.sfd and the menus; the Palace skips the
+     screen. The art is slot 1709 in Gold Orb mode (`FUN_004392b0` by `0x1d0d740`; its textures are 1708's). The
+     Divinity Statue sells the mode's orb in the Item screen's last row (0x5db628: items 0-5 then 7 or 6; at most 99
+     Yellow, 3 Gold). The PCSX2 run above (three orbs, REBIRTH first) was a Gold Orb save. Test lines `goldorb N`
+     (Gold Orb mode with N; -1 Yellow) with `death 1`: `analysis/testroom/goldorb_sheet.png`.
 - **Doors** during a fight follow the mission's event script (`gen_rooms.fight_doors` -> `room_fight_doors`): in a room
   that spawns, the doors it `door_lock`s are shut and show the seal board `door_attach_seal` gave them (its SEAL set's
   own model, tinted by the colour, fading in and out with the fight; 37 rooms across the 20 missions), the doors it
