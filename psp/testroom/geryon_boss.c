@@ -1,3 +1,4 @@
+#include "unlocks.h"
 #include "geryon_boss.h"
 
 #include "enemy.h"
@@ -689,9 +690,8 @@ int geryon_boss_hit(int kind, float from_x, float from_z, int mortal) {
     geryon_boss_target_position(at);
     fx_hit_spark(at);
     /* As Cerberus's and Vergil's: a light hit 42, a heavy one 84, x1.1; Easy x2; guns 20% [inferred]. */
-    damage = kind == HIT_PISTOL ? 2.0f : enemy_blow_damage(kind) * 1.1f;
+    damage = kind == HIT_PISTOL ? difficulty_blow(2.0f) : enemy_blow_damage(kind) * 1.1f;   /* by the difficulty (unlocks.h) */
     damage = enemy_scale_gun_hit(damage);
-    if (boss_difficulty == 0) damage *= 2.0f;
     if (!mortal) damage = 0.0f;
     gb.hp = fmaxf(0.0f, gb.hp - damage);
     trace("hit");

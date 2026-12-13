@@ -55,6 +55,7 @@ int testroom_frame;
 #include "mission19.h"
 #include "wagon.h"
 #include "demo.h"
+#include "unlocks.h"
 #include "near_clip.h"
 #include "music.h"
 #include "sfx.h"
@@ -2821,6 +2822,7 @@ static void bench_add(unsigned int gap, unsigned int update, unsigned int skin) 
 }
 static int cmp_melee = -1, cmp_gun = -1, cmp_lineup, cmp_ownall, cmp_m6_got;
 static int cmp_debug_at = -1;   /* "debugat N" */
+static int cmp_all_cleared = -1;   /* "allcleared R" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
 /* "mkey button frame" and "mshot frame" drive and picture the menus, for tests. */
 #define MENU_SCRIPT_MAX 32
@@ -3043,6 +3045,8 @@ static void cmp_load(void) {
         else if (strncmp(line, "rawfov ", 7) == 0) demo_raw_fov = atoi(line + 7);   /* tests: 1 passes channel 12 raw */
         else if (strncmp(line, "nofog ", 6) == 0) demo_no_fog = atoi(line + 6);     /* tests: 1 leaves GFG off */
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
+        else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
+        else if (strncmp(line, "devilgauge ", 11) == 0) { extern float enemy_devil_test; enemy_devil_test = (float)atof(line + 11); }   /* tests: every gauge set to N at a spawn */
         else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
         else if (strncmp(line, "debugat ", 8) == 0) cmp_debug_at = atoi(line + 8);   /* tests: the debug menu opens at frame N */
         else if (strncmp(line, "realdt ", 7) == 0) cmp_realdt = atoi(line + 7);
@@ -3309,7 +3313,7 @@ static void room_set_cleared(int r) { if (r >= 0 && r < ROOMS_MAX) rooms_cleared
 static float mission_clear_wait;
 static int mission_stage;
 static MenuChoice mission_choice;
-static int mission_difficulty(void) { return mission_choice.difficulty; }
+static int mission_difficulty(void) { return game_difficulty(); }   /* the game's byte (0x1d0d73c): 0-4 */
 static void menu_test_shot(int frame) {
     int i;
     for (i = 0; i < menu_shot_count; ++i) {
@@ -3431,7 +3435,7 @@ static void msg_script_op(int op, int a, int b, int c, int d, int skipping) {
     r = m19_script_op(op, a, b, c, d, skipping);
     if (r & M19_REMOVE) enemy_trim(0);
     if ((r & M19_SPAWN) && (r >> 8) < 3) {
-        active_room_script = &m19_404_groups[r >> 8][mission_choice.difficulty & 1];
+        active_room_script = &m19_404_groups[r >> 8][game_difficulty()];
         script_at = 0; script_wait = 0.0f; script_waiting_alive = -1;
         script_restarted = 1;
     }
@@ -4251,7 +4255,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     mission_room = room;
     if (mission_mode && mission_choice.mission == 15) m15_enter(room_number(room), previous);
     {
-        int difficulty = mission_choice.difficulty & 1;
+        int difficulty = game_difficulty();   /* the EST's column: Heaven or Hell plays Hard's */
         active_room_script = (mission_choice.mission == 15 && m15_return_ambush()) ? &m15_return_202[difficulty]
             : &missions[mission_choice.mission - 1].scripts[difficulty][room];
     }
@@ -5116,13 +5120,18 @@ static void start_debug_room(const MenuChoice *choice, Player *player, FollowCam
 /* ---- Saves (savegame.c): what's kept, from and back into the session. */
 static int campaign_progression = 1;
 
+/* Mission Select's rows (FUN_004a1090): each mode's missions (the next after the last cleared there), and which modes
+ * are open (unlocks.c). Tests without the campaign have everything open. */
 static void sync_mission_unlocks(void) {
-    unsigned int easy = MISSION_PRESENT_MASK, normal = MISSION_PRESENT_MASK;
-    if (campaign_progression) {
-        easy &= savegame_available_missions(0);
-        normal &= savegame_available_missions(1);
+    unsigned int masks[MODE_COUNT];
+    int k, open = 0;
+    for (k = 0; k < MODE_COUNT; ++k) {
+        masks[k] = MISSION_PRESENT_MASK;
+        if (campaign_progression) masks[k] &= savegame_available_missions(k);
+        if (!campaign_progression || unlocks_mode_open(k)) open |= 1 << k;
     }
-    menu_set_mission_masks(easy, normal);
+    if (!campaign_progression || unlocks_has(11)) open |= 1 << 6;   /* Bloody Palace: row 6, unlock bit 11 */
+    menu_set_mission_masks(masks, open);
 }
 
 static void savegame_capture(const MenuChoice *c) {
@@ -5139,6 +5148,7 @@ static void savegame_capture(const MenuChoice *c) {
     if (c->mission >= 1 && c->mission <= SAVEGAME_STORY_MISSIONS) {
         savegame.last_mission = (unsigned char)c->mission;
         savegame.last_difficulty = (unsigned char)(c->difficulty & 1);
+        savegame.last_mode = (unsigned char)c->difficulty;
     }
     savegame.turbo = (unsigned char)(c->turbo != 0);
     if (bp_best_floor() > savegame.bp_best) savegame.bp_best = bp_best_floor();
@@ -5160,7 +5170,9 @@ static int load_hook(MenuChoice *c) {
         int upgrade = savegame.has_progress == 1 ? savegame.gun_upgrades[i] : 0;
         bullets_set_level(i, upgrade <= 2 ? upgrade + 1 : 1);
     }
-    c->difficulty = savegame.last_difficulty & 1;
+    c->difficulty = savegame.last_mode < MODE_COUNT ? savegame.last_mode : savegame.last_difficulty & 1;
+    if (campaign_progression && !unlocks_mode_open(c->difficulty)) c->difficulty = MODE_NORMAL;
+    if (savegame.version >= 3u && !savegame.achieved) unlocks_after_clear(0, savegame.bp_best >= 9999, 0, 0);   /* an older save's unlocks, from its clears */
     c->mission = savegame.last_mission >= 1 && savegame.last_mission <= SAVEGAME_STORY_MISSIONS ? savegame.last_mission : 1;
     if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
     c->turbo = savegame.turbo;
@@ -5192,16 +5204,21 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     if (focus_cmp) bp_test_start(cmp_bp_floor,cmp_bp_visits,cmp_bp_boss,cmp_bp_group);
     music_stop();   /* the rooms' music from here (music_room) */
     sfx_enemy_mission();
-    chess_difficulty_start(choice->mission, choice->difficulty);
+    unlocks_mode = choice->difficulty >= 0 && choice->difficulty < MODE_COUNT ? choice->difficulty : MODE_NORMAL;
+    if (focus_cmp && cmp_all_cleared >= 0) {   /* tests: "allcleared R" */
+        int m;
+        for (m = 1; m <= SAVEGAME_STORY_MISSIONS; ++m) { savegame_record_clear(m, unlocks_mode, 0); savegame_record_rank(m, unlocks_mode, cmp_all_cleared); }
+    }
+    chess_difficulty_start(choice->mission, game_difficulty());
     if (focus_cmp && cmp_ai_value >= 0.0f) chess_difficulty_test_set(cmp_ai_value);
-    vanguard_set_difficulty(choice->difficulty);
-    cerberus_boss_set_difficulty(choice->difficulty);
-    vergil_boss_set_difficulty(choice->difficulty);
+    vanguard_set_difficulty(game_difficulty());
+    cerberus_boss_set_difficulty(game_difficulty());
+    vergil_boss_set_difficulty(game_difficulty());
     vergil_boss_set_variant(choice->mission==20?2:choice->mission==13?1:0);
-    geryon_boss_set_difficulty(choice->difficulty);
-    doppelganger_boss_set_difficulty(choice->difficulty);
-    arkham_boss_set_difficulty(choice->difficulty);
-    leviathan_boss_set_difficulty(choice->difficulty);
+    geryon_boss_set_difficulty(game_difficulty());
+    doppelganger_boss_set_difficulty(game_difficulty());
+    arkham_boss_set_difficulty(game_difficulty());
+    leviathan_boss_set_difficulty(game_difficulty());
     leviathan_boss_kill();m8_boss_started=0;
     if(choice->mission==8)mission8_reset();
     if (choice->mission == MENU_DEBUG_ROOM) { start_debug_room(choice, player, camera); return; }
@@ -5242,12 +5259,12 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
     items_reset(choice->mission);
     pickup_caption_time = 0.0f;
     mission10_reset();
-    mission13_reset(choice->difficulty);
+    mission13_reset(game_difficulty());
     m20_ending_frames=0;m20_boss_defeated=0;credits_fight_reset();
     seal_open_bits = 0;
     seal_index = -1;
     breakables_reset();
-    if (choice->mission == 6) { m6_reset(choice->difficulty); if (cmp_m6_got) m6_test_got((unsigned)cmp_m6_got); }
+    if (choice->mission == 6) { m6_reset(game_difficulty()); if (cmp_m6_got) m6_test_got((unsigned)cmp_m6_got); }
     if (choice->mission == 7) m7_reset();
     if (choice->mission == 15) m15_reset();
     if (choice->mission == 17) m17_reset();
@@ -5533,7 +5550,7 @@ int main(int argc, char *argv[]) {
                 if (bf) { if (fscanf(bf, "%d %d", &boot_mission, &boot_difficulty) < 1) boot_mission = 0; fclose(bf); }
                 if ((boot_mission >= 1 && boot_mission <= MISSION_COUNT && (MISSION_PRESENT_MASK & (1u << (boot_mission-1)))) || boot_mission == MENU_DEBUG_ROOM) {
                     mission_choice.mission = boot_mission;
-                    mission_choice.difficulty = boot_difficulty & 1;
+                    mission_choice.difficulty = boot_difficulty >= 0 && boot_difficulty < MODE_COUNT ? boot_difficulty : 1;
                 } else {
                     play_movie("MOVIES/OPENING.MOV");
                     music_menu(129);   /* Option.adx: the game's menus (0x81) */
@@ -5782,6 +5799,7 @@ int main(int argc, char *argv[]) {
             } else if (gameover_active()) {
                 /* Dante is dead (gameover.c): the world holds while the prompt and the menu are up. */
                 GameOverAction action = gameover_update(debug_pressed, dt);
+                if (action == GAMEOVER_TOOK_EASY) unlocks_take_easy();
                 if (action == GAMEOVER_REBIRTH) {
                     float chest[3] = {player.x, player.y + 100.0f, player.z};
                     if (shop_state.owned[7]) --shop_state.owned[7];
@@ -6029,9 +6047,9 @@ int main(int argc, char *argv[]) {
                      * table for the mission and difficulty, the best rank kept, the bonus onto the orbs (FUN_00307f80
                      * state 6, before the choices), then Save / Mission Select / Next. */
                     ResultSheet sheet;
-                    int choice = 2, flags = 0, graded = m >= 1 && m <= SAVEGAME_STORY_MISSIONS;
+                    int choice = 2, flags = 0, graded = m >= 1 && m <= SAVEGAME_STORY_MISSIONS, notices = 0, notice_bits[16];
                     if (graded) {
-                        result_grade(m, mission_choice.difficulty, &sheet);
+                        result_grade(m, game_difficulty(), &sheet);   /* the table's column: the difficulty byte */
                         if (m == 20 && savegame_best_rank(20, mission_choice.difficulty) < 0) flags |= MENU_RESULT_ONLY_NEXT;
                         shop_state.red_orbs += sheet.bonus + sheet.boss_bonus;
                         result_orbs(sheet.bonus + sheet.boss_bonus);
@@ -6041,15 +6059,24 @@ int main(int argc, char *argv[]) {
                         player_award_mission_clear(m);
                         savegame_record_clear(m, mission_choice.difficulty, player_owned);
                         savegame_record_rank(m, mission_choice.difficulty, sheet.stored);
+                        /* What the clear unlocks (FUN_0051e770 / 0051ee20), shown after the results (FUN_0051e2e0) */
+                        notices = unlocks_after_clear(0, 0, notice_bits, 16);
                         sync_mission_unlocks();
                         mission_choice.mission = savegame.last_mission;
                     }
-                    while (graded) {
+                    while (graded && !(focus_cmp && cmp_stop_on_clear)) {   /* a test stopping on the clear: its files only */
                         choice = menu_result(&sheet, flags, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_clear_shot : NULL);
                         if (choice != 1) break;
                         savegame_capture(&mission_choice);   /* Save: the dialog, then back to the choices (FUN_003087a0) */
                         savegame_save_dialog();
                         flags |= MENU_RESULT_RESUME;
+                    }
+                    if (notices) {
+                        const char *lines[16];
+                        int k;
+                        for (k = 0; k < notices; ++k) lines[k] = unlocks_notice(notice_bits[k]);
+                        if (focus_cmp) { char path[320]; FILE *f; path_in_game_dir(path, sizeof path, "UNLOCKS.TXT"); if ((f = fopen(path, "w"))) { for (k = 0; k < notices; ++k) fprintf(f, "unlock %d %s\n", notice_bits[k], lines[k]); fclose(f); } }
+                        if (!(focus_cmp && cmp_stop_on_clear)) menu_notice(lines, notices, cmp_menu ? menu_script_pad : NULL, NULL);
                     }
                     if(focus_cmp && cmp_stop_on_clear)cmp_frames=frames;
                     else {
@@ -6229,7 +6256,7 @@ int main(int argc, char *argv[]) {
                         static const float damage[5] = {10000.0f, 10000.0f, 7500.0f, 5000.0f, 2500.0f};
                         float bar_max;
                         if (!enemy_boss_health(&holy_water_bar[0], &bar_max)) holy_water_bar[0] = -1.0f;
-                        holy_water_kills = enemy_holy_water(damage[mission_choice.difficulty >= 0 && mission_choice.difficulty < 5 ? mission_choice.difficulty : 1]);
+                        holy_water_kills = enemy_holy_water(damage[game_difficulty()]);
                         if (!enemy_boss_health(&holy_water_bar[1], &bar_max)) holy_water_bar[1] = -1.0f;
                     }
                     holy_water_fx = nfx_spawn(NFX_STATIC, 0x36e, root, player.yaw, 0);
@@ -6289,7 +6316,7 @@ int main(int argc, char *argv[]) {
              * lain dead 150 frames the mission starts again (an approximation of the Game Over / Continue screen). */
             combat_dante_can_die = mission_mode && ((!focus && !autotest) || cmp_death);
             /* A second after he lies dead, the Game Over (gameover.c), with the Yellow Orbs he holds. */
-            if (combat_dead_frames(&combat) > 60.0f && !gameover_active()) gameover_start(shop_state.owned[7]);
+            if (combat_dead_frames(&combat) > 60.0f && !gameover_active()) gameover_start(shop_state.owned[7], !bp_active() && unlocks_game_over());
             {
             int landed = enemy_attack_landed(&from_x, &from_z, &heavy), blow_kind = 0;
             /* While a script's event is on the game sets ctx+8, and its hit manager resolves nothing (FUN_002fa1f0 /
@@ -6729,6 +6756,7 @@ int main(int argc, char *argv[]) {
         fprintf(report, "cmp done, frames=%d enemy_poses=%d pfx_started=%d pfx_dropped=%d pfx_peak=%d nfx_seqs=%d nfx_elements=%d\narm_fx %s\n", cmp_frames, enemy_poses_done(), pfx_started(), pfx_dropped(), pfx_peak(), nfx_live_seqs(), nfx_live_elements(), arm_fx_log);
                     { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
+                    { extern int player_blows_taken; extern int enemy_devil_count(void); fprintf(report,"difficulty mode=%d game=%d hoh=%d taken=%.2f dealt=%.2f blows_taken=%d hp_lost=%d devil_on=%d unlock=%08x achieved=%08x\n",unlocks_mode,game_difficulty(),game_heaven_or_hell(),difficulty_taken(),difficulty_dealt(),player_blows_taken,result_stats.damage,enemy_devil_count(),savegame.unlock[0],savegame.achieved); }
                     { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d gauge=%.0f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_gauge()); }
                     { extern int enemy_test_fallen_spears(int landed); fprintf(report, "fallen_spears thrown=%d landed=%d aivalue=%.0f\n", enemy_test_fallen_spears(0), enemy_test_fallen_spears(1), chess_difficulty_value()); }
                     fprintf(report, "holy_water kills=%d bar=%.0f->%.0f\n", holy_water_kills, holy_water_bar[0], holy_water_bar[1]);

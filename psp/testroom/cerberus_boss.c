@@ -1,3 +1,4 @@
+#include "unlocks.h"
 #include "cerberus_boss.h"
 
 #include "enemy.h"
@@ -787,9 +788,8 @@ int cerberus_boss_hit(int kind, float from_x, float from_z, int mortal) {
         start_flinch(head, from_x, from_z);
         head_hit = 1;
     }
-    damage = kind == HIT_PISTOL ? 10.0f * 0.8f : enemy_blow_damage(kind) * 1.1f;
+    damage = kind == HIT_PISTOL ? difficulty_blow(10.0f * 0.8f) : enemy_blow_damage(kind) * 1.1f;   /* by the difficulty (unlocks.h) */
     damage = enemy_scale_gun_hit(damage);
-    if (boss_difficulty == 0) damage *= 2.0f;
     cb.turn_gauge = fmaxf(0.0f, cb.turn_gauge - damage);
     count = armour_piece_count(part);
     index = cb.armour[part];

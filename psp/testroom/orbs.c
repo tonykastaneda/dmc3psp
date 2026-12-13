@@ -1,3 +1,4 @@
+#include "unlocks.h"
 #include "orbs.h"
 #include "result.h"
 
@@ -50,7 +51,9 @@ void orbs_clear(void) {
 float orbs_since_collected(void) { return since_collected; }
 
 int orbs_for_enemy(int max_health, int difficulty) {
-    float scale = difficulty == 0 ? 0.5f : 1.0f;
+    /* FUN_002578c0: Easy 0.5, Normal 1, Hard 1.2, Very Hard 1.5, DMD 2; 0.1 in Heaven or Hell (0x1d0d73d) */
+    static const float by_difficulty[5] = {0.5f, 1.0f, 1.2f, 1.5f, 2.0f};
+    float scale = game_heaven_or_hell() ? 0.1f : difficulty >= 0 && difficulty < 5 ? by_difficulty[difficulty] : 1.0f;
     int total = (int)((float)max_health * 5.0f * scale / 100.0f);
     return total > 0 ? total : 1;
 }

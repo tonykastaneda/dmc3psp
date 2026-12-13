@@ -81,13 +81,18 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (0 of 9)
+## Overlooked (2026-12-13) (1 of 9)
 
 Whole features of the game the port never started.
 
-- [ ] 1. Difficulties: Hard, Very Hard and Dante Must Die on Mission Select as the game unlocks them; the EST tables'
-  columns for them; the enemies' and bosses' difficulty factors; DMD's devil-triggering enemies; the results' grading
-  per difficulty; then Heaven or Hell and Hell and Hell if the game's code has them.
+- [x] 1. Difficulties (docs/GAME_FLOW.md "Difficulties and unlocks", `unlocks.c`): Mission Select's six mode rows
+  (0x5db2d0) opened by the game's unlock table (0x5e1040, `tools/gen_unlocks.py`) from the conditions a clear meets
+  (FUN_0051e770 / 0051ee20), with Easy's Game Over offer (FUN_005140d0, message 12601) and the notices; each mode's
+  own clears and best ranks (save version 3); the EST tables' five columns (Heaven or Hell plays Hard's);
+  FUN_002f17a0's factors on every blow, Heaven or Hell's one-hit kills, the orbs' multiplier, CDifficult's five rows;
+  Dante Must Die's Devil Trigger gauge (FUN_0032bad0, the classes' AI table +0x1c); the results graded on the
+  difficulty's row. Heaven or Hell is in (difficulty 2 with 0x1d0d73d); Hell and Hell isn't in this game's code (its
+  mode table has six). Left as stand-ins: StandIns.md.
 - [ ] 2. Gold Orb mode (0x1d0d740): its selection, the shop selling Gold or Yellow, the Game Over flow with slot 1709.
 - [ ] 3. Total Ranking on Mission Select, over the best ranks the results screen saves.
 - [ ] 4. Demo Digest on Mission Select: the cutscenes and movies unlocked so far.

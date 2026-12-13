@@ -1,4 +1,5 @@
 #include "player.h"
+#include "unlocks.h"
 #include "result.h"
 #include "style.h"
 #include "camera.h"
@@ -136,11 +137,16 @@ static void set_action(Player *player, Action action) {
 
 /* Blue Orbs add 1000 HP; Purple Orbs add one rune. Purchases refill their gauge. */
 int player_infinite_health;
+int player_blows_taken;   /* tests: blows that took health */
 void player_take_damage(Player *player, float damage, float minimum) {
+    if (damage > 0.0f && !player_infinite_health) ++player_blows_taken;
     if (damage > 0.0f) style_hit_taken();   /* FUN_002e83c0 -> FUN_00340f50 */
     if (!player_infinite_health) {
         float before = player->health;
-        player->health -= damage;
+        /* FUN_002f17a0: an enemy's blow by the difficulty (Easy 0.5 .. DMD 4); in Heaven or Hell any blow leaves him
+         * at its floor (dead, or 1 where the blow can't kill: its record's +0x30) */
+        player->health -= damage * difficulty_taken();
+        if (game_heaven_or_hell() && damage > 0.0f) player->health = 0.0f;
         if (player->health < 1.0f) player->health = minimum;
         result_damage(before, player->health);   /* the session's +0x90: HP before less after (FUN_002e7f10) */
     }

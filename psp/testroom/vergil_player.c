@@ -15,6 +15,7 @@
  * Each turns toward the stick or the target as it starts (FUN_002e3150: the config's frames, 20 degrees a frame;
  * FUN_002e34a0), moves by its motion's root (FUN_002e2d70), and its scripts run as Dante's do (window 0: the placement
  * and the one-shot flag; window 1: the gates; ops 6 / 7 the record; 0x10-0x1f the caps). */
+#include "unlocks.h"
 #include "vergil_player.h"
 
 #include <math.h>
@@ -219,7 +220,7 @@ static void blow(VergilPlayer *v, const Player *p, const Pose *pose) {
         dy = e[1] - p->y;
         if (!(dist < reach && facing > 0.2f && dy > -150.0f && dy < 200.0f)) continue;
         if (r) {
-            enemy_melee_damage = r->damage;
+            enemy_melee_damage = difficulty_blow(r->damage);
             enemy_melee_critical = r->critical;
             enemy_melee_element = r->element;
             enemy_melee_projectile = r->projectile;

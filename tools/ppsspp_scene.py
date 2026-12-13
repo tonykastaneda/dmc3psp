@@ -40,7 +40,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
     ap.add_argument("--mission", type=int, default=4)
-    ap.add_argument("--difficulty", type=int, default=1, help="0 Easy, 1 Normal")
+    ap.add_argument("--difficulty", type=int, default=1, help="the mode: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard, 4 Dante Must Die, 5 Heaven or Hell")
     ap.add_argument("--room", type=int, default=-1)
     ap.add_argument("--start", type=int, default=0, help="the room's player start")
     ap.add_argument("--frames", type=int, default=600)

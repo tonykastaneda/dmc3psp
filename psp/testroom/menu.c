@@ -31,10 +31,13 @@
 #define BRIGHT 0xffffffff
 #define LOCKED 0x60ffffff
 #define MENU_MISSIONS 20
-static unsigned int mission_masks[2] = {1u, 1u};
-void menu_set_mission_masks(unsigned int easy, unsigned int normal) {
-    mission_masks[0] = easy | 1u;
-    mission_masks[1] = normal | 1u;
+#define MENU_MODES 6
+static unsigned int mission_masks[MENU_MODES] = {1u, 1u, 1u, 1u, 1u, 1u};
+static int modes_open = 1 << 1;   /* Mission Select's mode rows that are open (FUN_004a1090's row mask) */
+void menu_set_mission_masks(const unsigned int masks[6], int open_modes) {
+    int k;
+    for (k = 0; k < MENU_MODES; ++k) mission_masks[k] = masks[k] | 1u;
+    modes_open = open_modes | 1 << 1;   /* Normal always; bit 6 Bloody Palace */
 }
 static int mission_available(int mission, int difficulty) {
     return mission >= 1 && mission <= MENU_MISSIONS && (mission_masks[difficulty] & (1u << (mission - 1)));
@@ -59,9 +62,10 @@ typedef struct { float u, v; unsigned int color; float x, y, z; } Vertex;
 enum { TITLE_NEW, TITLE_LOAD, TITLE_OPTIONS, TITLE_ITEMS };
 enum { LABEL_NORMAL = 1, LABEL_EASY = 12 };
 enum { TAG_TURBO = 0 };
-enum { ROWS_SHOWN = 2 };
-/* What the cursor visits on Mission Select: Easy, Normal and the Debug Room. The game's other rows are shown greyed out. */
-enum { ROW_EASY, ROW_NORMAL, ROW_DEBUG, ROW_PALACE, ROW_SAVE, ROW_LOAD, SELECT_ROWS };
+/* Mission Select's rows down the screen, as the game's (0x5db2d0): the six modes (Easy, Normal, Hard, Very Hard, Dante
+ * Must Die, Heaven or Hell; the cursor skips one not open), Bloody Palace, then the Debug Room in Gallery's place
+ * (Demo Digest and Total Ranking aren't in yet), Save and Load. */
+enum { ROW_EASY, ROW_NORMAL, ROW_HARD, ROW_VERY_HARD, ROW_DMD, ROW_HOH, ROW_PALACE, ROW_DEBUG, ROW_SAVE, ROW_LOAD, SELECT_ROWS };
 MenuSaveHook menu_save_hook, menu_load_hook, menu_new_hook;
 enum { LABEL_GALLERY = 6 };
 /* The briefing strip holds the bar and both labels on one texture and one quad; the labels' places
@@ -355,14 +359,14 @@ static void draw_title(int cursor) {
 
 /* Each difficulty keeps its own mission number, as on the HD Collection: the arrows change only the row the
  * cursor is on. Kept across visits to the menu. */
-static int row_mission[2];
+static int row_mission[MENU_MODES];
 
 static void sync_mission_rows(const MenuChoice *choice) {
     int difficulty;
-    for (difficulty = 0; difficulty < 2; ++difficulty)
+    for (difficulty = 0; difficulty < MENU_MODES; ++difficulty)
         if (!mission_available(row_mission[difficulty], difficulty))
             row_mission[difficulty] = mission_available(choice->mission, difficulty) ? choice->mission : 1;
-    difficulty = choice->difficulty & 1;
+    difficulty = choice->difficulty >= 0 && choice->difficulty < MENU_MODES ? choice->difficulty : 1;
     row_mission[difficulty] = mission_available(choice->mission, difficulty) ? choice->mission : 1;
 }
 
@@ -381,11 +385,11 @@ static void draw_missions(const MenuChoice *c, int row) {
     layout_spread = 1.0f;
     layout_dx = block_middle * (SPREAD - 1.0f);
     for (i = 0; i < (int)sizeof(bars); ++i) {
-        int working = i < ROWS_SHOWN;
+        int working = i < MENU_MODES && (modes_open >> i & 1);
         unsigned int color = !working ? LOCKED : i == row ? BRIGHT : DIM;
         if (i == 6) {
             draw_quad(GROUP_MISSION_ROWS, bars[i], BRIGHT);
-            draw_quad_left(GROUP_MISSION_LABELS, labels[i], row == ROW_PALACE ? BRIGHT : DIM);
+            draw_quad_left(GROUP_MISSION_LABELS, labels[i], !(modes_open >> 6 & 1) ? LOCKED : row == ROW_PALACE ? BRIGHT : DIM);
             continue;
         }
         if (labels[i] == LABEL_GALLERY) {
@@ -407,7 +411,7 @@ static void draw_missions(const MenuChoice *c, int row) {
             draw_quad_offset(GROUP_MISSION_ARROWS, i * 2, BRIGHT, 0.0f, 0.0f, 0);
             draw_quad_offset(GROUP_MISSION_ARROWS, i * 2 + 1, BRIGHT, 0.0f, 0.0f, 1);
         }
-        draw_quad_offset(GROUP_MISSION_NUMBERS, (i < 2 ? row_mission[i] : c->mission) - 1, color, 0.0f, -row_height * (float)i, 0);
+        draw_quad_offset(GROUP_MISSION_NUMBERS, row_mission[i] - 1, color, 0.0f, -row_height * (float)i, 0);
     }
     layout_spread = SPREAD;
     layout_dx = 0.0f;
@@ -439,7 +443,7 @@ static void draw_briefing(const MenuChoice *c, int cursor) {
 static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after_frame) {
     static SceCtrlData data;
     unsigned int held = 0xffffffffu;   /* a button down when this starts isn't a press */
-    int frame = 0, title_cursor = TITLE_NEW, row = c->difficulty & 1, fade = FADE_FRAMES, leaving = 0, briefing_cursor = 0;
+    int frame = 0, title_cursor = TITLE_NEW, row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1, fade = FADE_FRAMES, leaving = 0, briefing_cursor = 0;
     Screen next = screen;
     if (!mission_available(c->mission, row)) c->mission = 1;
     sync_mission_rows(c);
@@ -472,14 +476,16 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     if (title_cursor == TITLE_OPTIONS) {
                         frame = menu_options(c, pad, after_frame, frame);
                     } else if (title_cursor == TITLE_NEW) {
-                        c->mission = row_mission[0] = row_mission[1] = 1;
+                        int k;
+                        c->mission = 1;
+                        for (k = 0; k < MENU_MODES; ++k) row_mission[k] = 1;
                         if (menu_new_hook) menu_new_hook(c);
-                        row = c->difficulty & 1;
+                        row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                         next = SCREEN_MISSIONS;
                         leaving = 1;
                     } else if (!menu_load_hook || menu_load_hook(c)) {
                         sync_mission_rows(c);
-                        row = c->difficulty & 1;
+                        row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                         next = SCREEN_MISSIONS;
                         leaving = 1;
                     }
@@ -488,26 +494,23 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 break;
             case SCREEN_MISSIONS:
                 {
-                    /* Down the screen: Easy, Normal, Bloody Palace, the Debug Room, Save, Load. */
-                    static const int order[] = {ROW_EASY, ROW_NORMAL, ROW_PALACE, ROW_DEBUG, ROW_SAVE, ROW_LOAD};
-                    int k = 0, n = menu_save_hook ? 6 : 4;
-                    while (k < n && order[k] != row) ++k;
-                    if (pressed & PSP_CTRL_UP) row = order[(k + n - 1) % n];
-                    if (pressed & PSP_CTRL_DOWN) row = order[(k + 1) % n];
+                    /* Down the screen, skipping the modes not open (FUN_004a1090) and Save / Load without hooks. */
+                    int n = menu_save_hook ? SELECT_ROWS : ROW_SAVE, step = (pressed & PSP_CTRL_UP) ? -1 : (pressed & PSP_CTRL_DOWN) ? 1 : 0;
+                    if (step) do row = (row + step + n) % n; while (row <= ROW_PALACE && !(modes_open >> row & 1));
                 }
                 if ((pressed & PSP_CTRL_CROSS) && (row == ROW_SAVE || row == ROW_LOAD)) {
                     MenuSaveHook hook = row == ROW_SAVE ? menu_save_hook : menu_load_hook;
                     if (hook && hook(c) && row == ROW_LOAD) {
                         sync_mission_rows(c);
-                        row = c->difficulty & 1;
+                        row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                     }
                     held = 0xffffffffu;
                     break;
                 }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_DEBUG) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_PALACE) { c->mission = MENU_BLOODY_PALACE; c->difficulty = 1; next = SCREEN_DONE; leaving = 1; break; }
-                if (row < 2 && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
-                if (row < 2 && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);
+                if (row < MENU_MODES && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
+                if (row < MENU_MODES && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);
                 if (pressed & PSP_CTRL_SQUARE) c->turbo = !c->turbo;
                 if (pressed & PSP_CTRL_CROSS) { c->difficulty = row; c->mission = row_mission[row]; next = SCREEN_BRIEFING; leaving = 1; }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }
@@ -851,6 +854,35 @@ int menu_result(const ResultSheet *sheet, int flags, MenuPad pad, MenuAfterFrame
         ++frame;
     }
     return out + 1;   /* FUN_003650a0: 1 Save, 2 Mission Select, 3 Next */
+}
+
+/* An unlock's notice after the results (FUN_0051e2e0's steps: each shown until X), one line each, on black. The
+ * game shows a picture per condition (files 3800-3831, not read): the lines are the port's [stand-in]. */
+void menu_notice(const char *const *lines, int count, MenuPad pad, MenuAfterFrame after_frame) {
+    static SceCtrlData data;
+    unsigned int held = 0xffffffffu;
+    int frame = 0, k = 0;
+    while (k < count) {
+        unsigned int now, pressed;
+        if (pad) now = pad(frame);
+        else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
+        pressed = now & ~held;
+        held = now;
+        if ((pressed & PSP_CTRL_CROSS) && frame > 20) { sfx_play(4, 0.0f, 1.0f); ++k; frame = 0; if (k >= count) break; }
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff000000);
+        sceGuClear(GU_COLOR_BUFFER_BIT);
+        begin_2d();
+        menu_font_draw((SCR_W - menu_font_width(20.0f, lines[k])) * 0.5f, SCR_H * 0.5f - 12.0f, 20.0f, lines[k], BRIGHT);
+        menu_font_draw((SCR_W - menu_font_width(16.0f, "OK")) * 0.5f, SCR_H * 0.5f + 30.0f, 16.0f, "OK", DIM);
+        end_2d();
+        sceGuFinish();
+        sceGuSync(0, 0);
+        if (after_frame) after_frame(frame);
+        sceDisplayWaitVblankStart();
+        menu_draw_buffer = sceGuSwapBuffers();
+        ++frame;
+    }
 }
 
 void menu_show_loading(void) {

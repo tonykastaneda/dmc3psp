@@ -10,7 +10,7 @@
 #define MENU_BLOODY_PALACE 21
 typedef struct {
     int mission;      /* 1 to 20, Bloody Palace, or MENU_DEBUG_ROOM */
-    int difficulty;   /* 0 Easy, 1 Normal */
+    int difficulty;   /* the mode: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard, 4 Dante Must Die, 5 Heaven or Hell (unlocks.h) */
     int turbo;
 } MenuChoice;
 
@@ -18,7 +18,7 @@ typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTION
 
 int menu_load(const char *path);      /* 1 on success */
 int menu_loaded(void);
-void menu_set_mission_masks(unsigned int easy, unsigned int normal);
+void menu_set_mission_masks(const unsigned int masks[6], int open_modes);   /* by mode; open_modes bit k: row k open */
 
 /* Runs the flow from the title to Mission Start, with its own frames. pad returns the buttons held,
  * and after_frame, if set, runs after each frame is shown; tests use both. */
@@ -33,7 +33,8 @@ extern MenuOptions menu_options;
 void menu_run(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 /* From Quit the Mission: back to Mission Select, skipping the title. */
 void menu_run_from_mission_select(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
-void menu_show_loading(void);         /* one frame of Now Loading */
+void menu_show_loading(void);
+void menu_notice(const char *const *lines, int count, MenuPad pad, MenuAfterFrame after_frame);   /* unlocks' notices */         /* one frame of Now Loading */
 /* Mission Select's next screen: the briefing (Mission Start) of choice->mission, as the results' Next goes. */
 void menu_run_from_briefing(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 /* The Mission Clear results (CUIDResult), on their own frames: 1 Save, 2 Mission Select, 3 Next. Flags: ONLY_NEXT, Next

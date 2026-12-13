@@ -6,9 +6,11 @@
  * (bottom right) if he has any; YES spends one and he gets up there with his health back. NO, or no orb, brings
  * "CONTINUE / RESTART THE MISSION / END" over the same dark scene, each asking YES / NO (the cursor starts on NO).
  * Continue reloads the room from where he came in; Restart starts the mission again; End leaves for the menus. */
-typedef enum { GAMEOVER_NONE, GAMEOVER_REBIRTH, GAMEOVER_CONTINUE, GAMEOVER_RESTART, GAMEOVER_END } GameOverAction;
+typedef enum { GAMEOVER_NONE, GAMEOVER_REBIRTH, GAMEOVER_CONTINUE, GAMEOVER_RESTART, GAMEOVER_END, GAMEOVER_TOOK_EASY } GameOverAction;
 
-void gameover_start(int yellow_orbs);
+/* offer_easy: the third Game Over or later with Easy not open shows "Easy mode is now selectable." first (FUN_005140d0;
+ * GAMEOVER_TOOK_EASY as X is pressed). */
+void gameover_start(int yellow_orbs, int offer_easy);
 int gameover_active(void);
 /* One frame of input (pressed: the buttons just down) over dt seconds; returns what was chosen, once. */
 GameOverAction gameover_update(unsigned int pressed, float dt);

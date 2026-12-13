@@ -130,6 +130,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $RoomFxHeader) -or
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_room_fx.py"), $Iso.FullName, "--output", $Build, "--header", $RoomFxHeader)
 }
 
+# The game's unlocks: Mission Select's rows, costumes and gallery (tools/gen_unlocks.py).
+$UnlockHeader = Join-Path $Generated "unlock_runtime.h"
+if ($Regenerate -or -not (Test-Path -LiteralPath $UnlockHeader) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\gen_unlocks.py")).LastWriteTime -gt (Get-Item -LiteralPath $UnlockHeader).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_unlocks.py"), $Iso.FullName, "--header", $UnlockHeader)
+}
+
 # The crystals' and combo statues' models and effects (tools/prepare_set_models.py).
 $SetModelsHeader = Join-Path $Generated "set_models_runtime.h"
 if ($Regenerate -or -not (Test-Path -LiteralPath $SetModelsHeader) -or
@@ -403,7 +411,7 @@ $CFlags = @(
 $WrapFlags = @()
 if ($HeapStat) { $CFlags += "-DHEAPSTAT"; $WrapFlags = @("-Wl,--wrap=malloc,--wrap=free,--wrap=memalign,--wrap=calloc,--wrap=realloc") }
 $ObjectFiles = @()
-foreach ($name in @("main", "options", "player", "camera", "skeleton", "motion", "coat", "cloth", "combat", "stage", "enemy", "vanguard", "cerberus_boss", "bullets", "hud", "fx", "nfx", "menu", "movie", "orbs", "leviathan_boss", "mission8", "vergil_boss", "vergil_player", "mission6", "nausika", "agni_rudra", "nevan_boss", "mission7", "jester", "dullahan", "mission10", "mission11", "geryon_boss", "mission12", "mission14", "fallen", "mission15", "lady_boss", "doppelganger_boss", "mission17", "bishop", "royal", "queen", "king", "mission13", "arkham_boss", "mission19", "mission18", "secret_missions", "needles", "messages", "blocks", "spheres", "wagon", "demo", "music", "sfx", "credits_fight", "demo_cloth", "pfx", "bloody_palace", "heapstat", "near_clip", "chess", "rook", "gimmick_models", "set_models", "style", "post_fx", "shadow", "gameover", "savegame", "result")) {
+foreach ($name in @("main", "options", "player", "camera", "skeleton", "motion", "coat", "cloth", "combat", "stage", "enemy", "vanguard", "cerberus_boss", "bullets", "hud", "fx", "nfx", "menu", "movie", "orbs", "leviathan_boss", "mission8", "vergil_boss", "vergil_player", "mission6", "nausika", "agni_rudra", "nevan_boss", "mission7", "jester", "dullahan", "mission10", "mission11", "geryon_boss", "mission12", "mission14", "fallen", "mission15", "lady_boss", "doppelganger_boss", "mission17", "bishop", "royal", "queen", "king", "mission13", "arkham_boss", "mission19", "mission18", "secret_missions", "needles", "messages", "blocks", "spheres", "wagon", "demo", "music", "sfx", "credits_fight", "demo_cloth", "pfx", "bloody_palace", "heapstat", "near_clip", "chess", "rook", "gimmick_models", "set_models", "style", "post_fx", "shadow", "gameover", "savegame", "result", "unlocks")) {
     $obj = Join-Path $Objects "$name.o"
     Invoke-Native "psp-gcc.exe" ($CFlags + @("-c", (Join-Path $Source "$name.c"), "-o", $obj))
     $ObjectFiles += $obj

@@ -13,10 +13,10 @@
 #include "gameover.h"
 #include "menu.h"
 
-enum { GO_OFF, GO_FALL, GO_REBIRTH, GO_MENU };
+enum { GO_OFF, GO_FALL, GO_EASY, GO_REBIRTH, GO_MENU };
 enum { ROW_CONTINUE, ROW_RESTART, ROW_END, ROWS };
 
-static int phase, cursor, confirm, yes, orbs;
+static int phase, cursor, confirm, yes, orbs, easy_offer;
 static float clock;
 
 #define FALL_FRAMES 90.0f   /* the darkening and the orb's rise, before the prompt (PCSX2: about 1.5 s) */
@@ -26,8 +26,9 @@ static float clock;
 void gameover_reset(void) { phase = GO_OFF; }
 int gameover_active(void) { return phase != GO_OFF; }
 
-void gameover_start(int yellow_orbs) {
+void gameover_start(int yellow_orbs, int offer_easy) {
     phase = GO_FALL;
+    easy_offer = offer_easy;
     clock = 0.0f;
     orbs = yellow_orbs;
     cursor = ROW_CONTINUE;
@@ -39,7 +40,11 @@ GameOverAction gameover_update(unsigned int pressed, float dt) {
     if (phase == GO_OFF) return GAMEOVER_NONE;
     clock += dt * 60.0f;
     if (phase == GO_FALL) {
-        if (clock >= FALL_FRAMES) { phase = orbs > 0 ? GO_REBIRTH : GO_MENU; yes = 0; }
+        if (clock >= FALL_FRAMES) { phase = easy_offer ? GO_EASY : orbs > 0 ? GO_REBIRTH : GO_MENU; yes = 0; }
+        return GAMEOVER_NONE;
+    }
+    if (phase == GO_EASY) {   /* FUN_005140d0's first step: message 12601 until X, then Easy is open */
+        if (pressed & PSP_CTRL_CROSS) { phase = orbs > 0 ? GO_REBIRTH : GO_MENU; return GAMEOVER_TOOK_EASY; }
         return GAMEOVER_NONE;
     }
     if (phase == GO_REBIRTH) {
@@ -78,6 +83,11 @@ void gameover_draw(void) {
         /* The orb rises from the top into the middle, growing. */
         float t = k * k * (3.0f - 2.0f * k);
         menu_draw_yellow_orb(230.0f + 10.0f * t, 30.0f + 92.0f * t, 20.0f + 36.0f * t, BRIGHT);
+        return;
+    }
+    if (phase == GO_EASY) {
+        static const char *line = "Easy mode is now selectable.";   /* message 12601 */
+        menu_font_draw((480.0f - menu_font_width(18.0f, line)) * 0.5f, 126.0f, 18.0f, line, BRIGHT);
         return;
     }
     if (phase == GO_REBIRTH) {

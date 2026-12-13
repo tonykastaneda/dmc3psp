@@ -1,3 +1,4 @@
+#include "unlocks.h"
 #include "enemy.h"
 #include "menu.h"
 #include "chess.h"
@@ -103,7 +104,7 @@ static float gun_hit_scale = 1.0f;
 float enemy_scale_gun_hit(float damage) { return damage * gun_hit_scale; }
 float enemy_blow_damage(int kind) {   /* a sword blow: its attack record's damage, else the port's 42 / 84 */
     if (enemy_melee_damage >= 0.0f) return enemy_melee_damage;
-    return kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f;
+    return difficulty_blow(kind == HIT_LIGHT || kind == HIT_AIR ? 42.0f : 84.0f);
 }
 float enemy_melee_damage = -1.0f;   /* combat.c: the sword's attack record's damage (-1: the port's 1 / 2 units) */
 float enemy_melee_critical;
@@ -217,6 +218,10 @@ typedef struct {
     float se_sight, se_show, se_lift, se_lift_wait, se_vel[3], se_to[3];
     signed char se_charges;
     unsigned char se_hit_pending;
+    /* Its Devil Trigger (the +0x130 component: FUN_0032b9f0 / 0032bad0): the gauge (+0x84), on (+0x8d) and its aura. */
+    float devil_gauge;
+    unsigned char devil_on;
+    short devil_aura;
 } Enemy;
 
 static float body_radius(const Enemy *a) { return a->kind == ENEMY_VANGUARD ? 50.0f : ENEMY_RADIUS; }
@@ -255,8 +260,76 @@ static int dummy_kind;
 static int hit_weapon;   /* the melee weapon of the hits being dealt */
 void enemy_set_hit_weapon(int melee) { hit_weapon = melee; }
 void (*enemy_died_fn)(int kind, float x, float y, float z);
-static void died(void) { if (enemy_died_fn) enemy_died_fn(e->kind, e->pos[0], e->pos[1], e->pos[2]); }
+static void devil_death_bonus(void);
+static void died(void) {
+    devil_death_bonus();
+    if (enemy_died_fn) enemy_died_fn(e->kind, e->pos[0], e->pos[1], e->pos[2]);
+}
 static float dante_y;   /* this frame's, for attacks that test his height in their action */
+/* The Hells' and the Abyss's Devil Trigger data (gen_enemy_ai: their tables' +0x1c), by kind; -1 none. */
+static int devil_class(int kind) {
+    switch (kind) {
+    case ENEMY_PRIDE: return AI_CLASS_PRIDE;
+    case ENEMY_GREED: return AI_CLASS_GREED;
+    case ENEMY_WRATH: return AI_CLASS_WRATH;
+    case ENEMY_LUST: return AI_CLASS_LUST;
+    case ENEMY_GLUTTONY: return AI_CLASS_GLUTTONY;
+    case ENEMY_SLOTH: return AI_CLASS_SLOTH;
+    case ENEMY_ENVY: return AI_CLASS_ENVY;
+    case ENEMY_ABYSS: return AI_CLASS_ABYSS;
+    default: return -1;
+    }
+}
+
+/* Its Devil Trigger, a frame (FUN_0032bad0): the gauge moves by its class's rate for the difficulty (falling on all but
+ * Dante Must Die, rising 0.014 a frame there for a Pride), never below 0; on Dante Must Die past the threshold it
+ * triggers (vfunc +0xa8) and, under it again, ends (+0xac). What that does is the class's own: the Hells' common class
+ * (CComEm000, FUN_00369080 / 003690f0) starts its model's program 5000 (5001 to end) [not read: its +0xa8 object's
+ * vfunc 0x48] and sound 0x5a (0x5c); the Envy (CEm011, FUN_00349450 / 00349510) keeps V0xdc on it in purple
+ * (0x40, 0x20, 0x80) and ends with V0xe9 in the same, with the same sounds. Triggered, the game's common AI picks from
+ * the row past its rank (FUN_0032b7b0: the rank value 1199, the rank + 1); the port's Hells play rank 0 only, so that
+ * isn't carried. */
+static void devil_update(float frames) {
+    int c = devil_class(e->kind), on;
+    float at[3];
+    if (c < 0) return;
+    e->devil_gauge += enemy_ai_devil[c].rate[game_difficulty()] * frames;
+    if (e->devil_gauge < 0.0f) e->devil_gauge = 0.0f;
+    on = game_difficulty() == MODE_DMD && e->plan != P_DEATH && e->devil_gauge > enemy_ai_devil[c].threshold;
+    at[0] = e->pos[0]; at[1] = e->pos[1] + 100.0f; at[2] = e->pos[2];
+    if (on && !e->devil_on) {
+        if (e->kind == ENEMY_ENVY) {
+            e->devil_aura = (short)nfx_spawn(NFX_STATIC, 0xdc, at, e->yaw, 1);
+            if (e->devil_aura >= 0) nfx_tint(e->devil_aura, 0x40, 0x20, 0x80);
+        }
+        sfx_play_bank(0, 0x5a, 0.0f, 1.0f);
+    } else if (!on && e->devil_on) {
+        if (e->kind == ENEMY_ENVY) {
+            int burst = nfx_spawn(NFX_STATIC, 0xe9, at, e->yaw, 0);
+            if (burst >= 0) nfx_tint(burst, 0x40, 0x20, 0x80);
+        }
+        if (e->devil_aura >= 0) nfx_kill(e->devil_aura);
+        e->devil_aura = -1;
+        sfx_play_bank(0, 0x5c, 0.0f, 1.0f);
+    }
+    if (on && e->devil_aura >= 0) nfx_move(e->devil_aura, at, e->yaw);
+    e->devil_on = (unsigned char)on;
+}
+
+/* One dies: every other one's gauge takes its class's bonus (FUN_0032bc90's vfunc 0x1f8 with +0x7c) [inferred: at the
+ * death; the call into FUN_0032bc90 isn't traced]. */
+static void devil_death_bonus(void) {
+    int i, c = devil_class(e->kind);
+    if (c < 0) return;
+    if (e->devil_on && e->devil_aura >= 0) { nfx_kill(e->devil_aura); e->devil_aura = -1; e->devil_on = 0; }
+    for (i = 0; i < ENEMY_MAX; ++i)
+        if (&enemies[i] != e && enemies[i].active && enemies[i].plan != P_DEATH && devil_class(enemies[i].kind) >= 0)
+            enemies[i].devil_gauge += enemy_ai_devil[c].bonus;
+}
+int enemy_devil_on(int index) { return index >= 0 && index < ENEMY_MAX && enemies[index].devil_on; }
+int enemy_devil_count(void) { int i, n = 0; for (i = 0; i < ENEMY_MAX; ++i) n += enemies[i].active && enemies[i].devil_on; return n; }
+float enemy_devil_test = -1.0f;   /* tests: "devilgauge N" */
+
 /* Each kind's decision table: the Seven Hells share the rest of their logic. */
 static const EnemyAiClass *ai_class(void) {
     switch (e->kind) {
@@ -672,6 +745,8 @@ static void spawn_one_body(int kind, float x, float z) {
     e->chess_shake = 0.0f;
     e->sound_motion = -1;
     e->bullet_hp = 0.0f;
+    if (e->devil_on && e->devil_aura >= 0) nfx_kill(e->devil_aura);
+    e->devil_gauge = enemy_devil_test > 0.0f ? enemy_devil_test : 0.0f; e->devil_on = 0; e->devil_aura = -1;
     e->active = 1;
     if (kind == ENEMY_ENIGMA) { enigma_spawn(); return; }
     if (kind == ENEMY_GOYLE) { goyle_spawn(); return; }
@@ -2016,7 +2091,7 @@ void enemy_hit_gun(HitKind kind, float from_x, float from_z, float pistol_damage
     /* Upgraded damage uses the port's existing gun hit reactions. The exact upgrade
      * multipliers are not decoded, so each level adds 20% of base damage. */
     gun_hit_scale = 1.0f + 0.2f * upgrade;
-    if (kind == HIT_PISTOL) enemy_bullet_damage = pistol_damage * gun_hit_scale;
+    if (kind == HIT_PISTOL) enemy_bullet_damage = difficulty_blow(pistol_damage * gun_hit_scale);
     enemy_hit(kind, from_x, from_z);
     enemy_bullet_damage = DANTE_BULLET_DAMAGE;
     gun_hit_scale = 1.0f;
@@ -2995,6 +3070,7 @@ void enemy_update(float dt, float px, float py, float pz) {
         was_x = e->pos[0]; was_y = e->pos[1]; was_z = e->pos[2];
         sfx_emitter(e->pos);   /* its sounds from where it is (the game's +0x50) */
         update_one(dt, px, py, pz);
+        if (e->active) devil_update(dt * MOTION_FPS);
         sfx_emitter(NULL);
         e->wall_flags = 0;
         if (e->active && e->kind < ENEMY_KIND_COUNT && enemy_models[e->kind].cloth_count) {

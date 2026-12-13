@@ -25,8 +25,20 @@ typedef struct {
      * only ever raised); the port's Mission Select has a row per difficulty, so a set for each. */
     unsigned char rank[2][20];
     unsigned char reserved2[8];
+    /* Version 3: the other modes (Mission Select's rows 2-5: Hard, Very Hard, Dante Must Die, Heaven or Hell), as
+     * cleared[] and rank[] above; the game's unlock bits (0x1d0de20[4]: Mission Select's rows, costumes, gallery,
+     * FUN_0051ee20), its condition bits (0x1d0de30: what's been cleared how, FUN_0051e770) and its Game Over count
+     * (0x1d0de14, the Easy offer's). */
+    unsigned int cleared_hi[4];
+    unsigned char rank_hi[4][20];
+    unsigned int unlock[4];
+    unsigned int achieved;
+    unsigned int game_overs;
+    unsigned char costume, character, gold_orb, last_mode;   /* the costume (0x1d0d7c6), Vergil (0x1d0d741), Gold Orbs (0x1d0d740) */
+    unsigned char reserved3[512 - 252];
 } SaveGame;
-#define SAVEGAME_VERSION 2u
+#define SAVEGAME_VERSION 3u
+#define SAVEGAME_MODES 6   /* Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell */
 #define SAVEGAME_V1_SIZE 80   /* a version 1 save: everything before rank[] (it loads, with no ranks) */
 #define SAVEGAME_STORY_MISSIONS 20
 
@@ -42,7 +54,8 @@ void savegame_clear(void);                  /* a new game */
 int savegame_save_dialog(void);
 int savegame_load_dialog(void);
 int savegame_missions_cleared(void);        /* missions cleared on any difficulty */
-unsigned int savegame_available_missions(int difficulty);
+unsigned int savegame_available_missions(int difficulty);   /* difficulty: a mode 0-5, here and below */
+unsigned int savegame_cleared(int mode);
 void savegame_record_clear(int mission, int difficulty, unsigned int equipment);
 void savegame_play_tick(float seconds);     /* play time, counted while a mission runs unpaused */
 int savegame_best_rank(int mission, int difficulty);   /* -1 none, else 0 D .. 4 S, 5 all S */

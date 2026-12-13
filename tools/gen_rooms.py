@@ -847,8 +847,8 @@ def main():
              "typedef struct { short op, a, b, c, d; } RoomOp;",
              "typedef struct { const char *file; const float (*starts)[4]; const RoomDoor *doors; short door_count; } Room;",
              "typedef struct { const RoomOp *ops; short count; } RoomScript;",
-             "typedef struct { short first_room, end_room; RoomScript scripts[2][%d]; "
-             "short goal_room, goal_after; float goal[3]; short first_start, clear_room; } MissionInfo;  /* scripts[Easy, Normal][room] */" % len(names),
+             "typedef struct { short first_room, end_room; RoomScript scripts[5][%d]; "
+             "short goal_room, goal_after; float goal[3]; short first_start, clear_room; } MissionInfo;  /* scripts[Easy, Normal, Hard, Very Hard, DMD][room] (EST columns) */" % len(names),
              "typedef struct { short mission, room, next_number, needs_room; } DoorGate;",
              "/* A lift: centre, turn (degrees), half sizes, its top's low and high heights, and the switch. */",
              "typedef struct { short room; float x, z, yaw, half_x, half_z, low, high, switch_pos[3]; short mission, need_item; } RoomLift;",
@@ -872,30 +872,30 @@ def main():
     lines.append("};")
     for mission, (first, end, sets) in MISSIONS.items():
         for room, wanted in sets.items():
-            for difficulty in (0, 1):
+            for difficulty in range(5):
                 ops = compile_room_script(mission, room, rooms[room]["groups"], wanted, difficulty)
-                print(f"mission {mission} {'EN'[difficulty]} room {room} groups {wanted}: {len(ops)} ops, "
+                print(f"mission {mission} {'ENHVD'[difficulty]} room {room} groups {wanted}: {len(ops)} ops, "
                       f"{sum(1 for o in ops if o[0] == OP_SPAWN)} spawns")
                 lines.append(f"static const RoomOp m{mission}_{difficulty}_{room}_ops[] = {{" +
                              ",".join("{%d,%d,%d,%d,%d}" % o for o in ops or [(0, 0, 0, 0, 0)]) + "};")
                 if not ops:
                     lines[-1] = lines[-1].replace("{{0,0,0,0,0}}", "{{0,0,0,0,0}}")
-    for difficulty in (0, 1):
+    for difficulty in range(5):
         ops = compile_script(rooms["202"]["groups"], [3], difficulty)
         lines.append(f"static const RoomOp m15_return_202_{difficulty}[] = {{" +
                      ",".join("{%d,%d,%d,%d,%d}" % op for op in ops) + "};")
     lines.append("static const RoomScript m15_return_202[] = {" + ",".join(
-        f"{{{name},sizeof({name})/sizeof(RoomOp)}}" for name in ("m15_return_202_0", "m15_return_202_1")
+        f"{{{name},sizeof({name})/sizeof(RoomOp)}}" for name in (f"m15_return_202_{d}" for d in range(5))
     ) + "};")
     # Mission 19's 404: each EST group on its own, for EventTbl19's spawn_group as the hourglass runs out (group 1,
     # then group 0) and for a skipped run-out (op 53: group 2). psp/testroom/mission19.c.
     for group in range(3):
-        for difficulty in (0, 1):
+        for difficulty in range(5):
             ops = compile_script(rooms["404"]["groups"], [group], difficulty)
             lines.append(f"static const RoomOp m19_404_g{group}_{difficulty}[] = {{" +
                          ",".join("{%d,%d,%d,%d,%d}" % op for op in ops or [(OP_WAIT, 0, 0, 0, 0)]) + "};")
-    lines.append("static const RoomScript m19_404_groups[3][2] = {" + ",".join(
-        "{" + ",".join(f"{{m19_404_g{g}_{d},sizeof(m19_404_g{g}_{d})/sizeof(RoomOp)}}" for d in (0, 1)) + "}"
+    lines.append("static const RoomScript m19_404_groups[3][5] = {" + ",".join(
+        "{" + ",".join(f"{{m19_404_g{g}_{d},sizeof(m19_404_g{g}_{d})/sizeof(RoomOp)}}" for d in range(5)) + "}"
         for g in range(3)) + "};")
     gates = [(m, index[r], int(n), index.get(need, 99)) for m, r, n, need in GATES if r in index]
     lines.append(f"#define DOOR_GATE_COUNT {len(gates)}")
@@ -1103,7 +1103,7 @@ def main():
     lines.append("static const MissionInfo missions[MISSION_COUNT] = {")
     for mission, (first, end, sets) in MISSIONS.items():
         per = []
-        for difficulty in (0, 1):
+        for difficulty in range(5):
             cells = []
             for name in names:
                 if name in sets and compile_room_script(mission, name, rooms[name]["groups"], sets[name], difficulty):

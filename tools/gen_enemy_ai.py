@@ -252,6 +252,14 @@ def write_header(path, pack, executable, envy_pack=None, abyss_pack=None):
         f"{{{len(b) + 1},{len(zs)},ai_{n}_bands,ai_{n}_times,ai_{n}_thresholds,ai_{n}_zones,ai_{n}_rows}}"
         for n, b, l, tm, th, zs in classes) + "};")
     lines.append("enum { " + ", ".join(f"AI_CLASS_{n.upper()}" for n, *_ in classes) + " };")
+    # Each class's Devil Trigger (its table's +0x1c; FUN_0032b9f0 / 0032bad0 / 0032bc90): what another's death adds
+    # to the gauge, the threshold past which it triggers (Dante Must Die only), the gauge's change a frame by
+    # difficulty (Easy .. DMD).
+    lines += ["/* The Hells' Devil Trigger (table +0x1c): {death bonus, threshold, rate a frame by difficulty[5]} */",
+              "typedef struct { float bonus, threshold, rate[5]; } EnemyAiDevil;",
+              "static const EnemyAiDevil enemy_ai_devil[] = {" + ",".join(
+                  "{" + ",".join(map(real, floats(elf, elf.word(address + 0x1C), 2))) + ",{" +
+                  ",".join(map(real, floats(elf, elf.word(address + 0x1C) + 8, 5))) + "}}" for _, address in CLASS_TABLES) + "};"]
     if envy_pack is not None:
         envy_caps = read_caps(envy_pack)
         envy_ops, envy_starts = compile_scripts(envy_pack[SCRIPT_CHUNK], envy_caps)

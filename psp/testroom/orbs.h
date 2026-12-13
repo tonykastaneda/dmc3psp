@@ -18,7 +18,7 @@ void orbs_update(float dt, float px, float py, float pz);
 float orbs_since_collected(void);
 
 /* What the game drops for a dead enemy: its max health x 5 (the lowest style rank's multiplier; the port has
- * no style rank yet) x the difficulty's (Easy 0.5, Normal 1) / 100. See docs/SHOP.md. */
+ * no style rank yet) x the difficulty's (Easy 0.5, Normal 1, Hard 1.2, Very Hard 1.5, DMD 2; Heaven or Hell 0.1) / 100. See docs/SHOP.md. */
 int orbs_for_enemy(int max_health, int difficulty);
 
 #endif

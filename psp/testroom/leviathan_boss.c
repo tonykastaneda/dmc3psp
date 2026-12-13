@@ -41,7 +41,7 @@ static const float target_pos[3][3] = {
 /* DAT_005cccf0 / DAT_005ccd20, first pair for each rank. */
 static const float exposed_time[5] = {600, 540, 480, 420, 360};
 static const float double_time[5] = {900, 810, 720, 630, 540};
-static const float damage_scale[5] = {2.0f, 1.0f, .9f, .7f, .5f};
+/* The difficulty factors (Easy 2, Normal 1, Hard .9, Very Hard .7, DMD .5) arrive with the blow: unlocks.h difficulty_blow. */
 
 void leviathan_boss_set_difficulty(int value) {
     difficulty = value < 0 ? 0 : value > 4 ? 4 : value;
@@ -148,7 +148,7 @@ int leviathan_boss_hit(int part, float damage, int mortal) {
     if (part) {
         int side = part - 1;
         if (heart.down[side] > 0) return 0;
-        heart.lung_hp[side] -= damage * damage_scale[heart.difficulty];
+        heart.lung_hp[side] -= damage;
         if (heart.lung_hp[side] <= 0) {
             /* Lung clip 2 collapses for 90 frames, then notifies the Heart;
              * its stun timer starts at the end of that clip (450d10). */
@@ -157,7 +157,6 @@ int leviathan_boss_hit(int part, float damage, int mortal) {
         return 0;
     }
     if (!leviathan_boss_open()) return 0;
-    damage *= damage_scale[heart.difficulty];
     if (heart.state == HEART_ATTACK) damage *= 1.5f;
     if (mortal) heart.hp -= damage;
     if (heart.hp <= 0) {

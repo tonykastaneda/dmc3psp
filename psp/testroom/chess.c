@@ -7,7 +7,7 @@ static float difficulty_value, difficulty_cap, difficulty_growth;
 static int easy_mode;
 
 void chess_difficulty_start(int mission, int difficulty) {
-    const float *row = chess_mission_params[mission >= 1 && mission <= 21 ? mission - 1 : 0][difficulty == 1];
+    const float *row = chess_mission_params[mission >= 1 && mission <= 21 ? mission - 1 : 0][difficulty >= 0 && difficulty < 5 ? difficulty : 1];
     easy_mode = difficulty == 0;
     difficulty_value = row[0];
     difficulty_cap = row[1];

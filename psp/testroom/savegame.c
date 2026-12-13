@@ -12,7 +12,9 @@
 #include "savegame.h"
 
 SaveGame savegame;
-_Static_assert(sizeof(SaveGame) == 128, "The save is 128 bytes (version 2); a version 1 save's 80 still load");
+_Static_assert(sizeof(SaveGame) == 512, "The save is 512 bytes (version 3); version 1's 80 and 2's 128 still load");
+_Static_assert(__builtin_offsetof(SaveGame, cleared_hi) == 128, "Version 3 only adds after version 2's bytes");
+_Static_assert(__builtin_offsetof(SaveGame, reserved3) == 252, "Version 3's own fields fill 128-251");
 _Static_assert(__builtin_offsetof(SaveGame, rank) == SAVEGAME_V1_SIZE, "Version 2 only adds after version 1's bytes");
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
 int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
@@ -80,15 +82,27 @@ void savegame_init(const char *game_dir) {
     sceIoClose(fd);
 }
 
+static unsigned int *cleared_of(int mode) {
+    if (mode < 0 || mode >= SAVEGAME_MODES) mode = 1;
+    return mode < 2 ? &savegame.cleared[mode] : &savegame.cleared_hi[mode - 2];
+}
+static unsigned char *ranks_of(int mode) {
+    if (mode < 0 || mode >= SAVEGAME_MODES) mode = 1;
+    return mode < 2 ? savegame.rank[mode] : savegame.rank_hi[mode - 2];
+}
+unsigned int savegame_cleared(int mode) { return *cleared_of(mode); }
+
 int savegame_missions_cleared(void) {
-    unsigned int m = savegame.cleared[0] | savegame.cleared[1];
+    unsigned int m = 0;
+    int k;
+    for (k = 0; k < SAVEGAME_MODES; ++k) m |= *cleared_of(k);
     int n = 0;
     for (; m; m &= m - 1) ++n;
     return n;
 }
 
 unsigned int savegame_available_missions(int difficulty) {
-    unsigned int cleared = savegame.cleared[difficulty & 1];
+    unsigned int cleared = *cleared_of(difficulty);
     unsigned int story_mask = (1u << SAVEGAME_STORY_MISSIONS) - 1u;
     /* Keep old clears replayable, including saves made when Mission Select was unrestricted. */
     return (1u | cleared | (cleared << 1)) & story_mask;
@@ -96,20 +110,21 @@ unsigned int savegame_available_missions(int difficulty) {
 
 void savegame_record_clear(int mission, int difficulty, unsigned int equipment) {
     if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS) return;
-    savegame.cleared[difficulty & 1] |= 1u << (mission - 1);
+    *cleared_of(difficulty) |= 1u << (mission - 1);
     savegame.got |= equipment;
     savegame.last_mission = (unsigned char)(mission < SAVEGAME_STORY_MISSIONS ? mission + 1 : mission);
     savegame.last_difficulty = (unsigned char)(difficulty & 1);
+    savegame.last_mode = (unsigned char)difficulty;
 }
 
 int savegame_best_rank(int mission, int difficulty) {
     if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS) return -1;
-    return (int)savegame.rank[difficulty & 1][mission - 1] - 1;
+    return (int)ranks_of(difficulty)[mission - 1] - 1;
 }
 
 void savegame_record_rank(int mission, int difficulty, int rank) {
     if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS || rank < 0 || rank > 5) return;
-    if (rank + 1 > savegame.rank[difficulty & 1][mission - 1]) savegame.rank[difficulty & 1][mission - 1] = (unsigned char)(rank + 1);
+    if (rank + 1 > ranks_of(difficulty)[mission - 1]) ranks_of(difficulty)[mission - 1] = (unsigned char)(rank + 1);
 }
 
 void savegame_play_tick(float seconds) {
@@ -212,11 +227,14 @@ int savegame_load_dialog(void) {
     dialog_common(&p, savegame_auto ? PSP_UTILITY_SAVEDATA_AUTOLOAD : PSP_UTILITY_SAVEDATA_LISTLOAD);
     memset(&io_buffer, 0, sizeof io_buffer);
     if (run_dialog(&p) != 0) return 0;
-    if (memcmp(io_buffer.magic, "D3PS", 4) || (io_buffer.version != SAVEGAME_VERSION && io_buffer.version != 1u)) return 0;
-    if (io_buffer.version == 1u) {   /* its 80 bytes read; what version 2 adds starts empty */
+    if (memcmp(io_buffer.magic, "D3PS", 4) || io_buffer.version < 1u || io_buffer.version > SAVEGAME_VERSION) return 0;
+    if (io_buffer.version == 1u)   /* its 80 bytes read; what version 2 adds starts empty */
         memset((unsigned char *)&io_buffer + SAVEGAME_V1_SIZE, 0, sizeof io_buffer - SAVEGAME_V1_SIZE);
-        io_buffer.version = SAVEGAME_VERSION;
+    if (io_buffer.version <= 2u) {   /* 128 bytes: version 3's start empty, its unlocks rebuilt from what was cleared */
+        memset((unsigned char *)&io_buffer + 128, 0, sizeof io_buffer - 128);
+        io_buffer.last_mode = (unsigned char)(io_buffer.last_difficulty & 1);
     }
+    io_buffer.version = SAVEGAME_VERSION;
     savegame = io_buffer;
     return 1;
 }

@@ -29,6 +29,14 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   across each slope) where the game's table has 128 levels; DOF (the game's Power bands, FUN_001c7bf0) is an FCS at
   distance 0; the glows are drawn before the focus [inferred from the slot order]; buffers are 240 x 136 and 120 x 68
   for the game's 320 x 112 and 160 x 56; not compared with PCSX2. Demo 3's over-the-shoulder shot shows holes where the near plane cuts Dante.
+- **Difficulties and unlocks** (`unlocks.c`; docs/GAME_FLOW.md "Difficulties and unlocks"): the game's rows, unlock
+  table, conditions, factors and Easy offer. Left as the port's: the notices after a clear are a line of text (the game
+  shows a picture per condition, files 3800-3831, not read); bit 12 taken as Vergil's [inferred]; the Hells' Devil
+  Trigger plays its sounds but not its model's program (5000 / 5001 through +0xa8's vfunc 0x48, not read), and its AI
+  doesn't move to the row past its rank (the port's Hells play rank 0 only); the Enigma's and other classes' own
+  triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
+  handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
+  FUN_0032bc90 isn't traced).
 - **Mission Clear results** (`result.c`, `menu.c` menu_result; docs/GAME_FLOW.md "Mission Clear"): the game's
   counters, table, bonus and screen. Left as the port's: the best rank is kept per difficulty (the game's session holds
   the played mission's; the port's Mission Select has a row per difficulty); in Turbo the clock counts real seconds

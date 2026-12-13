@@ -7,7 +7,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game and Load Game (the PSP's save dialog) go to Mission Select; Options is the port's retail-style Options screen |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | Easy and Normal rows, each mission 1-20 as it's unlocked by clearing the one before; the Debug Room, Bloody Palace, Save and Load. SQUARE toggles the Turbo tag. Demo Digest, Total Ranking and Gallery aren't in |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; the Debug Room in Gallery's place; Save and Load. SQUARE toggles the Turbo tag. Demo Digest, Total Ranking and Gallery aren't in ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
 | `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
@@ -18,6 +18,46 @@ Things measured on the HD Collection that shaped this:
 - Mission 2 opens with about a minute of "you guys wrecked my shop", then Now Loading. No movie on the disc shows it, so it's taken to be a real-time scripted event (GDATA has 22 `EVT` entries, not read yet). The port has no intro for Mission 2 until those run.
 - The pause menu is Status, Save Data, Quit the Mission, Restart the Mission, Options, Exit. Restart goes back to the briefing on the real game. In the port it restarts straight away, without the movie. Status opens the game's Status index (ITEM, EQUIP, MAP, FILE, EXIT; slot 2637). Item lists what's held on the item shop's screen and uses it as the game does (FUN_00427660 in SLUS_213.61): Vital Star S +3000 HP, Vital Star L all of it, Devil Star +10000 of Devil Trigger (all ten runes), Holy Water back to the game: 40 frames later (FUN_0021f080 / FUN_002e0930; the pause menu stays shut meanwhile, FUN_0023cdd0) every enemy takes Dante's attack record 0x5a6a70 for the difficulty (10000 on Easy and Normal) times its class's Holy Water column (Cerberus 25%, Vergil 20%, Lady 4%, a Pawn 7%, a Hell 25% ...: StandIns.md) and V0x36e plays on him. The Vital Stars wait on HP not being full and the Devil Star on the gauge (FUN_00427450: "You can't use this item now."). Equip shows the weapons and style (CUIDStatusWeapon); Map the mission's areas and the rooms visited, with the zoom and the doors' markers (CUIDStatusMap, MAP.BIN); File the item, enemy, devil arm, gun, style and library files unlocked so far (CUIDStatusFile / CUIDStatusFileSec, FILE.BIN), without an entry's own page (StandIns.md). Save Data opens the save dialog mid-mission (orbs, items and arms held now; loading starts this mission from its beginning) and the pause menu stays up after it. The debug toggles live under Options.
 - The debug menu (START and SELECT together, or Options > Debug; `main.c` draw_debug_menu) is the port's own: Game speed, Dummies, Dummy kind, Dummy action, Dummy anim, Red orbs, Quit to menu, Anim viewer, Cutscene Look, FPS Counter, Cheats, Resume. Its rows sit 24 lines higher than before so the help line clears the credit, which stays where it is. **Cutscene Look** (ON by default) is the cutscenes' ScrEfc focus blur and glow (`post_fx.c`), the same switch as the `nopost` test line (`demo_no_post`). The menu opens over a playing cutscene too (hold SELECT, press START; START alone still skips it, and START or O closes the menu), and the cutscene plays on, so the look can be flipped mid-scene on a PSP. **FPS Counter** (ON by default) shows or hides the top-right line, which now reads `CPU c GE g ms n FPS`: c is the frame's CPU time (its start to sceGuFinish: the update and the display list), g the GE's (from the finished list to sceGuSync returning), both averaged over the same half second as the FPS. It shows in cutscenes as well. In PPSSPP the GE figure is near 0, because the emulator doesn't time the GE.
+
+## Difficulties and unlocks
+
+Mission Select's update (`CUIDMisSelect`, vtable 0x611c10: `FUN_004a1090`) lays out rows from 0x5db2d0 ({mode, item}
+pairs): rows 0-5 are the six modes, Easy, Normal, Hard, Very Hard, Dante Must Die and Heaven or Hell; rows 6-11 are
+Bloody Palace, Demo Digest, Total Ranking, Gallery, Save and Load (row 12 a gap the cursor skips). A row is open when
+its bit of the unlock set (0x1d0de20, 128 bits) is: Easy bit 0, Hard 1, Very Hard 2, Dante Must Die 3, Heaven or
+Hell 4, Gallery 9, Bloody Palace 11; Normal, Demo Digest, Total Ranking, Save and Load always. Each mode keeps its
+own best ranks (0x1d0d730 + 0x644 + mode x 21 + mission), and its missions are the ones up to the last cleared + 1.
+Choosing a mode sets the difficulty byte 0x1d0d73c and the Heaven or Hell byte 0x1d0d73d (`FUN_002ae9e0` /
+`FUN_002ae940`): the mode itself, but Heaven or Hell is Hard's 2 with the byte set. The port keeps the mode
+(`unlocks.c`, `game_difficulty()` / `game_heaven_or_hell()`).
+
+- **Unlocks** (`FUN_0051e770` / `FUN_0051ee20`, after a results screen): the conditions met go into 0x1d0de30 (each
+  once): per mode 0-4 every mission cleared as Dante (bit 2k) or Vergil (2k + 1), every one at S or better (0x1000
+  << (k - 1)), every one with every row S (0x10000 << (k - 1)); the Palace's level 9999 (0x400, 0x800). The table at
+  0x5e1040 (`tools/gen_unlocks.py`) sets the unlock bits each new condition opens: a Normal clear opens Easy, Hard,
+  Bloody Palace, Gallery, bit 12 [inferred: Vergil, which the title tests], Dante's costumes 1-2 and more; a Hard clear
+  Very Hard, Dante Must Die and costumes 3 and 5; Very Hard costume 4; Dante Must Die Heaven or Hell and costume 6
+  (Super Dante); Vergil's own the same way (bits 20-23). After the results each new one gets a notice (the port's
+  line, `menu_notice` [stand-in: the game shows a picture per condition, files 3800-3831]).
+- **Easy's offer** (`FUN_005140d0`): every Game Over counts (0x1d0de14, `FUN_0023bd80`); from the third, with Easy not
+  open, the Game Over screen first says "Easy mode is now selectable." (message 12601) and, on X, opens it (condition
+  0x100000).
+- **The difficulty in play** (`FUN_002f17a0`, every blow): an enemy's on Dante x0.5 on Easy, x1.25 Hard, x2 Very Hard,
+  x4 Dante Must Die; Dante's on an enemy x2, x0.9, x0.7, x0.5 (`unlocks.h` difficulty_taken / difficulty_blow). In
+  Heaven or Hell any blow kills, his or theirs, unless its record says it can't (+0x30: then it leaves 1). Orbs:
+  x0.5, 1, 1.2, 1.5, 2, and 0.1 in Heaven or Hell (`FUN_002578c0`). The rooms' encounters use the mode's EST column
+  (Heaven or Hell: Hard's), the bosses and CDifficult (the AI value's start, cap and growth, 0x5999cc + mission x
+  0x298 + difficulty x 0x84) their difficulty's, and the results grade on the difficulty's row of the table.
+- **Dante Must Die's Devil Trigger** (`FUN_0032b9f0` / `FUN_0032bad0`: the enemy's +0x130 component): a gauge moving
+  each frame by its class's rate for the difficulty (the AI table's +0x1c: the Pride's -0.167, -0.333, -0.4, -0.5 and
+  +0.014 on DMD); each death adds the class's bonus to the others' (100 for a Pride, 130 a Gluttony, 150 a Sloth);
+  past the threshold (200, 300, 300) on Dante Must Die it triggers: sound 0x5a (0x5c as it ends); the Envy keeps
+  V0xdc on it in purple. The Palace triggers its own from level 9000 (classes under 0x17) [not ported: the Palace's
+  floors run on CDifficult]. Triggered, the game's AI picks from the row past its rank (`FUN_0032b7b0`).
+- Checked in PPSSPP (Mission 2, Dante standing, 1000 frames; the test lines `devilgauge`, `allcleared`): Easy took
+  2800 HP in 8 blows, Normal 6300 in 9, Dante Must Die and Heaven or Hell emptied it; on Dante Must Die all five
+  enemies triggered; every mission at S on Normal opened Easy, Hard, Gallery, Bloody Palace, bit 12, costumes 1 and 2
+  (unlock 0x0300da03, conditions 0x1004); Mission Select shows the six rows.
 
 ## Mission Clear
 
