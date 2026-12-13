@@ -3,7 +3,8 @@
 #include "motion.h"
 
 /* The game's sound effects (sfx.c, docs/MUSIC.md). Ids are the system bank's (the game's type 0). */
-enum { SFX_BANK_SYS, SFX_BANK_DANTE, SFX_BANK_WEAPON0, SFX_BANKS = SFX_BANK_WEAPON0 + 10 };
+/* SFX_BANK_RESULT: the Mission Clear results' own (GDATA 219, the game's type 7 there: tick 0x1f, stamp 0x20, 0x21, 0x24). */
+enum { SFX_BANK_SYS, SFX_BANK_DANTE, SFX_BANK_WEAPON0, SFX_BANK_RESULT = SFX_BANK_WEAPON0 + 10, SFX_BANKS };
 int sfx_init(const char *game_dir);
 void sfx_play(int id, float pan, float volume);   /* pan -1 left .. 1 right, added to its own */
 void sfx_volume(float v);

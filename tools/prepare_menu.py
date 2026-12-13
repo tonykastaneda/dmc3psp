@@ -36,6 +36,12 @@ SCREEN_UNITS_X = ART_W / UNIT / 2.0   # half the screen's width, in units
 
 TITLE, MISSION, STRIP, PORTRAIT, NOW_LOADING, BANNER_BASE = 2820, 3183, 1673, 3207, 2831, 1506  # English
 ENGLISH_BANNER_STEP = 8
+# The Mission Clear results (CSceneResult / CUIDResult, docs/GAME_FLOW.md): id 0xdd is GDATA 1665 in English (FUN_004392b0,
+# table 0x5c6e70 by language), a PAC of 14 flat MODs each after its texture set, CUIDResult's models 0-13 (FUN_00361cd0);
+# its portrait id 0xf5 GDATA 1683 (gp - 0x6708). GRADES is the grading table (FUN_00366030 / 00365340 / 003655a0 /
+# 00365670): mission x 0x298 + difficulty x 0x84 (Dante's; Vergil's +0x3910); DIGIT_UV / RANK_UV the glyphs' offsets.
+RESULT, RESULT_PORTRAIT = 1665, 1683
+RESULT_GRADES, RESULT_DIGIT_UV, RESULT_RANK_UV = 0x599730, 0x5F7D90, 0x5F7DE0
 MISSIONS = 2
 
 # How a layer goes from 4:3 to the wide screen:
@@ -69,8 +75,9 @@ IMAGES = [
     ("IMG_BANNER_18", [(BANNER_BASE + ENGLISH_BANNER_STEP * 17, 1, False, ZOOM, {})]),
     ("IMG_BANNER_19", [(BANNER_BASE + ENGLISH_BANNER_STEP * 18, 1, False, ZOOM, {})]),
     ("IMG_BANNER_20", [(BANNER_BASE + ENGLISH_BANNER_STEP * 19, 1, False, ZOOM, {})]),
-    # Only the heading and the band for now: the results themselves aren't tracked yet.
-    ("IMG_CLEAR", [(1665, 1, False, None, {0: CENTRE}), (1665, 23, False, SPAN, {})]),
+    # The Mission Clear results (CUIDResult): Dante's picture behind them (id 0xf5 for his first costume, through
+    # FUN_004392b0: GDATA 1683), the screen's own pieces drawn over it at run time (GROUP_RESULT_*).
+    ("IMG_RESULT", [(RESULT_PORTRAIT, 1, False, EXTEND, {})]),
 ]
 # The Divinity Statue's shop: the game's Customize screens (build/hdref/shop/shop_ui.md). Each is a PAC of flat
 # MODs, each followed by its texture set, and a "# Msg" block of its English text.
@@ -116,10 +123,8 @@ GROUPS = [
     # Only drawn from the font: the briefing's two choices, where its strip has them (BRIEFING_* in menu.c).
     ("GROUP_BRIEFING_TEXT", None, [(-60.0, -166.0, 116.0, -140.0), (136.0, -166.0, 236.0, -140.0)], None),
     # Font-only places: Mission Select's heading and its mission numbers 1-20 (where the disc's digit quads sit),
-    # and the Mission Clear screen's two headings (where the disc's lettering was, now left out of IMG_CLEAR).
     ("GROUP_MISSION_HEADING", None, [(-232.0, 141.0, -40.0, 171.0)], None),
     ("GROUP_MISSION_NUMBERS", None, [(-40.0, 100.0, -7.0, 123.0)] * 20, None),
-    ("GROUP_CLEAR_TEXT", None, [(-225.0, 116.0, 10.0, 155.0), (-8.0, -162.0, 141.0, -136.0)], None),
     ("GROUP_CUSTOM_BOX", CUSTOMIZE, 2, True),
     ("GROUP_CUSTOM_LABELS", CUSTOMIZE, 4, True),
     ("GROUP_CUSTOM_BARS", CUSTOMIZE, 8, True),
@@ -209,7 +214,6 @@ RECREATE = {
     "GROUP_MISSION_HEADING": {0: ("MISSION SELECT", LEFT_EDGE)},
     "GROUP_MISSION_NUMBERS": {n: (str(n + 1), MIDDLE) for n in range(20)},
     "GROUP_MISSION_TAGS": {0: ("TURBO", MIDDLE)},
-    "GROUP_CLEAR_TEXT": {0: ("MISSION CLEAR", LEFT_EDGE), 1: ("MISSION SELECT", MIDDLE)},
     "GROUP_BRIEFING_TEXT": {0: ("MISSION START", 40.0), 1: ("CUSTOMIZE", 190.0)},
     "GROUP_CUSTOM_LABELS": {0: ("CUSTOMIZE", LEFT_EDGE), 1: ("STYLE", LEFT_EDGE), 2: ("EQUIP", LEFT_EDGE), 3: ("ITEM", LEFT_EDGE),
                             4: ("ACTION", LEFT_EDGE), 5: ("GUNS", LEFT_EDGE), 6: ("EXIT", LEFT_EDGE)},
@@ -217,6 +221,11 @@ RECREATE = {
                             4: ("FILE", LEFT_EDGE), 5: ("EXIT", LEFT_EDGE)},
 }
 FONT_ATLAS = 512
+# CUIDResult's 14 models, each a MOD after its texture set in RESULT: 0 the heading and the five rows' names, 1 the time
+# (six digits and two colons), 2-5 the orbs, style, damage and items (seven digits), 6 each row's rank letter, 7 Devil
+# Hunter Rank / Rank Bonus / Boss Bonus, 8 and 9 the two bonuses (five digits), 10 the overall rank's letter (an object
+# each: S, A, B, C, D), 11 the band, 12 Save / Mission Select / Next, 13 the overall letter as it lands.
+GROUPS += [(f"GROUP_RESULT_{m}", RESULT, 1 + 2 * m, False) for m in range(14)]
 
 
 def font_labels(quads, groups):
@@ -502,6 +511,7 @@ def main():
 
     atlases, atlas_index, groups, quads = [], {}, [], []
     atlases.append((pic["width"], pic["height"], bytes(rgba)))
+    atlas_content = {}
     for name, slot, chunk, after in GROUPS:
         if slot is None:
             # Places only, for font_labels to fill.
@@ -514,8 +524,12 @@ def main():
         for texture, *rest in mod_quads(parts[chunk]):
             key = (slot, chunk + 1 if after else chunk, min(texture, len(sets) - 1))
             if key not in atlas_index:
-                atlas_index[key] = len(atlases)
-                atlases.append(sets[key[2]])
+                # The same picture in several sets (the results' digit font is in nine) is kept once.
+                same = atlas_content.get(sets[key[2]][2])
+                if same is None:
+                    same = atlas_content[sets[key[2]][2]] = len(atlases)
+                    atlases.append(sets[key[2]])
+                atlas_index[key] = same
             quads.append((atlas_index[key], *rest))
         groups.append((first, len(quads) - first))
         if args.dump:
@@ -580,6 +594,30 @@ def main():
     signed = lambda a: elf.byte(a) - 256 if elf.byte(a) > 127 else elf.byte(a)
     lines.append("static const signed char shop_item_max_held[8] = {" + ",".join(str(signed(ITEM_MAX_HELD + k)) for k in range(8)) + "};")
     lines.append("static const signed char shop_item_max_buys[8] = {" + ",".join(str(signed(ITEM_MAX_BUYS + k)) for k in range(8)) + "};")
+    # The results' grading (CUIDResult, docs/GAME_FLOW.md "Mission Clear"): per mission 1-20 and difficulty 0-4 (Easy,
+    # Normal, Hard, Very Hard, Dante Must Die), Dante's: each row's four thresholds S, A, B, C (time as h*10000 + m*100 +
+    # s, under them; orbs and style over; damage and items under), the overall average's four, the bonus by overall rank
+    # S..D, and the boss bonus with its flag (the mission row's first byte).
+    lines.append("typedef struct { int row[5][4]; float average[4]; int bonus[5], boss_bonus; } ResultGrade;")
+    grade = lambda m, d: RESULT_GRADES + m * 0x298 + d * 0x84
+    import struct as _s
+    fbits = lambda a: _s.unpack("<f", _s.pack("<I", elf.word(a)))[0]
+    sword = lambda a: elf.word(a) - (1 << 32) if elf.word(a) >= 1 << 31 else elf.word(a)
+    cells = []
+    for m in range(1, 21):
+        for d in range(5):
+            g = grade(m, d)
+            rows = ",".join("{" + ",".join(str(sword(g + 0x10 + 16 * r + 4 * k)) for k in range(4)) + "}" for r in range(5))
+            avg = ",".join(f"{fbits(g + 0x60 + 4 * k):.4f}f" for k in range(4))
+            bonus = ",".join(str(sword(g + 0x70 + 4 * k)) for k in range(5))
+            cells.append(f"{{{{{rows}}},{{{avg}}},{{{bonus}}},{sword(g + 0x84)}}}")
+    lines.append("static const ResultGrade result_grades[20][5] = {" + ",".join(
+        "{" + ",".join(cells[m * 5:m * 5 + 5]) + "}" for m in range(20)) + "};")
+    lines.append("static const unsigned char result_boss_flag[20] = {" + ",".join(str(elf.byte(grade(m, 0))) for m in range(1, 21)) + "};")
+    lines.append("static const float result_digit_uv[10][2] = {" + ",".join(
+        f"{{{fbits(RESULT_DIGIT_UV + 8 * k):.5f}f,{fbits(RESULT_DIGIT_UV + 8 * k + 4):.5f}f}}" for k in range(10)) + "};")
+    lines.append("static const float result_rank_uv[6][2] = {" + ",".join(
+        f"{{{fbits(RESULT_RANK_UV + 8 * k):.5f}f,{fbits(RESULT_RANK_UV + 8 * k + 4):.5f}f}}" for k in range(6)) + "};")
     if glyphs:
         lines += [f"#define MENU_GLYPH_ATLAS {glyph_atlas}", f"#define MENU_GLYPH_SIZE {GLYPH_SIZE}", f"#define MENU_GLYPH_CELL {cell_h}",
                   "typedef struct { unsigned short u0, v0, u1, v1; float advance, left; } MenuGlyph;",

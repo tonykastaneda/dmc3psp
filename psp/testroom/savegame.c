@@ -12,7 +12,8 @@
 #include "savegame.h"
 
 SaveGame savegame;
-_Static_assert(sizeof(SaveGame) == 80, "The save format must retain its original size");
+_Static_assert(sizeof(SaveGame) == 128, "The save is 128 bytes (version 2); a version 1 save's 80 still load");
+_Static_assert(__builtin_offsetof(SaveGame, rank) == SAVEGAME_V1_SIZE, "Version 2 only adds after version 1's bytes");
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
 int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
 void *savegame_draw_buffer;   /* the draw buffer after the dialog's last flip, for callers that track it */
@@ -99,6 +100,16 @@ void savegame_record_clear(int mission, int difficulty, unsigned int equipment) 
     savegame.got |= equipment;
     savegame.last_mission = (unsigned char)(mission < SAVEGAME_STORY_MISSIONS ? mission + 1 : mission);
     savegame.last_difficulty = (unsigned char)(difficulty & 1);
+}
+
+int savegame_best_rank(int mission, int difficulty) {
+    if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS) return -1;
+    return (int)savegame.rank[difficulty & 1][mission - 1] - 1;
+}
+
+void savegame_record_rank(int mission, int difficulty, int rank) {
+    if (mission < 1 || mission > SAVEGAME_STORY_MISSIONS || rank < 0 || rank > 5) return;
+    if (rank + 1 > savegame.rank[difficulty & 1][mission - 1]) savegame.rank[difficulty & 1][mission - 1] = (unsigned char)(rank + 1);
 }
 
 void savegame_play_tick(float seconds) {
@@ -201,7 +212,11 @@ int savegame_load_dialog(void) {
     dialog_common(&p, savegame_auto ? PSP_UTILITY_SAVEDATA_AUTOLOAD : PSP_UTILITY_SAVEDATA_LISTLOAD);
     memset(&io_buffer, 0, sizeof io_buffer);
     if (run_dialog(&p) != 0) return 0;
-    if (memcmp(io_buffer.magic, "D3PS", 4) || io_buffer.version != SAVEGAME_VERSION) return 0;
+    if (memcmp(io_buffer.magic, "D3PS", 4) || (io_buffer.version != SAVEGAME_VERSION && io_buffer.version != 1u)) return 0;
+    if (io_buffer.version == 1u) {   /* its 80 bytes read; what version 2 adds starts empty */
+        memset((unsigned char *)&io_buffer + SAVEGAME_V1_SIZE, 0, sizeof io_buffer - SAVEGAME_V1_SIZE);
+        io_buffer.version = SAVEGAME_VERSION;
+    }
     savegame = io_buffer;
     return 1;
 }

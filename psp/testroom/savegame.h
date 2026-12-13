@@ -20,8 +20,14 @@ typedef struct {
     unsigned char gun_upgrades[5], has_progress;  /* occupies former reserved bytes */
     unsigned char adjudicators[2];  /* the combat adjudicators beaten, bit n for the one holding fragment n (old saves: 0) */
     unsigned char reserved[4];
+    /* Version 2: each mission's best result rank + 1 (0 none, 1 D .. 5 S, 6 every row and the whole S: CUIDResult's
+     * stored rank, FUN_003654f0), per difficulty. The game keeps the played mission's in its session (+0x75 + mission,
+     * only ever raised); the port's Mission Select has a row per difficulty, so a set for each. */
+    unsigned char rank[2][20];
+    unsigned char reserved2[8];
 } SaveGame;
-#define SAVEGAME_VERSION 1u
+#define SAVEGAME_VERSION 2u
+#define SAVEGAME_V1_SIZE 80   /* a version 1 save: everything before rank[] (it loads, with no ranks) */
 #define SAVEGAME_STORY_MISSIONS 20
 
 /* The save in memory, kept up to date by the game (mission clears, purchases, the Palace) and written when the
@@ -39,5 +45,7 @@ int savegame_missions_cleared(void);        /* missions cleared on any difficult
 unsigned int savegame_available_missions(int difficulty);
 void savegame_record_clear(int mission, int difficulty, unsigned int equipment);
 void savegame_play_tick(float seconds);     /* play time, counted while a mission runs unpaused */
+int savegame_best_rank(int mission, int difficulty);   /* -1 none, else 0 D .. 4 S, 5 all S */
+void savegame_record_rank(int mission, int difficulty, int rank);   /* kept if higher (FUN_003620d0) */
 
 #endif

@@ -918,9 +918,9 @@ static void combat_style_blow(const Combat *c) {
     int bank = c->script >= 0 ? atoi(script_data[c->script].key) : -1;
     if (bank >= 0 && bank < 34 && c->attack_record >= 0 && c->attack_record < dante_damage_banks[bank].count) {
         const DanteDamageRecord *r = &dante_damage[dante_damage_banks[bank].first + c->attack_record];
-        style_blow(bank * 64 + c->attack_record, r->style, r->style_window);
+        style_blow(bank * 64 + c->attack_record, r->style, r->style_window, r->damage);
     } else {
-        style_blow(100000 + c->move, d->hit_kind == HIT_LIGHT ? 150.0f : 200.0f, 300.0f);
+        style_blow(100000 + c->move, d->hit_kind == HIT_LIGHT ? 150.0f : 200.0f, 300.0f, 0.0f);   /* no record: no weight */
     }
 }
 

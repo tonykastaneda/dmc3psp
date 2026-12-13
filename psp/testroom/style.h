@@ -10,8 +10,9 @@ void style_reset(void);
 /* Each frame of play: the drain and the windows' clocks, `frames` at 60 a second. */
 void style_update(float frames);
 /* A blow landed: its record `id` (any number unique to the record), points and repeat window in frames
- * (FUN_00340b70: counted once per move, pending until the move ends). */
-void style_blow(int id, float points, float window);
+ * (FUN_00340b70: counted once per move, pending until the move ends), and its record's damage (+4), which the
+ * results' style figure weighs it by (FUN_00340fd0, result.h). */
+void style_blow(int id, float points, float window, float damage);
 /* A move ended or another started: its blows' windows start (FUN_00341470). */
 void style_move_done(void);
 /* A one-off action's points (FUN_00340dc0: a taunt, an evade), its window starting now. */

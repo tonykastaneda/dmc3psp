@@ -44,7 +44,7 @@ typedef struct {
 } Bank;
 #define ROOM_IDS 180
 static const char *const bank_files[SFX_BANKS] = {"SFX_SYS.BIN", "SFX_DANTE.BIN", "SFX_W0.BIN", "SFX_W1.BIN",
-    "SFX_W2.BIN", "SFX_W3.BIN", "SFX_W4.BIN", "SFX_W5.BIN", "SFX_W6.BIN", "SFX_W7.BIN", "SFX_W8.BIN", "SFX_W9.BIN"};
+    "SFX_W2.BIN", "SFX_W3.BIN", "SFX_W4.BIN", "SFX_W5.BIN", "SFX_W6.BIN", "SFX_W7.BIN", "SFX_W8.BIN", "SFX_W9.BIN", "SFX_RESULT.BIN"};
 enum { BANK_ROOM = SFX_BANKS, BANK_ENEMY, BANK_COUNT = BANK_ENEMY + SFX_ENEMY_BANKS };
 static Bank banks[BANK_COUNT];
 static signed char enemy_bank_state[SFX_ENEMY_BANKS];   /* 0 unopened, 1 ready, -1 unavailable */

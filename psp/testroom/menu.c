@@ -9,10 +9,12 @@
 
 #include <malloc.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "menu_runtime.h"
+#include "result.h"
 #include "sfx.h"
 #include "bloody_palace.h"
 
@@ -553,36 +555,302 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
 void menu_run(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame) { flow(choice, SCREEN_TITLE, pad, after_frame); }
 
 void menu_run_from_mission_select(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame) { flow(choice, SCREEN_MISSIONS, pad, after_frame); }
+void menu_run_from_briefing(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame) { flow(choice, SCREEN_BRIEFING, pad, after_frame); }
 
-void menu_mission_clear(MenuPad pad, MenuAfterFrame after_frame) {
+/* ---- The Mission Clear results (CUIDResult, docs/GAME_FLOW.md "Mission Clear"): GDATA 1665's 14 models over Dante's
+ * picture (IMG_RESULT), stepped as FUN_00361fd0's phases do. Colours are the PS2's (0x80 the texture as it is). */
+#define RM_MODELS 14
+#define RM_OBJECTS 8
+typedef struct { int target, n, digit[7]; } RCounter;   /* FUN_00365b70's: n digits, most significant first, -1 blank */
+typedef struct { int cur, tick, pos, mode; } RCount;      /* FUN_00365790 / 003657e0's state (+0x5d38 .. +0x5d34) */
+static struct {
+    unsigned char shown[RM_MODELS][RM_OBJECTS];
+    short color[RM_MODELS][RM_OBJECTS];      /* PS2 levels: 0x80 normal */
+    float du[RM_MODELS][RM_OBJECTS], dv[RM_MODELS][RM_OBJECTS];
+    float scale13, dx13, dy13;
+    int alpha13, band;
+} rs;
+
+/* FUN_00365b70 (places -1: every significant one) and FUN_00365b80 (only the `places` lowest). */
+static void rcounter_set(RCounter *c, int value, int five, int places) {
+    int i, len, p;
+    if (value > 9999999) value = 9999999;
+    c->n = five ? 5 : 7;
+    c->target = value;
+    for (i = 0; i < 7; ++i) c->digit[i] = -1;
+    c->digit[c->n - 1] = value % 10;
+    for (len = 1, p = 10; len < 7 && value >= p; ++len) p *= 10;
+    if (places >= 0) len = places;
+    for (i = 1, p = 10; i < len && i < c->n; ++i, p *= 10) c->digit[c->n - 1 - i] = value % (p * 10) / p;
+}
+static void rcount_start(RCount *k, const RCounter *c) { k->cur = 0; k->tick = 0; k->pos = c->n; k->mode = 0; }
+/* FUN_003657e0: from the units up, each place spins 0-9 and back, then counts to its digit; 1 when done. */
+static int rcount_step(RCount *k, const RCounter *c) {
+    int place = 1, i;
+    if (!c->target || k->pos < 1 || c->digit[k->pos - 1] == -1) return 1;
+    for (i = 0; i < c->n - k->pos; ++i) place *= 10;
+    if (!k->mode) {
+        if (k->tick < 9) { ++k->tick; k->cur += place; }
+        else { k->mode = 1; k->tick = 0; k->cur -= 9 * place; }
+        return 0;
+    }
+    if (k->tick < c->digit[k->pos - 1]) { ++k->tick; k->cur += place; }
+    else { k->tick = 0; --k->pos; k->mode = 0; }
+    if (k->cur >= c->target) { k->cur = c->target; return 1; }
+    return 0;
+}
+/* FUN_00364f10 / 00364fe0: a counter's digits onto a model's objects (a blank one hidden). */
+static void rdigits(int model, const RCounter *c) {
+    int i;
+    for (i = 0; i < c->n; ++i) {
+        rs.shown[model][i] = c->digit[i] >= 0;
+        if (c->digit[i] >= 0) { rs.du[model][i] = result_digit_uv[c->digit[i]][0]; rs.dv[model][i] = result_digit_uv[c->digit[i]][1]; }
+    }
+}
+/* FUN_00365a90: the time's six digits are the counter's last six, a blank one showing 0. */
+static void rtime(const RCounter *c) {
+    int i;
+    for (i = 0; i < 6; ++i) {
+        int d = c->digit[i + 1] < 0 ? 0 : c->digit[i + 1];
+        rs.du[1][i] = result_digit_uv[d][0]; rs.dv[1][i] = result_digit_uv[d][1];
+    }
+}
+static void rshow_all(int model, int on) { int i; for (i = 0; i < RM_OBJECTS; ++i) rs.shown[model][i] = (unsigned char)on; }
+
+static void rquad(int model, int object, float dx, float dy, float scale, int alpha) {
+    const Quad *q = group_quad(GROUP_RESULT_0 + model, object);
+    int c = rs.color[model][object], level = c * 2 > 255 ? 255 : c * 2;
+    float cx = (q->x0 + q->x1) * 0.5f + dx, cy = (q->y0 + q->y1) * 0.5f + dy, hw = (q->x1 - q->x0) * 0.5f * scale, hh = (q->y1 - q->y0) * 0.5f * scale;
+    float u = rs.du[model][object], v = rs.dv[model][object];
+    unsigned int a = (unsigned int)(alpha * 2 > 255 ? 255 : alpha * 2) << 24;
+    bind_atlas(q->atlas);
+    unit_quad(q->u0 + u, q->v0 + v, q->u1 + u, q->v1 + v, cx - hw, cy - hh, cx + hw, cy + hh, a | (unsigned int)level * 0x10101u, 0);
+    if (c > 0x80) {   /* past the texture's own colour (the PS2 doubles it): the rest added */
+        unsigned int extra = (unsigned int)((c - 0x80) * 2 > 255 ? 255 : (c - 0x80) * 2);
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffffu);
+        unit_quad(q->u0 + u, q->v0 + v, q->u1 + u, q->v1 + v, cx - hw, cy - hh, cx + hw, cy + hh, (extra * (alpha * 2 > 255 ? 255u : (unsigned int)alpha * 2u) / 255u) << 24 | 0xffffffu, 0);
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    }
+}
+
+static void result_draw(float fade) {
+    /* The 4:3 layout on the wide screen: the rows keep to the picture's left (it's anchored there), the rank and
+     * bonuses move right as far, the band spans, the choices stay in the middle. */
+    static const signed char side[RM_MODELS] = {-1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 0, 0, 1};
+    const float edge = (float)SCR_W / UNIT / 2.0f - 256.0f;
+    float spread = layout_spread, dx = layout_dx;
+    int m, o;
+    sceGuStart(GU_DIRECT, list);
+    sceGuClearColor(0xff000000);
+    sceGuClear(GU_COLOR_BUFFER_BIT);
+    begin_2d();
+    draw_image(IMG_RESULT);
+    layout_spread = 1.0f;
+    for (m = 0; m < RM_MODELS; ++m) {
+        const Group *g = (const Group *)at(header->group_table) + GROUP_RESULT_0 + m;
+        layout_dx = side[m] * edge;
+        for (o = 0; o < (int)g->count && o < RM_OBJECTS; ++o) {
+            if (!rs.shown[m][o]) continue;
+            if (m == 11) {   /* the band, across the screen, fading up from black */
+                const Quad *q = group_quad(GROUP_RESULT_0 + 11, 0);
+                int level = rs.band * 2 > 255 ? 255 : rs.band * 2;
+                bind_atlas(q->atlas);
+                span_quad(q->u0, q->v0, q->u1, q->v1, q->y0, q->y1, 0xff000000u | (unsigned int)level * 0x10101u);
+            } else if (m == 13) rquad(m, o, rs.dx13, rs.dy13, rs.scale13, rs.alpha13);
+            else rquad(m, o, 0.0f, 0.0f, 1.0f, 0x80);
+        }
+    }
+    layout_spread = spread;
+    layout_dx = dx;
+    fade_overlay(fade);
+    end_2d();
+    sceGuFinish();
+    sceGuSync(0, 0);
+}
+
+int menu_result(const ResultSheet *sheet, int flags, MenuPad pad, MenuAfterFrame after_frame) {
     static SceCtrlData data;
+    RCounter row[RESULT_ROWS], bonus, boss, show;
+    RCount count;
     unsigned int held = 0xffffffffu;
-    int frame = 0, fade = FADE_FRAMES, leaving = 0;
+    int frame = 0, fade = FADE_FRAMES, phase = 1, sub = 0, step = 0, choice = 2, out = -1, r;
+    int letter = 4 - sheet->overall, color = 0x80, only_next = flags & MENU_RESULT_ONLY_NEXT;
+    float wait = 60.0f, pulse = 0.0f;   /* FUN_00362880: 60 frames once the screen is up */
+    memset(&rs, 0, sizeof rs);
+    for (r = 0; r < RM_MODELS * RM_OBJECTS; ++r) rs.color[r / RM_OBJECTS][r % RM_OBJECTS] = 0x80;
+    rs.scale13 = 1.0f;
+    rshow_all(0, 1);   /* FUN_003620d0: the heading and the rows' names */
+    for (r = 0; r < RESULT_ROWS; ++r) {
+        rcounter_set(&row[r], sheet->value[r], 0, -1);
+        rs.du[6][r] = result_rank_uv[sheet->rank[r]][0]; rs.dv[6][r] = result_rank_uv[sheet->rank[r]][1];
+    }
+    rcounter_set(&bonus, sheet->bonus, 1, -1);
+    rcounter_set(&boss, sheet->boss_bonus, 1, -1);
+    memset(&count, 0, sizeof count);
+    if (flags & MENU_RESULT_RESUME) {   /* back from Save (FUN_003087a0): all of it up, at the choices */
+        rtime(&row[0]);
+        rshow_all(1, 1);
+        for (r = 1; r < RESULT_ROWS; ++r) rdigits(r + 1, &row[r]);
+        for (r = 0; r < RESULT_ROWS; ++r) rs.shown[6][r] = 1;
+        rshow_all(7, 1);
+        if (!sheet->has_boss_bonus) rs.shown[7][3] = rs.shown[7][4] = 0;
+        rs.shown[10][letter] = 1;
+        rdigits(8, &bonus);
+        if (sheet->has_boss_bonus) rdigits(9, &boss);
+        rs.shown[11][0] = 1; rs.band = 0x80;
+        if (only_next) rs.shown[12][2] = 1; else rshow_all(12, 1);
+        phase = 7;
+    }
     for (;;) {
         unsigned int now, pressed;
+        int skip;
         if (pad) now = pad(frame);
         else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
         pressed = now & ~held;
         held = now;
-        if (!leaving && fade == 0 && (pressed & PSP_CTRL_CROSS)) { leaving = 1; sfx_play(3, 0.0f, 1.0f); }
-        if (leaving) { if (++fade >= FADE_FRAMES) break; }
+        skip = (pressed & PSP_CTRL_CROSS) != 0 && fade == 0;
+        if (out >= 0) { if (++fade >= 30) break; }   /* the choice made: 30 frames out (FUN_003649e0) */
         else if (fade > 0) --fade;
-        sceGuStart(GU_DIRECT, list);
-        sceGuClearColor(0xff000000);
-        sceGuClear(GU_COLOR_BUFFER_BIT);
-        begin_2d();
-        draw_image(IMG_CLEAR);
-        draw_quad(GROUP_CLEAR_TEXT, 0, BRIGHT);
-        draw_quad(GROUP_CLEAR_TEXT, 1, BRIGHT);
-        fade_overlay((float)fade / (float)FADE_FRAMES);
-        end_2d();
-        sceGuFinish();
-        sceGuSync(0, 0);
+        if (out < 0 && fade == 0) switch (phase) {
+        case 1:
+            if ((wait -= 1.0f) < 0.0f) { phase = 2; sub = 1; step = 0; }
+            break;
+        case 2:   /* FUN_003628f0: each row counts up, then its rank lands */
+            if (skip && sub < 6) sub = 6;
+            if (sub >= 1 && sub <= 5) {
+                RCounter *c = &row[sub - 1];
+                int model = sub;
+                if (step == 0) {
+                    step = 1;
+                    if (sub == 1) rshow_all(1, 1);
+                    rcount_start(&count, c);
+                    rcounter_set(&show, 0, 0, -1);
+                    if (sub == 1) rtime(&show); else rdigits(model, &show);
+                } else if (step == 1) {
+                    if (!rcount_step(&count, c)) {
+                        if (sub == 1) { rcounter_set(&show, count.cur, 0, -1); rtime(&show); }
+                        else { rcounter_set(&show, count.cur, 0, c->n - count.pos + 1); rdigits(model, &show); }
+                    } else {
+                        if (sub == 1) rtime(c); else rdigits(model, c);
+                        step = 2; wait = 30.0f;
+                    }
+                    if (frame & 1) sfx_play_bank(SFX_BANK_RESULT, 0x1f, 0.0f, 1.0f);
+                } else if (step == 2) {
+                    if ((wait -= 1.0f) < 0.0f) {
+                        step = 3; wait = 20.0f; color = 0xff;
+                        rs.shown[6][sub - 1] = 1; rs.color[6][sub - 1] = (short)color;
+                        sfx_play_bank(SFX_BANK_RESULT, 0x20, 0.0f, 1.0f);
+                    }
+                } else if (step == 3) {
+                    if ((wait -= 1.0f) < 0.0f) {
+                        if (color < 0x81) step = 4;
+                        else color = color - 8 < 0x80 ? 0x80 : color - 8;
+                    }
+                    rs.color[6][sub - 1] = (short)color;
+                } else { ++sub; step = 0; }
+            } else if (sub == 6) {   /* everything at once */
+                rtime(&row[0]);
+                rshow_all(1, 1);
+                for (r = 1; r < RESULT_ROWS; ++r) rdigits(r + 1, &row[r]);
+                for (r = 0; r < RESULT_ROWS; ++r) { rs.shown[6][r] = 1; rs.color[6][r] = 0x80; }
+                if (skip) sfx_play_bank(SFX_BANK_RESULT, 0x20, 0.0f, 1.0f);
+                sub = 7; wait = 20.0f;
+            } else if ((wait -= 1.0f) < 0.0f || skip) { phase = 3; sub = 0; }
+            break;
+        case 3:   /* FUN_00363860: Devil Hunter Rank, its letter dropping in */
+            if (skip) { phase = 5; break; }
+            if (sub == 0) { rs.shown[7][0] = 1; sfx_play_bank(SFX_BANK_RESULT, 0x21, 0.0f, 1.0f); wait = 60.0f; sub = 1; }
+            else if (sub == 1) { if ((wait -= 1.0f) < 0.0f) sub = 2; }
+            else if (sub == 2 || sub == 3) {
+                if (sub == 2) {
+                    rs.shown[13][letter] = 1; rs.scale13 = 10.0f; rs.alpha13 = 0; color = 0xff;
+                    wait = 30.0f; sub = 3;
+                }
+                if ((wait -= 1.0f) < 0.0f) {
+                    if (color < 0x81) { color = 0x80; rs.scale13 = 1.0f; rs.alpha13 = 0x80; sub = 4; }
+                    else {
+                        color = color - 4 < 0x80 ? 0x80 : color - 4;
+                        rs.scale13 = rs.scale13 - 1.0f / 3.0f < 1.0f ? 1.0f : rs.scale13 - 1.0f / 3.0f;
+                        rs.alpha13 = rs.alpha13 + 4 > 0x80 ? 0x80 : rs.alpha13 + 4;
+                    }
+                }
+                rs.color[13][letter] = (short)color;
+            } else if (sub == 4) {
+                rs.shown[10][letter] = 1; rs.color[10][letter] = 0x80; rs.color[13][letter] = 0x80;
+                sfx_play_bank(SFX_BANK_RESULT, 0x24, 0.0f, 1.0f);
+                wait = 10.0f; sub = 5;
+            } else if (sub == 5) {   /* a shake of -5..4 units for 10 frames */
+                if ((wait -= 1.0f) < 0.0f) { rs.dx13 = rs.dy13 = 0.0f; sub = 6; }
+                else { rs.dx13 = (float)(rand() % 10) - 5.0f; rs.dy13 = (float)(rand() % 10) - 5.0f; }
+            } else { phase = 4; sub = 0; }
+            break;
+        case 4:   /* FUN_00364040: the bonuses count up */
+            if (skip) { phase = 5; break; }
+            if (sub == 0) { rs.shown[7][1] = rs.shown[7][2] = 1; sfx_play_bank(SFX_BANK_RESULT, 0x21, 0.0f, 1.0f); wait = 20.0f; sub = 1; }
+            else if (sub == 1 || sub == 3) {
+                if ((wait -= 1.0f) < 0.0f) {
+                    RCounter *c = sub == 1 ? &bonus : &boss;
+                    rcount_start(&count, c);
+                    rcounter_set(&show, 0, 1, -1);
+                    rdigits(sub == 1 ? 8 : 9, &show);
+                    ++sub;
+                }
+            } else if (sub == 2 || sub == 4) {
+                RCounter *c = sub == 2 ? &bonus : &boss;
+                int model = sub == 2 ? 8 : 9;
+                if (!rcount_step(&count, c)) { rcounter_set(&show, count.cur, 1, c->n - count.pos + 1); rdigits(model, &show); }
+                else {
+                    rdigits(model, c);
+                    if (sub == 4 || !sheet->has_boss_bonus) sub = 5;
+                    else { rs.shown[7][3] = rs.shown[7][4] = 1; sfx_play_bank(SFX_BANK_RESULT, 0x21, 0.0f, 1.0f); wait = 20.0f; sub = 3; }
+                }
+                if (frame & 1) sfx_play_bank(SFX_BANK_RESULT, 0x1f, 0.0f, 1.0f);
+            } else { phase = 6; sub = 0; }
+            break;
+        case 5:   /* FUN_00364440: all of it, as it ends */
+            rshow_all(7, 1);
+            if (!sheet->has_boss_bonus) rs.shown[7][3] = rs.shown[7][4] = 0;
+            rshow_all(13, 0);
+            rs.shown[10][letter] = 1; rs.color[10][letter] = 0x80;
+            sfx_play_bank(SFX_BANK_RESULT, 0x24, 0.0f, 1.0f);
+            rdigits(8, &bonus);
+            if (sheet->has_boss_bonus) rdigits(9, &boss);
+            sfx_play_bank(SFX_BANK_RESULT, 0x21, 0.0f, 1.0f);
+            phase = 6; sub = 0;
+            break;
+        case 6:   /* FUN_003646d0: the band fades up, then the choices */
+            if (sub == 0) { rs.shown[11][0] = 1; rs.band = 0; wait = 60.0f; sub = 1; }
+            if (sub == 1) {
+                int up = rs.band >= 0x80;
+                if (!up) rs.band = rs.band + 8 > 0x80 ? 0x80 : rs.band + 8;
+                if ((wait -= 1.0f) < 0.0f && up) { sub = 2; wait = 60.0f; }
+            } else if (sub == 2) {
+                if (only_next) { rs.shown[12][2] = 1; } else rshow_all(12, 1);
+                rs.color[12][0] = rs.color[12][1] = 0x40; rs.color[12][2] = 0x80;
+                if ((wait -= 1.0f) < 0.0f || skip) { phase = 7; pulse = 0.0f; }
+            }
+            break;
+        case 7: {   /* FUN_003649e0: Save / Mission Select / Next, the chosen one pulsing */
+            int b, i;
+            if (!only_next) {
+                if (pressed & PSP_CTRL_RIGHT) { choice = choice < 2 ? choice + 1 : 0; sfx_play(2, 0.0f, 1.0f); pulse = 90.0f; }
+                if (pressed & PSP_CTRL_LEFT) { choice = choice < 1 ? 2 : choice - 1; sfx_play(2, 0.0f, 1.0f); pulse = 90.0f; }
+            }
+            if ((pulse += 3.0f) > 360.0f) pulse = 0.0f;
+            b = (int)((sinf(pulse / 360.0f * 6.283185f) + 1.0f) / 2.0f * 160.0f + 96.0f);
+            for (i = 0; i < 3; ++i) rs.color[12][i] = (short)(i == choice ? (b > 255 ? 255 : b) : 0x40);
+            if (pressed & PSP_CTRL_CROSS) { out = choice; sfx_play(4, 0.0f, 1.0f); }
+            break;
+        }
+        default: break;
+        }
+        result_draw(out >= 0 ? (float)fade / 30.0f : (float)fade / (float)FADE_FRAMES);
         if (after_frame) after_frame(frame);
         sceDisplayWaitVblankStart();
         menu_draw_buffer = sceGuSwapBuffers();
         ++frame;
     }
+    return out + 1;   /* FUN_003650a0: 1 Save, 2 Mission Select, 3 Next */
 }
 
 void menu_show_loading(void) {

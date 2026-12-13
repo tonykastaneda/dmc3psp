@@ -1,4 +1,5 @@
 #include "player.h"
+#include "result.h"
 #include "style.h"
 #include "camera.h"
 
@@ -138,8 +139,10 @@ int player_infinite_health;
 void player_take_damage(Player *player, float damage, float minimum) {
     if (damage > 0.0f) style_hit_taken();   /* FUN_002e83c0 -> FUN_00340f50 */
     if (!player_infinite_health) {
+        float before = player->health;
         player->health -= damage;
         if (player->health < 1.0f) player->health = minimum;
+        result_damage(before, player->health);   /* the session's +0x90: HP before less after (FUN_002e7f10) */
     }
 }
 

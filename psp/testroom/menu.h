@@ -34,7 +34,14 @@ void menu_run(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 /* From Quit the Mission: back to Mission Select, skipping the title. */
 void menu_run_from_mission_select(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 void menu_show_loading(void);         /* one frame of Now Loading */
-void menu_mission_clear(MenuPad pad, MenuAfterFrame after_frame);  /* until CROSS */
+/* Mission Select's next screen: the briefing (Mission Start) of choice->mission, as the results' Next goes. */
+void menu_run_from_briefing(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
+/* The Mission Clear results (CUIDResult), on their own frames: 1 Save, 2 Mission Select, 3 Next. Flags: ONLY_NEXT, Next
+ * alone (Mission 20's first clear, CUIDResult +0x5b62); RESUME, back from Save: everything up, at the choices. */
+#define MENU_RESULT_ONLY_NEXT 1
+#define MENU_RESULT_RESUME 2
+struct ResultSheet;
+int menu_result(const struct ResultSheet *sheet, int flags, MenuPad pad, MenuAfterFrame after_frame);
 extern void *menu_draw_buffer;        /* the buffer being drawn: main's, kept in step across menu frames */
 extern void *menu_draw_buffer;        /* the buffer being drawn: main's, kept in step across menu frames */
 

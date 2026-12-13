@@ -99,6 +99,7 @@ int testroom_frame;
 #include "shadow.h"
 #include "gameover.h"
 #include "savegame.h"
+#include "result.h"
 #include "credit.h"   /* DO NOT REMOVE: the owner's credit on the Options screen */
 
 PSP_MODULE_INFO("DMC3TestRoom", 0, 1, 0);
@@ -4161,6 +4162,7 @@ static void room_fx_load(int number) {
 }
 
 static void enter_room_at(int room, int start, int previous, Player *player, FollowCamera *camera) {
+    result_room_enter();   /* the session's copy of the style sums (FUN_0025b740) */
     room_entry_start = start;
     room_entry_previous = previous;
     gameover_reset();
@@ -4924,7 +4926,11 @@ walk_doors:
 }
 
 static void menu_clear_shot(int frame) {
-    if (frame == 30) capture_frame(menu_draw_buffer, "MENU_CLEAR.BMP");
+    /* The results screen as it goes: tests' MENU_RESULT_<frame>.BMP. */
+    static const int at[] = {60, 300, 700, 1000, 1400};
+    unsigned int k;
+    for (k = 0; k < sizeof at / sizeof at[0]; ++k)
+        if (frame == at[k]) { char name[40]; snprintf(name, sizeof name, "MENU_RESULT_%d.BMP", frame); capture_frame(menu_draw_buffer, name); }
 }
 
 /* Real-time cutscenes waiting to play (demo.c); the main loop plays them in turn, then starts the mission afresh. */
@@ -5133,6 +5139,7 @@ static int new_hook(MenuChoice *c) {
 
 static void start_mission(const MenuChoice *choice, Player *player, FollowCamera *camera) {
     gameover_reset();
+    result_mission_start();   /* the results' counters from zero */
     holy_water_clock = 0.0f; holy_water_fx = 0;
     bp_reset(choice->mission==BLOODY_PALACE_MISSION);
     enemy_set_attack_slot_limit(1);   /* Includes the Debug Room path, which skips enter_room. */
@@ -5672,7 +5679,9 @@ int main(int argc, char *argv[]) {
                     /* Status > Item (FUN_00427660 in SLUS_213.61): Vital Star S 3000 HP, L all of it, Devil Star 10000 of
                      * Devil Trigger (ten runes: all of it), Holy Water Dante's blast, back in the game. */
                     int item = pause_used_item();
+                    static const short item_cost[4] = {200, 400, 200, 400};   /* the session's +0x98 (FUN_00427660) */
                     if (shop_state.owned[item]) --shop_state.owned[item];
+                    if (item >= 0 && item < 4) result_item(item_cost[item]);
                     if (item == 0) player.health = fminf(player.health_max, player.health + 3000.0f);
                     else if (item == 1) player.health = player.health_max;
                     else if (item == 2) player.dt_energy = fminf(player.dt_max, player.dt_energy + 10.0f);
@@ -5720,9 +5729,11 @@ int main(int argc, char *argv[]) {
                 if (action == GAMEOVER_REBIRTH) {
                     float chest[3] = {player.x, player.y + 100.0f, player.z};
                     if (shop_state.owned[7]) --shop_state.owned[7];
+                    result_item(500);   /* a Yellow Orb's rebirth: +500 on the items row (FUN_00513c10) */
                     combat_revive(&combat, &player);
                     fx_explosion(chest);   /* the game's burst of light rays [stand-in] */
                 } else if (action == GAMEOVER_CONTINUE && mission_room != ROOM_NONE) {
+                    result_room_continue();   /* the style sums as the room was entered (FUN_0025b420) */
                     enter_room_at(mission_room, room_entry_start, room_entry_previous, &player, &camera);
                     combat_revive(&combat, &player);
                     if (cmp_campaign) ++cmp_continues;
@@ -5757,6 +5768,8 @@ int main(int argc, char *argv[]) {
                 dt *= TURBO_SPEED;
             }
             if (mission_mode && dt > 0.0f) savegame_play_tick(game_turbo ? dt / TURBO_SPEED : dt);   /* real seconds */
+            /* The results' clock (the session's +0x8c): play frames, not a cutscene's (PS2: 0 through Mission 2's opening). */
+            if (mission_mode && dt > 0.0f && !demo_active()) result_play_time(game_turbo ? dt / TURBO_SPEED : dt);
             player_step_scale = game_turbo ? TURBO_SPEED : 1.0f;
         }
         time += dt;
@@ -5911,7 +5924,7 @@ int main(int argc, char *argv[]) {
             {
                 PROF_MARK();
                 int cleared = demo_clear_due || mission_update(dt, options_gameplay_buttons(debug_pressed), &player, &camera) ||
-                              (cmp_force_clear && frames == cmp_force_clear);
+                              (cmp_force_clear && frames >= cmp_force_clear && (cmp_force_clear = 0, 1));   /* once, the first play frame at or past it */
                 PROF_END(0);
                 int m = mission_choice.mission;
                 demo_clear_due = 0;
@@ -5923,6 +5936,7 @@ int main(int argc, char *argv[]) {
                     if (mission_room != ROOM_NONE) queue_room_demo(m, room_number(mission_room), 1, &player);   /* its defeat first */
                     for (k = 0; k < 3 && mission_clear_demos[m][k] >= 0; ++k) queue_demo(mission_clear_demos[m][k]);
                     demo_queue_then = 1;
+                    if (!demo_queue_len) demo_clear_due = 1;   /* nothing to play (a test's "nodemo"): the clear screen next */
                     cleared = 0;
                 }
                 if (cleared) demo_clear_played = 0;
@@ -5954,19 +5968,43 @@ int main(int argc, char *argv[]) {
                 if (mission_choice.mission == 13) play_movie("MOVIES/D325.MOV");
                 if (mission_choice.mission == 19) play_movie("MOVIES/D328.MOV");
                 music_menu(130);   /* Result.adx: the results (0x82) */
-                if (m >= 1 && m <= SAVEGAME_STORY_MISSIONS && campaign_progression) {
-                    player_award_mission_clear(m);
-                    savegame_record_clear(m, mission_choice.difficulty, player_owned);
-                    sync_mission_unlocks();
-                    mission_choice.mission = savegame.last_mission;
-                }
-                menu_mission_clear(cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_clear_shot : NULL);
-                if(focus_cmp && cmp_stop_on_clear)cmp_frames=frames;
-                else {
-                    music_menu(129);
-                    menu_run_from_mission_select(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
-                    play_intro(mission_choice.mission);
-                    start_mission(&mission_choice, &player, &camera);
+                {
+                    /* The results (CSceneResult / CUIDResult, result.c and menu.c menu_result): graded by the game's
+                     * table for the mission and difficulty, the best rank kept, the bonus onto the orbs (FUN_00307f80
+                     * state 6, before the choices), then Save / Mission Select / Next. */
+                    ResultSheet sheet;
+                    int choice = 2, flags = 0, graded = m >= 1 && m <= SAVEGAME_STORY_MISSIONS;
+                    if (graded) {
+                        result_grade(m, mission_choice.difficulty, &sheet);
+                        if (m == 20 && savegame_best_rank(20, mission_choice.difficulty) < 0) flags |= MENU_RESULT_ONLY_NEXT;
+                        shop_state.red_orbs += sheet.bonus + sheet.boss_bonus;
+                        result_orbs(sheet.bonus + sheet.boss_bonus);
+                        if(focus_cmp){char path[320];FILE*f;path_in_game_dir(path,sizeof(path),"RESULT.TXT");if((f=fopen(path,"w"))){fprintf(f,"result m=%d d=%d frames %u values %d %d %d %d %d ranks %d %d %d %d %d overall %d stored %d bonus %d boss %d sum %.0f weight %.0f\n",m,mission_choice.difficulty,result_stats.frames,sheet.value[0],sheet.value[1],sheet.value[2],sheet.value[3],sheet.value[4],sheet.rank[0],sheet.rank[1],sheet.rank[2],sheet.rank[3],sheet.rank[4],sheet.overall,sheet.stored,sheet.bonus,sheet.boss_bonus,result_stats.style_sum,result_stats.style_weight);fclose(f);}}
+                    }
+                    if (graded && campaign_progression) {
+                        player_award_mission_clear(m);
+                        savegame_record_clear(m, mission_choice.difficulty, player_owned);
+                        savegame_record_rank(m, mission_choice.difficulty, sheet.stored);
+                        sync_mission_unlocks();
+                        mission_choice.mission = savegame.last_mission;
+                    }
+                    while (graded) {
+                        choice = menu_result(&sheet, flags, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_clear_shot : NULL);
+                        if (choice != 1) break;
+                        savegame_capture(&mission_choice);   /* Save: the dialog, then back to the choices (FUN_003087a0) */
+                        savegame_save_dialog();
+                        flags |= MENU_RESULT_RESUME;
+                    }
+                    if(focus_cmp && cmp_stop_on_clear)cmp_frames=frames;
+                    else {
+                        music_menu(129);
+                        if (choice == 3 && graded && m < SAVEGAME_STORY_MISSIONS)   /* Next: the next mission's briefing */
+                            menu_run_from_briefing(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
+                        else
+                            menu_run_from_mission_select(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
+                        play_intro(mission_choice.mission);
+                        start_mission(&mission_choice, &player, &camera);
+                    }
                 }
                 draw_buffer = menu_draw_buffer;
                 last_time = sceKernelGetSystemTimeLow();

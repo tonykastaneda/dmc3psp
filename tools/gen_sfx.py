@@ -40,7 +40,8 @@ import motion_scripts
 
 OUT_RATE = 44100
 # name: (dbsT, Head, samples) GDATA entries, or a PAC's entry (its 0, 1, 2). Their order is sfx.c's bank numbers.
-BANKS = (("SYS", (170, 169, 171)), ("DANTE", 173)) + tuple((f"W{w}", ("weapon", w)) for w in range(10))
+BANKS = (("SYS", (170, 169, 171)), ("DANTE", 173)) + tuple((f"W{w}", ("weapon", w)) for w in range(10)) + (
+    ("RESULT", 219),)   # the results screen's own (CSceneResult installs GDATA 219 as type 7: FUN_00307f80, 0x61832c)
 EVENT_TYPES = {0: 0, 1: 1}   # the game's sound type -> the port's bank
 WEAPON_TABLE, WEAPON_FILE, WEAPON_BANK = 209, 179, 2   # the port's bank of weapon w: WEAPON_BANK + w
 ENEMY_BASE_TABLE = 0x5AF430

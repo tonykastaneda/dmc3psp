@@ -1,5 +1,6 @@
 /* Dante's style meter, as the game's (style.h). */
 #include "style.h"
+#include "result.h"
 
 #define GAUGE_START 300.0f   /* 0x43960000 */
 #define GAUGE_TOP 700.0f     /* 0x442f0000: past it, the next rank */
@@ -79,11 +80,17 @@ static void add(float points) {
     }
 }
 
-void style_blow(int id, float points, float window) {
-    /* FUN_00340b70 via FUN_002e8aa0: points x 1 (x 2 when the caller asks: not for his blows) x the multiplier. */
-    if (!may_score(id)) return;
-    add(points * mult);
-    note(id, 1, window, 1);
+void style_blow(int id, float points, float window, float damage) {
+    /* FUN_00340b70 via FUN_002e8aa0: points x 1 (x 2 when the caller asks: not for his blows) x the multiplier. Then,
+     * scored or not, FUN_00340fd0 keeps the results' figure: weight += damage, and a scored blow's damage x (10 + 10
+     * x the rank it left) on the sum (measured on the PS2: Rebellion's 100 / 80 / 130 add their damage as weight,
+     * a repeat inside its window adds no sum). */
+    int scored = may_score(id);
+    if (scored) {
+        add(points * mult);
+        note(id, 1, window, 1);
+    }
+    result_style_blow(damage, scored, rank);
 }
 
 void style_move_done(void) {

@@ -1,4 +1,5 @@
 #include "orbs.h"
+#include "result.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -64,7 +65,7 @@ static void add_piece(float x, float y, float z, int size, int first) {
     if (i >= ORB_MAX) {
         /* No room: straight into the count. */
         if(sink_position && sink_collect && sink_position(at))sink_collect(orb_value[size]);
-        else if (counter) *counter += orb_value[size];
+        else if (counter) { *counter += orb_value[size]; result_orbs(orb_value[size]); }   /* the session's +0x94 too */
         return;
     }
     if (player_floor_fn) player_floor_fn(x, y, z, 0.0f, &ground);   /* the floor under the burst, for all of them */
@@ -120,7 +121,7 @@ void orbs_update(float dt, float px, float py, float pz) {
             int flash;
             if(to_sink)sink_collect(o->value);
             else {
-                if(counter)*counter+=o->value;
+                if(counter){*counter+=o->value;result_orbs(o->value);}   /* +0x1c and the mission's +0x94 (FUN_002f3750) */
                 since_collected=0;
             }
             nfx_kill(o->fx);
