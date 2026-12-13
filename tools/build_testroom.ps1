@@ -138,6 +138,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $UnlockHeader) -or
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\gen_unlocks.py"), $Iso.FullName, "--header", $UnlockHeader)
 }
 
+# Mission Select's Gallery: its pictures (GALLERY.BIN beside the EBOOT) and tables (tools/prepare_gallery.py).
+$GalleryHeader = Join-Path $Generated "gallery_runtime.h"
+if ($Regenerate -or -not (Test-Path -LiteralPath $GalleryHeader) -or -not (Test-Path -LiteralPath (Join-Path $Build "GALLERY.BIN")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_gallery.py")).LastWriteTime -gt (Get-Item -LiteralPath $GalleryHeader).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_gallery.py"), $Iso.FullName, "--output", (Join-Path $Build "GALLERY.BIN"), "--header", $GalleryHeader)
+}
+
 # The crystals' and combo statues' models and effects (tools/prepare_set_models.py).
 $SetModelsHeader = Join-Path $Generated "set_models_runtime.h"
 if ($Regenerate -or -not (Test-Path -LiteralPath $SetModelsHeader) -or

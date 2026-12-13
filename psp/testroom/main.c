@@ -2851,7 +2851,8 @@ static int cmp_campaign, cmp_campaign_menu_time, cmp_continues;
 static unsigned int menu_button(const char *name) {
     static const struct { const char *name; unsigned int button; } names[] = {
         {"cross", PSP_CTRL_CROSS}, {"circle", PSP_CTRL_CIRCLE}, {"square", PSP_CTRL_SQUARE}, {"up", PSP_CTRL_UP},
-        {"down", PSP_CTRL_DOWN}, {"left", PSP_CTRL_LEFT}, {"right", PSP_CTRL_RIGHT}, {"start", PSP_CTRL_START}, {"select", PSP_CTRL_SELECT}};
+        {"down", PSP_CTRL_DOWN}, {"left", PSP_CTRL_LEFT}, {"right", PSP_CTRL_RIGHT}, {"start", PSP_CTRL_START}, {"select", PSP_CTRL_SELECT},
+        {"l", PSP_CTRL_LTRIGGER}, {"r", PSP_CTRL_RTRIGGER}, {"triangle", PSP_CTRL_TRIANGLE}};
     unsigned int i;
     for (i = 0; i < sizeof(names) / sizeof(names[0]); ++i) if (!strcmp(names[i].name, name)) return names[i].button;
     return 0;
@@ -5156,6 +5157,9 @@ static void sync_mission_unlocks(void) {
         if (!campaign_progression || unlocks_mode_open(k)) open |= 1 << k;
     }
     if (!campaign_progression || unlocks_has(11)) open |= 1 << 6;   /* Bloody Palace: row 6, unlock bit 11 */
+    if (!campaign_progression || unlocks_has(9)) open |= 1 << 9;    /* Gallery: row 9, unlock bit 9 */
+    for (k = 0; k < 3; ++k) menu_unlock_more[k] = campaign_progression ? savegame.unlock[k + 1] : 0xffffffffu;
+    menu_movie_hook = play_movie;
     {   /* Total Ranking's: each mode's best ranks, the Secret Missions, the unlocks (FUN_004e8650) */
         signed char ranks[MODE_COUNT][20];
         int m;

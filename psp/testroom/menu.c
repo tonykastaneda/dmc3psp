@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "menu_runtime.h"
+#include "gallery_runtime.h"
 #include "result.h"
 #include "sfx.h"
 #include "bloody_palace.h"
@@ -401,9 +402,10 @@ static void sync_mission_rows(const MenuChoice *choice) {
 static int row_open(int r) {
     if (r <= ROW_PALACE) return modes_open >> r & 1;
     if (r == ROW_RANKING || r == ROW_DIGEST) return 1;
+    if (r == ROW_GALLERY) return modes_open >> 9 & 1;   /* unlock bit 9 */
     if (r == ROW_SAVE) return menu_save_hook != 0;
     if (r == ROW_LOAD) return menu_load_hook != 0;
-    return 0;   /* Gallery isn't in yet */
+    return 0;
 }
 static void draw_missions(const MenuChoice *c, int row) {
     static const signed char bars[SELECT_ROWS] = {0, 1, 2, 8, 3, 4, 9, 10, 5, 6, 7, 7};
@@ -640,6 +642,167 @@ static int digest_run(MenuPad pad, MenuAfterFrame after_frame, int *frame) {
     return chose;
 }
 
+/* ---- The Gallery (CUIDGallery, vtable 0x615b60: FUN_00520310 / 00520bd0 / 00520e40 / 00521780; art GDATA 2681, id
+ * 0x33f; tools/prepare_gallery.py): ten categories, five rows shown (25 units apart, the cursor's row bright), each
+ * its name on the list's lettering (its row byte, 32 pixels a row) or, locked, the locked row (FUN_00522030: a
+ * picture set open once any of its pictures' unlock bits is, a video by its own); its description under them
+ * (message 20100 + category, 20001 while locked). X: a picture set opens the viewer, a video plays (its movie table
+ * entry), a locked one buzzes; O / triangle leaves. The viewer: L / R through the set's pictures (an unlocked one's
+ * picture from GALLERY.BIN, a locked one dark), "No. n/count" at (408, 42), the L / R hints while there's one that
+ * way; O / triangle back to the list. */
+void (*menu_movie_hook)(const char *path);
+unsigned int menu_unlock_more[3];   /* 0x1d0de20 words 1-3 (main.c) */
+static int gallery_cursor, gallery_scroll;
+static int gallery_item_open(int table, int i) {
+    int bit = gallery_items[table][i].bit;
+    return bit >= 0 && bit < 128 && (bit >> 5 < 1 ? ranking_unlocks >> bit & 1u : menu_unlock_more[(bit >> 5) - 1] >> (bit & 31) & 1u);
+}
+static int gallery_open(int k) {
+    const GalleryCategory *c = &gallery_categories[k];
+    int i;
+    if (c->table < 0) return c->bit >= 0 && (ranking_unlocks >> c->bit & 1u);
+    for (i = 0; i < gallery_counts[c->table]; ++i) if (gallery_item_open(c->table, i)) return 1;
+    return 0;
+}
+static void draw_gallery_list(void) {
+    int i;
+    const Quad *bg = group_quad(GROUP_GALLERY_2, 0);
+    bind_atlas(bg->atlas);
+    span_quad(bg->u0, bg->v0, bg->u1, bg->v1, bg->y0, bg->y1, BRIGHT);
+    layout_spread = 1.0f;
+    layout_dx = 0.0f;
+    draw_quad(GROUP_GALLERY_0, 0, BRIGHT);   /* GALLERY (its bars, 1-3, are the cursor row's: their places aren't read) */
+    draw_quad(GROUP_GALLERY_1, 0, BRIGHT);
+    draw_quad(GROUP_GALLERY_1, 3, BRIGHT);
+    if (gallery_cursor - gallery_scroll > 0) draw_quad(GROUP_GALLERY_1, 1, BRIGHT);
+    if (gallery_cursor - gallery_scroll + 4 < 9) draw_quad(GROUP_GALLERY_1, 2, BRIGHT);
+    for (i = 0; i < 5; ++i) {
+        int k = gallery_cursor - gallery_scroll + i;
+        unsigned int color = i == gallery_scroll ? BRIGHT : DIM;
+        const Quad *q;
+        float dy = -25.0f * (float)i, dv;
+        if (k < 0 || k > 9) continue;
+        if (!gallery_open(k)) { draw_quad_offset(GROUP_GALLERY_3, 1, color, 0.0f, dy, 0); continue; }
+        q = group_quad(GROUP_GALLERY_3, k < 8 ? 0 : 2);
+        bind_atlas(q->atlas);
+        dv = (float)gallery_categories[k].row * 32.0f / texture_h;
+        unit_quad(q->u0, q->v0 + dv, q->u1, q->v1 + dv, q->x0, q->y0 + dy, q->x1, q->y1 + dy, color, 0);
+    }
+    layout_spread = SPREAD;
+    {
+        const char *text = gallery_open(gallery_cursor) ? gallery_text[2 + gallery_cursor] : gallery_text[1];
+        float y = SCR_H / 2.0f + 75.0f * UNIT;
+        char line[96];
+        while (*text) {
+            int n = 0;
+            while (text[n] && text[n] != '\n' && n < 95) { line[n] = text[n]; ++n; }
+            line[n] = 0;
+            menu_font_draw(SCR_W / 2.0f - 190.0f * UNIT, y, 16.0f, line, BRIGHT);
+            y += 18.0f;
+            text += n;
+            if (*text == '\n') ++text;
+        }
+    }
+    menu_font_draw(SCR_W - 16.0f - menu_font_width(16.0f, "X : Confirm   O : Exit"), SCR_H - 22.0f, 16.0f, "X : Confirm   O : Exit", BRIGHT);
+}
+/* One picture of GALLERY.BIN, read as it's shown (each 512 x 512 T8, a quarter of a megabyte). */
+typedef struct { unsigned int width, height, palette, pixels; float u0, v0, u1, v1, x0, y0, x1, y1; } GalleryPicture;
+static unsigned char *gallery_pixels, *gallery_palette;
+static GalleryPicture gallery_shown;
+static int gallery_loaded = -1;
+static int gallery_load(int index) {
+    char path[300];
+    char *slash;
+    SceUID fd;
+    int ok = 0;
+    if (index == gallery_loaded) return gallery_pixels != 0;
+    snprintf(path, sizeof path, "%s", menu_path);
+    slash = strrchr(path, '/');
+    snprintf(slash ? slash + 1 : path, sizeof path - (size_t)(slash ? slash + 1 - path : 0), "GALLERY.BIN");
+    fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+    if (fd < 0) return 0;
+    sceIoLseek(fd, 8 + 48 * index, PSP_SEEK_SET);
+    if (sceIoRead(fd, &gallery_shown, sizeof gallery_shown) == (int)sizeof gallery_shown && gallery_shown.width <= 512 && gallery_shown.height <= 512) {
+        unsigned int bytes = gallery_shown.width * gallery_shown.height;
+        if (!gallery_pixels) gallery_pixels = memalign(16, 512 * 512);
+        if (!gallery_palette) gallery_palette = memalign(16, 1024);
+        ok = gallery_pixels && gallery_palette;
+        ok = ok && sceIoLseek(fd, gallery_shown.palette, PSP_SEEK_SET) >= 0 && sceIoRead(fd, gallery_palette, 1024) == 1024;
+        ok = ok && sceIoLseek(fd, gallery_shown.pixels, PSP_SEEK_SET) >= 0 && sceIoRead(fd, gallery_pixels, bytes) == (int)bytes;
+        if (ok) { sceKernelDcacheWritebackRange(gallery_pixels, bytes); sceKernelDcacheWritebackRange(gallery_palette, 1024); }
+    }
+    sceIoClose(fd);
+    gallery_loaded = ok ? index : -1;
+    return ok;
+}
+static void draw_gallery_picture(int table, int i) {
+    char text[32];
+    if (gallery_item_open(table, i) && gallery_load(gallery_items[table][i].picture)) {
+        GalleryPicture *p = &gallery_shown;
+        texture_w = (float)p->width; texture_h = (float)p->height;
+        sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+        sceGuClutLoad(256 / 8, gallery_palette);
+        sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+        sceGuTexImage(0, (int)p->width, (int)p->height, (int)p->width, gallery_pixels);
+        sceGuTexFlush();
+        layout_spread = 1.0f;
+        layout_dx = 0.0f;
+        unit_quad(p->u0, p->v0, p->u1, p->v1, p->x0, p->y0, p->x1, p->y1, BRIGHT, 0);
+        layout_spread = SPREAD;
+    }
+    snprintf(text, sizeof text, gallery_text[0], i + 1, gallery_counts[table]);
+    menu_font_draw(408.0f * SCR_W / 640.0f, 42.0f * SCR_H / 448.0f, 16.0f, text, BRIGHT);
+    if (i > 0) menu_font_draw(24.0f * SCR_W / 640.0f, 32.0f * SCR_H / 448.0f, 16.0f, "L", BRIGHT);   /* messages 0x3101 / 0x3102 */
+    if (i < gallery_counts[table] - 1) menu_font_draw(448.0f * SCR_W / 640.0f, 32.0f * SCR_H / 448.0f, 16.0f, "R", BRIGHT);
+}
+static int gallery_run(MenuPad pad, MenuAfterFrame after_frame, int frame) {
+    static SceCtrlData data;
+    unsigned int held = 0xffffffffu;
+    int viewing = -1, picture = 0;
+    for (;;) {
+        unsigned int now, pressed;
+        if (pad) now = pad(frame);
+        else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
+        pressed = now & ~held;
+        held = now;
+        if (viewing >= 0) {
+            int t = gallery_categories[viewing].table;
+            if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { sfx_play(3, 0.0f, 1.0f); viewing = -1; }
+            else if ((pressed & PSP_CTRL_RTRIGGER) && picture < gallery_counts[t] - 1) { ++picture; sfx_play(2, 0.0f, 1.0f); }
+            else if ((pressed & PSP_CTRL_LTRIGGER) && picture > 0) { --picture; sfx_play(2, 0.0f, 1.0f); }
+        } else {
+            if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { sfx_play(3, 0.0f, 1.0f); break; }
+            if ((pressed & PSP_CTRL_DOWN) && gallery_cursor < 9) { ++gallery_cursor; if (gallery_scroll < 4) ++gallery_scroll; sfx_play(2, 0.0f, 1.0f); }
+            if ((pressed & PSP_CTRL_UP) && gallery_cursor > 0) { --gallery_cursor; if (gallery_scroll > 0) --gallery_scroll; sfx_play(2, 0.0f, 1.0f); }
+            if (pressed & PSP_CTRL_CROSS) {
+                if (!gallery_open(gallery_cursor)) sfx_play(0x13, 0.0f, 1.0f);
+                else if (gallery_categories[gallery_cursor].table < 0) {
+                    sfx_play(4, 0.0f, 1.0f);
+                    if (menu_movie_hook && gallery_categories[gallery_cursor].movie) menu_movie_hook(gallery_categories[gallery_cursor].movie);
+                    held = 0xffffffffu;
+                } else { sfx_play(4, 0.0f, 1.0f); viewing = gallery_cursor; picture = 0; }
+            }
+        }
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff000000);
+        sceGuClear(GU_COLOR_BUFFER_BIT);
+        begin_2d();
+        if (viewing >= 0) draw_gallery_picture(gallery_categories[viewing].table, picture);
+        else draw_gallery_list();
+        end_2d();
+        sceGuFinish();
+        sceGuSync(0, 0);
+        if (after_frame) after_frame(frame);
+        sceDisplayWaitVblankStart();
+        menu_draw_buffer = sceGuSwapBuffers();
+        ++frame;
+    }
+    if (gallery_pixels) { free(gallery_pixels); gallery_pixels = 0; }
+    if (gallery_palette) { free(gallery_palette); gallery_palette = 0; }
+    gallery_loaded = -1;
+    return frame;
+}
+
 static void draw_briefing(const MenuChoice *c, int cursor) {
     draw_image(IMG_BANNER_1 + c->mission - 1);
     draw_briefing_piece(BRIEFING_BAR, BRIGHT);
@@ -725,6 +888,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     break;
                 }
                 if (pressed & PSP_CTRL_SELECT) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }   /* the port's */
+                if ((pressed & PSP_CTRL_CROSS) && row == ROW_GALLERY) { frame = gallery_run(pad, after_frame, frame); held = 0xffffffffu; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_RANKING) { frame = ranking_run(pad, after_frame, frame); held = 0xffffffffu; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_DIGEST) {
                     held = 0xffffffffu;

@@ -7,7 +7,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest ("Demo Digest" below) is in; Gallery isn't ("Difficulties and unlocks" below) |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest and Gallery (below) are in ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
 | `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
@@ -72,6 +72,20 @@ is 0x5e5400's id (`FUN_00540e60`): a real-time cutscene, or from 318 a movie (it
 318). The port: `menu.c` digest_run (GROUP_DIGEST_0..5), main.c `digest_next` through the demo queue (movies played as
 they come), then Mission Select; demo 220 and movie 329 are now built. Stills `analysis/testroom/dd_sheet.png`,
 `dd2_sheet.png` (demo 2 playing from its entry).
+
+## Gallery
+
+Mission Select's row 9 (open with unlock bit 9: an Easy or Normal clear, or the Palace's 9999) opens `CUIDGallery`
+(vtable 0x615b60; `FUN_005201e0`, art id 0x33f: GDATA 2681 in English). Ten categories (0x5e14b0): four picture sets
+(0x5e1560 + set x 0x168, their counts 0x5e1550: concept art 30, Kaneko's illustrations 16, the clear bonus art 15,
+hi-res CG 10; each picture's own unlock bit, 32-105, set by the unlock table) and six videos (their own bits 24-29;
+the movie table's Omake0-3, dmc3_jump and LoopDemo, MDATA1 entries 13-17 and 11). A set opens once any of its pictures
+has (`FUN_00522030`). The list (`FUN_00520bd0` / `FUN_00521780`): five rows 25 units apart, each a name off the
+list's lettering by its row byte or the locked row, the cursor's bright; the description (message 20100 + category,
+20001 while locked) under them; X opens a set, plays a video, or buzzes on a locked one; O / triangle leaves. The
+viewer (`FUN_00520e40` / `FUN_00522380`): L / R through the set, "No. n/count" (message 20000) and the hints. The
+pictures (GDATA 3805-3860, the notice pictures 3034-3131; a MOD and a 512 x 512 texture each) are
+`tools/prepare_gallery.py`'s GALLERY.BIN, read one at a time. Stills `analysis/testroom/gal_sheet.png`.
 
 ## Total Ranking
 

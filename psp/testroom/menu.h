@@ -24,6 +24,8 @@ int menu_loaded(void);
 /* Total Ranking's data (main.c, from the save): each mode's best rank per mission (-1 none, 0 D .. 5), the Secret Missions
  * cleared, the unlock bits (0x1d0de20 word 0), Vergil's background. */
 void menu_set_ranking(const signed char ranks[6][20], unsigned int secret_missions, unsigned int unlock_bits, int vergil);
+extern void (*menu_movie_hook)(const char *path);   /* main.c: plays a .MOV (the Gallery's videos) */
+extern unsigned int menu_unlock_more[3];            /* the unlock bits 32-127 (the Gallery's pictures) */
 void menu_set_mission_masks(const unsigned int masks[6], int open_modes);   /* by mode; open_modes bit k: row k open */
 
 /* Runs the flow from the title to Mission Start, with its own frames. pad returns the buttons held,

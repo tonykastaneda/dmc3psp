@@ -37,6 +37,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Gallery** (`menu.c` gallery_run; docs/GAME_FLOW.md "Gallery"): the game's categories, rules, art and pictures.
+  Left as the port's: the heading's cursor bars (model 0's quads 1-3) aren't drawn (their places per row aren't read);
+  the description and the viewer's lines are in the port's font, the L / R hints as letters (messages 0x3101 / 0x3102's
+  glyphs); a locked picture shows dark.
 - **Demo Digest** (`menu.c` digest_run; docs/GAME_FLOW.md "Demo Digest"): the game's entries, rules and art. Left as
   the port's: the title drawn from the font between the arrows (the game's font isn't used), and the bottom line's
   buttons as "X : Confirm  O : Exit" (message 12550's glyphs).
