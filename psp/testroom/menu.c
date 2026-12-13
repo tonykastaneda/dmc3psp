@@ -400,10 +400,10 @@ static void sync_mission_rows(const MenuChoice *choice) {
  * the cursor skips it. The modes' arrows and digits are the disc's, each mode's row a row-height under the last. */
 static int row_open(int r) {
     if (r <= ROW_PALACE) return modes_open >> r & 1;
-    if (r == ROW_RANKING) return 1;
+    if (r == ROW_RANKING || r == ROW_DIGEST) return 1;
     if (r == ROW_SAVE) return menu_save_hook != 0;
     if (r == ROW_LOAD) return menu_load_hook != 0;
-    return 0;   /* Demo Digest and Gallery aren't in yet */
+    return 0;   /* Gallery isn't in yet */
 }
 static void draw_missions(const MenuChoice *c, int row) {
     static const signed char bars[SELECT_ROWS] = {0, 1, 2, 8, 3, 4, 9, 10, 5, 6, 7, 7};
@@ -551,6 +551,95 @@ static int ranking_run(MenuPad pad, MenuAfterFrame after_frame, int frame) {
     return frame;
 }
 
+/* ---- Demo Digest (CUIDDemoDigest, vtable 0x6164f0: FUN_00541010 / 00541500 / 00541ae0; art GDATA 3225, id 0x139c):
+ * its 66 entries (digest_need / digest_demo) open as FUN_00541010 has it: need 0 always, n once the furthest mission
+ * cleared on any mode is n or more, 0x15 once that's 20, 0x16 with the extended ending (unlock bit 31), 0x17 never for
+ * Dante (Vergil has only the last two). Two modes, up / down: all of them in order (0), or one, left / right moving to
+ * the next open one (1); the arrows show while there's one that way, bright for 8 frames after a move; the chosen
+ * entry's title (20000 + entry) at (50, 91) of the 640 x 448 screen. X plays (main.c, digest_begin), O / triangle
+ * leaves. */
+static int digest_open[66], digest_entry, digest_mode, digest_lit[2];
+static short digest_list[66];
+static int digest_list_count;
+int menu_digest_list(short *out) { memcpy(out, digest_list, sizeof digest_list); return digest_list_count; }
+static void digest_unlock(void) {
+    int k, furthest = 0, mode;
+    for (mode = 0; mode < MENU_MODES; ++mode) if (ranking_last(mode) > furthest) furthest = ranking_last(mode);
+    for (k = 0; k < 66; ++k) {
+        int need = digest_need[k];
+        if (ranking_vergil) digest_open[k] = k >= 64;
+        else digest_open[k] = need == 0 || (need == 0x16 ? (ranking_unlocks >> 31 & 1u) : need == 0x15 ? furthest == 20 :
+                                            need == 0x17 ? 0 : need <= furthest);
+    }
+    if (!digest_open[digest_entry]) for (digest_entry = 0; digest_entry < 65 && !digest_open[digest_entry]; ++digest_entry) {}
+}
+static void draw_digest(void) {
+    const Quad *bg = group_quad(GROUP_DIGEST_0 + (ranking_vergil ? 1 : 0), 0);
+    int k, before = 0, after = 0;
+    for (k = 0; k < 66; ++k) if (k != digest_entry && digest_open[k]) { if (k < digest_entry) ++before; else ++after; }
+    bind_atlas(bg->atlas);
+    span_quad(bg->u0, bg->v0, bg->u1, bg->v1, bg->y0, bg->y1, BRIGHT);
+    layout_spread = 1.0f;   /* one 4:3 block, so the title sits between its arrows */
+    layout_dx = 0.0f;
+    draw_quad(GROUP_DIGEST_2, 0, BRIGHT);
+    draw_quad(GROUP_DIGEST_3, 0, BRIGHT);
+    draw_quad(GROUP_DIGEST_3, 1, BRIGHT);
+    draw_quad(GROUP_DIGEST_5, 0, digest_mode == 0 ? BRIGHT : DIM);
+    draw_quad(GROUP_DIGEST_5, 1, digest_mode == 1 ? BRIGHT : DIM);
+    if (after) draw_quad(GROUP_DIGEST_4, 0, digest_lit[0] ? BRIGHT : DIM);
+    if (before) draw_quad(GROUP_DIGEST_4, 1, digest_lit[1] ? BRIGHT : DIM);
+    /* the title between the arrows (model 4: x -223 and -13, y 20-38): the game's x 50 is -206 in these units */
+    menu_font_draw(SCR_W / 2.0f - 200.0f * UNIT, SCR_H / 2.0f - 37.0f * UNIT, 18.0f * UNIT * 1.4f, digest_title[digest_entry],
+                   digest_mode == 1 ? BRIGHT : DIM);
+    layout_spread = SPREAD;
+    menu_font_draw(SCR_W - 16.0f - menu_font_width(16.0f, "X : Confirm   O : Exit"), SCR_H - 22.0f, 16.0f, "X : Confirm   O : Exit", BRIGHT);
+}
+/* 1 if X chose (the list in digest_list), 0 if left. */
+static int digest_run(MenuPad pad, MenuAfterFrame after_frame, int *frame) {
+    static SceCtrlData data;
+    unsigned int held = 0xffffffffu;
+    int chose = 0, k;
+    digest_unlock();
+    for (;;) {
+        unsigned int now, pressed;
+        if (pad) now = pad(*frame);
+        else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
+        pressed = now & ~held;
+        held = now;
+        if (digest_lit[0]) --digest_lit[0];
+        if (digest_lit[1]) --digest_lit[1];
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) { sfx_play(3, 0.0f, 1.0f); break; }
+        if (pressed & PSP_CTRL_CROSS) {
+            sfx_play(4, 0.0f, 1.0f);
+            digest_list_count = 0;
+            if (digest_mode == 0) { for (k = 0; k < 66; ++k) if (digest_open[k]) digest_list[digest_list_count++] = (short)digest_demo[k]; }
+            else digest_list[digest_list_count++] = (short)digest_demo[digest_entry];
+            chose = 1;
+            break;
+        }
+        if ((pressed & PSP_CTRL_UP) && digest_mode > 0) { --digest_mode; sfx_play(2, 0.0f, 1.0f); }
+        if ((pressed & PSP_CTRL_DOWN) && digest_mode < 1) { ++digest_mode; sfx_play(2, 0.0f, 1.0f); }
+        if (digest_mode == 1 && (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) {
+            int step = (pressed & PSP_CTRL_RIGHT) ? 1 : -1, e = digest_entry;
+            do { e += step; } while (e >= 0 && e < 66 && !digest_open[e]);
+            if (e >= 0 && e < 66) { digest_entry = e; digest_lit[step > 0 ? 0 : 1] = 8; sfx_play(2, 0.0f, 1.0f); }
+        }
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff000000);
+        sceGuClear(GU_COLOR_BUFFER_BIT);
+        begin_2d();
+        draw_digest();
+        end_2d();
+        sceGuFinish();
+        sceGuSync(0, 0);
+        if (after_frame) after_frame(*frame);
+        sceDisplayWaitVblankStart();
+        menu_draw_buffer = sceGuSwapBuffers();
+        ++*frame;
+    }
+    return chose;
+}
+
 static void draw_briefing(const MenuChoice *c, int cursor) {
     draw_image(IMG_BANNER_1 + c->mission - 1);
     draw_briefing_piece(BRIEFING_BAR, BRIGHT);
@@ -637,6 +726,11 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 }
                 if (pressed & PSP_CTRL_SELECT) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }   /* the port's */
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_RANKING) { frame = ranking_run(pad, after_frame, frame); held = 0xffffffffu; break; }
+                if ((pressed & PSP_CTRL_CROSS) && row == ROW_DIGEST) {
+                    held = 0xffffffffu;
+                    if (digest_run(pad, after_frame, &frame)) { c->mission = MENU_DEMO_DIGEST; next = SCREEN_DONE; leaving = 1; }
+                    break;
+                }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_PALACE) { c->mission = MENU_BLOODY_PALACE; c->difficulty = 1; next = SCREEN_DONE; leaving = 1; break; }
                 if (row < MENU_MODES && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
                 if (row < MENU_MODES && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);

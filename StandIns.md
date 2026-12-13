@@ -37,6 +37,9 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Demo Digest** (`menu.c` digest_run; docs/GAME_FLOW.md "Demo Digest"): the game's entries, rules and art. Left as
+  the port's: the title drawn from the font between the arrows (the game's font isn't used), and the bottom line's
+  buttons as "X : Confirm  O : Exit" (message 12550's glyphs).
 - **Total Ranking** (`menu.c` draw_ranking; docs/GAME_FLOW.md "Total Ranking"): the game's models, rules and offsets.
   Left as the port's: the background stretched across the 16:9 screen and the rest kept as one 4:3 block; its bottom
   line's button (message 12552's glyph) drawn as "O"; Mission Select's Debug Room moved to SELECT so the game's rows

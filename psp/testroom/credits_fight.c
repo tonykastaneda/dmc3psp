@@ -10,6 +10,7 @@
  * holds for its duration (-1: for good), and fades out at 4 a frame. The pages are pictures of the whole screen
  * (tools/prepare_staffroll.py: STAFF_nn.BIN). After op 7e [2] the roll fades the scene out (+0x4c, 2 a frame to 0x80,
  * drawn by 0x518110) and, with 100 kills, shows the card (id 4536) for good. */
+#include "savegame.h"
 #include "credits_fight.h"
 #include "enemy.h"
 #include "hud.h"
@@ -217,6 +218,7 @@ int credits_fight_update(float frames) {
     if (stage == 0 && street_clock >= END_WAIT) {
         /* op 7e [2]: the counter against 100 (roll +0x57); op 7e [3] on the same frame: the freeze. */
         extended = kills >= 100;
+        if (extended) savegame.unlock[0] |= 0x80000000u;   /* FUN_0020be20: 0x1d0de20 bit 31, Demo Digest's extended ending */
         stage = 1;
         since_end = 0.0f;
     } else if (stage == 1) {

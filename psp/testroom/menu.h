@@ -8,6 +8,8 @@
 /* Mission Select's Debug Room: the empty Mission 2 street with the training dummies. */
 #define MENU_DEBUG_ROOM 99
 #define MENU_BLOODY_PALACE 21
+#define MENU_DEMO_DIGEST 98   /* Mission Select's Demo Digest chose: menu_digest_list has what to play */
+int menu_digest_list(short *out);   /* up to 66 demo ids (318 on: a movie), in order; the count */
 typedef struct {
     int mission;      /* 1 to 20, Bloody Palace, or MENU_DEBUG_ROOM */
     int difficulty;   /* the mode: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard, 4 Dante Must Die, 5 Heaven or Hell (unlocks.h) */

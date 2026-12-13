@@ -92,7 +92,8 @@ STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
 FILE_INDEX, FILE_SECTION = 2719, 2760   # Status > File's index (id870) and its sections' screen (id880, Dante's)
 MAP_FRAME, MAP_BACKDROP = 2982, 2974   # the Map's frame (id1908) and its first backdrop (id1901); the rest: prepare_map.py
 GAMEOVER = 1708   # id293, the Game Over screen's own art (CUIDGoldOrb)
-RANKING = 3132   # Total Ranking (CUIDTotalRanking: FUN_001afd50 id 4000 -> 0x5c8a30, English)
+RANKING = 3133   # Total Ranking (CUIDTotalRanking: FUN_001afd50 id 4000 -> 0x5c8a30 [1], English)
+DIGEST = 3225    # Demo Digest (CUIDDemoDigest: id 0x139c -> 0x5c8b50 [1], English); its titles are chunk 12's messages
 GAMEOVER_GOLD = 1709   # the same in Gold Orb mode (FUN_004392b0 by 0x1d0d740): the Gold Orb's face
 SHOP_TEXT = (CUSTOMIZE, ITEM_SHOP, ACTION_SHOP, GUN_SHOP, STATUS, FILE_INDEX)
 IMAGES += [
@@ -167,6 +168,14 @@ GROUPS = [
     ("GROUP_GOLDOVER_COUNT", GAMEOVER_GOLD, 0, True),
     ("GROUP_GOLDOVER_ORB", GAMEOVER_GOLD, 2, True),
     ("GROUP_GOLDOVER_WORDS", GAMEOVER_GOLD, 4, True),
+    # Demo Digest's models (FUN_00540ea0): 0 / 1 the backgrounds (Dante, Vergil), 2 the panel, 3 the bars, 4 the arrows
+    # (left 1, right 0), 5 the two modes' labels (all 0, select 1). Each MOD's textures follow it.
+    ("GROUP_DIGEST_0", DIGEST, 0, True),
+    ("GROUP_DIGEST_1", DIGEST, 2, True),
+    ("GROUP_DIGEST_2", DIGEST, 4, True),
+    ("GROUP_DIGEST_3", DIGEST, 6, True),
+    ("GROUP_DIGEST_4", DIGEST, 8, True),
+    ("GROUP_DIGEST_5", DIGEST, 10, True),
     # Total Ranking's 15 models (FUN_004e8c10: model k's MOD, its texture set the one before it).
     ("GROUP_RANK_0", RANKING, 1, False),
     ("GROUP_RANK_1", RANKING, 3, False),
@@ -632,6 +641,12 @@ def main():
             avg = ",".join(f"{fbits(g + 0x60 + 4 * k):.4f}f" for k in range(4))
             bonus = ",".join(str(sword(g + 0x70 + 4 * k)) for k in range(5))
             cells.append(f"{{{{{rows}}},{{{avg}}},{{{bonus}}},{sword(g + 0x84)}}}")
+    # Demo Digest's 66 entries (0x5e5510: the mission that opens it, 0x15 the game cleared, 0x16 the extended ending, 0x17
+    # Vergil's; 0x5e5400: what it plays, 318 on a movie) and their titles (chunk 12, 20000 + entry).
+    titles = messages(split_pac(slots[DIGEST])[12])
+    lines.append("static const unsigned char digest_need[66] = {" + ",".join(str(elf.word(0x5e5510 + 2 * k & ~3) >> (8 * ((2 * k) & 3)) & 0xFF) for k in range(66)) + "};")
+    lines.append("static const unsigned short digest_demo[66] = {" + ",".join(str(elf.word(0x5e5400 + 4 * k)) for k in range(66)) + "};")
+    lines.append("static const char *const digest_title[66] = {" + ",".join('"%s"' % titles.get(20000 + k, "").replace('"', "'") for k in range(66)) + "};")
     lines.append("static const ResultGrade result_grades[20][5] = {" + ",".join(
         "{" + ",".join(cells[m * 5:m * 5 + 5]) + "}" for m in range(20)) + "};")
     lines.append("static const unsigned char result_boss_flag[20] = {" + ",".join(str(elf.byte(grade(m, 0))) for m in range(1, 21)) + "};")

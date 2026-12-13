@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (3 of 9)
+## Overlooked (2026-12-13) (4 of 9)
 
 Whole features of the game the port never started.
 
@@ -100,7 +100,8 @@ Whole features of the game the port never started.
 - [x] 3. Total Ranking on Mission Select (docs/GAME_FLOW.md "Total Ranking"): CUIDTotalRanking's 15 models from GDATA
   3132 shown by FUN_004e9220's rules over each mode's saved best ranks, the Secret Missions (now saved) and the unlocks;
   Mission Select in the game's row order.
-- [ ] 4. Demo Digest on Mission Select: the cutscenes and movies unlocked so far.
+- [x] 4. Demo Digest (docs/GAME_FLOW.md "Demo Digest"): CUIDDemoDigest's 66 entries opened by FUN_00541010's rules,
+  its two modes, arrows and titles (GDATA 3225), each entry's cutscene or movie played through the real-time player.
 - [ ] 5. Gallery on Mission Select: the game's art galleries and their unlocks.
 - [ ] 6. The boot screen (CSceneBoot): the saving-icon notice that needs OK, with the game's own art.
 - [ ] 7. Costumes: the costume select, Dante's other costumes (GDATA 3191-3223, the results' portrait 1682-1687), their

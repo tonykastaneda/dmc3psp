@@ -5049,6 +5049,29 @@ static int room_entrance_waiting(void) {
 /* "nodemo": a test skips the cutscenes (cmp_no_demo) */
 static void queue_demo(int id) { if (!cmp_no_demo && demo_queue_len < 8) demo_queue[demo_queue_len++] = id; }
 
+/* Demo Digest's list (menu.c), played one at a time through the queue (then 3), a movie (318 on: the demo record's
+ * 0xffff, MDATA2.AFS entry id - 318) played as it comes up. */
+static short digest_ids[66];
+static int digest_count, digest_at;
+static void play_movie(const char *path);
+static int digest_next(void) {
+    static const char *const named[4] = {"MOVIES/OPENING.MOV", "MOVIES/M1_INTRO.MOV", "MOVIES/M3_INTRO_A.MOV", "MOVIES/M3_INTRO_B.MOV"};
+    while (digest_at < digest_count) {
+        int id = digest_ids[digest_at++];
+        if (id >= 318) {
+            char path[32];
+            if (id < 322) play_movie(named[id - 318]);
+            else { snprintf(path, sizeof path, "MOVIES/D%03d.MOV", id); play_movie(path); }
+            continue;
+        }
+        demo_queue_len = demo_queue_at = 0;
+        demo_queue[demo_queue_len++] = id;
+        demo_queue_then = 3;
+        return 1;
+    }
+    return 0;
+}
+
 /* Each mission's opening, from its event script's first op and the AFTER_DEMO sections it chains through to the
  * mission-start screen (tools/event_dump.py; docs/CUTSCENES.md): the real-time demos among them. Movies (ids 318
  * on, MDATA2's rows in order) are played as before. */
@@ -5213,6 +5236,16 @@ static int new_hook(MenuChoice *c) {
 }
 
 static void start_mission(const MenuChoice *choice, Player *player, FollowCamera *camera) {
+    if (choice->mission == MENU_DEMO_DIGEST) {   /* not a mission: Demo Digest's list (digest_next) */
+        digest_count = menu_digest_list(digest_ids);
+        digest_at = 0;
+        mission_choice.mission = savegame.last_mission >= 1 && savegame.last_mission <= SAVEGAME_STORY_MISSIONS ? savegame.last_mission : 1;
+        if (!digest_next()) {   /* movies only: they've played; back to the menus */
+            menu_run_from_mission_select(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
+            start_mission(&mission_choice, player, camera);
+        }
+        return;
+    }
     gameover_reset();
     result_mission_start();   /* the results' counters from zero */
     holy_water_clock = 0.0f; holy_water_fx = 0;
@@ -5677,6 +5710,17 @@ int main(int argc, char *argv[]) {
             if (demo_queue_at >= demo_queue_len) {
                 demo_queue_len = demo_queue_at = 0;
                 if (demo_queue_then == 1) { demo_queue_then = 0; demo_clear_due = 1; }   /* on to the clear screen */
+                else if (demo_queue_then == 3) {   /* Demo Digest: its next, or back to Mission Select */
+                    demo_queue_then = 0;
+                    if (!digest_next()) {
+                        menu_draw_buffer = draw_buffer;
+                        music_menu(129);
+                        menu_run_from_mission_select(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
+                        play_intro(mission_choice.mission);
+                        start_mission(&mission_choice, &player, &camera);
+                        draw_buffer = menu_draw_buffer;
+                    }
+                }
                 else if (demo_queue_then == 2) {
                     /* Back to the room: its stage read back, Dante at the script's start. */
                     char stage_path[320];

@@ -7,7 +7,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest and Gallery aren't in ("Difficulties and unlocks" below) |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest ("Demo Digest" below) is in; Gallery isn't ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
 | `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
@@ -58,6 +58,20 @@ Choosing a mode sets the difficulty byte 0x1d0d73c and the Heaven or Hell byte 0
   2800 HP in 8 blows, Normal 6300 in 9, Dante Must Die and Heaven or Hell emptied it; on Dante Must Die all five
   enemies triggered; every mission at S on Normal opened Easy, Hard, Gallery, Bloody Palace, bit 12, costumes 1 and 2
   (unlock 0x0300da03, conditions 0x1004); Mission Select shows the six rows.
+
+## Demo Digest
+
+Mission Select's row 7 opens `CUIDDemoDigest` (vtable 0x6164f0; made by `FUN_00540ea0`, its art id 0x139c: GDATA 3225 in
+English, 3224 Japanese). `FUN_00541010` opens its 66 entries (0x5e5510: {the mission that opens it, its title's number})
+against the furthest mission cleared on any mode: 0 always, n at n or further, 0x15 at 20, 0x16 with the extended ending
+(0x1d0de20 bit 31, set by the credits fight's 100 kills, `FUN_0020be20`), 0x17 never; Vergil's game opens only entries
+64 and 65. `FUN_00541500`: up / down picks the mode, all of them in order (0) or one (1); left / right moves to the next
+open entry, its arrow lit for 8 frames (`FUN_00541ae0`, the arrows hidden with nothing that way); X plays, O / triangle
+leaves. The title is message 20000 + entry from chunk 12 ("Prologue -Dante-" .. "Welcome Chaos"). What an entry plays
+is 0x5e5400's id (`FUN_00540e60`): a real-time cutscene, or from 318 a movie (its record 0xffff: MDATA2.AFS entry id -
+318). The port: `menu.c` digest_run (GROUP_DIGEST_0..5), main.c `digest_next` through the demo queue (movies played as
+they come), then Mission Select; demo 220 and movie 329 are now built. Stills `analysis/testroom/dd_sheet.png`,
+`dd2_sheet.png` (demo 2 playing from its entry).
 
 ## Total Ranking
 
