@@ -12,7 +12,8 @@ Header (0x50 bytes, or 0x60 for motions with more than 24 bones):
   +0x1E u16[] channel mask per bone: bits 3-5 rotation, 6-8 translation
   header-2 u16  offset of a trailing section (0 = none; not decoded yet)
   header+0 u32  channel count (== popcount of all masks)
-Channel records follow, ordered by bone then by channel bit:
+Channel records follow, ordered by bone then by channel bit (cutscene and HUD motions instead run each bone's
+translation, rotation, scale: bits 6-8, 3-5, 0-2; motion.c translation_first; this parser labels by bit order):
   u16 record size (bytes, including this header)
   u16 key count
   u16 interpolation type, u16 extra (0, except a constant negative value on

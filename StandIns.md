@@ -128,9 +128,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2, with the game's own art, lettering and places (slot 1708, CUIDGoldOrb's id293), and GameOver.sfd played as End is taken. Stand-ins: the orb's rise (its path and size over the 90 frames) is the port's; whether the game plays the movie a second time (FUN_00359380, by a global at gp-0x54cc) isn't decoded, the port plays it once. Rebirth's burst of light rays is the port's explosion. Gold Orb mode isn't modelled: Yellow Orbs only (its art is slot 1709).
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.
-- **Style meter display** (hud.c draw_rank, style.c style_fill; FINISH_LINE 24): the rank's letters and word appear,
-  change and drop at once, without the game's pop-in and change animation (their motion, scale and fade); the sword
-  fills as gauge / 700 [inferred], not by the game's own mapping.
+- **Style meter display** (hud.c draw_rank; docs/HUD.md): the game's own (FUN_0033fee0 / 003406d0): each rank posed by
+  id100.pac entry 17's motion, the flash, the fade, and the gauge's bar. Left as the port's: the motion's frame 10 is
+  caught as the frame crosses it (the game tests it exactly, which a Turbo step can skip); the display keeps the PS2
+  screen's upper-right place at the HUD's scale.
 - **Style meter** (style.c, the game's FUN_00340930-FUN_003414e0): ranks, gauge, drain, repetition windows and the drop on a hit are the game's; blows score their attack records' points (+0x24 / +0x28). Stand-ins: a blow with no record (bosses' reach hits) scores 150 / 200 over 300 frames [estimate]; the taunts and evades score the game's (FUN_00340dc0's callers, pl000
   chunk 9 / 11): the taunt 500 at its flag if it began within 900 cm of an enemy, rolls 300 within 300 cm, dashes and
   Sky Star 180 within 300 cm, Wall Hike 180 within 500 cm, Enemy Step 150, and the taunt is 2:0-2:3 by rank; the

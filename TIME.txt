@@ -2444,3 +2444,4 @@
 [2026-12-12 21:36:45.397 -08:00] Ghidra inventory/decompilation export completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export
 [2026-12-12 21:42:30.661 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,396,891 bytes)
 [2026-12-12 21:44:01.042 -08:00] Item 24: the style rank display ported (FUN_0033f9b0 / 0033fee0 / 003406d0): id100.pac 10-16 posed by entry 17's motions (translation, rotation, scale), flash at frame 10, fade on a drop, the gauge's bar (gauge / 700 x 64 at 520, 47) with its pulse; PPSSPP rank_pop / rank_m2.
+[2026-12-12 21:44:26.258 -08:00] Item 24 ticked: HUD.md, StandIns, FINISH_LINE 24 of 24.

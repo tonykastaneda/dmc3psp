@@ -10,6 +10,16 @@ The end ornaments stay 22 pixels wide as the middle grows. A pale damage chunk
 holds for 0.35 seconds, then catches up at 65% of the gauge per second.
 The existing style emblem and transient weapon icons remain.
 
+The style rank (D to SSS) is the game's own display: the object `FUN_0033f9b0` makes (vtable `0x606d80`) poses
+id100.pac's entries 10-16 with entry 17's motions (a PAC of 8 MOTs; clip r - 1 for rank r). Each mesh's three to five
+parts sit on their own bones; the clip flies the letter in from the right shrinking from twice its size (frames 1-9),
+then the word (10-16), then slides the sword under them (16-22). `FUN_0033fee0`: the motion starts as the rank comes up
+(or its gauge rises while it isn't shown); at its frame 10 it flashes (colour 0xff, down 6 a frame); past frame 20 the
+gauge's bar shows; a drop fades it out over 30 frames (alpha down 4 a frame), except SS / SSS to S or better, which
+changes at once. `FUN_003406d0` draws the gauge not on the sword but as a 2-pixel bar at (520, 47) of the 640 x 448
+screen, gauge / 700 x 64 wide, red with a green that pulses (6 degrees a frame: (sin + 1) / 2 x 80, from 45% x 65 +
+190 with blue 0x32). Port: `hud.c` hud_update / draw_rank, `tools/prepare_hud.py` (the rigs and clips).
+
 DT starts with three rune units; each Purple Orb adds one, up to ten.
 The runes sit at y=28 with a 13-pixel pitch and show fractional energy.
 Activation requires three units; active DT consumes one unit per simulation second
