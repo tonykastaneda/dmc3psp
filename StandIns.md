@@ -24,9 +24,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   raw angle, as `FUN_001ac750` builds it, matches the PS2 once its frames are matched by picture, not by drifting time.)
   Cutscene fog is the ScrEfc GFG track through sceGuFog (`demo_fog`): MinAlpha/128 at StartZ to MaxAlpha/128 at
   EndZ, colour MaxColor. The far distance is extended so the factor at EndZ equals that fraction, because hardware
-  fog reaches full colour at its far [inferred]. The sky dome is left unfogged. FCS / DOF blur and SGA / BGA glow are a
-  quarter-size GE pass (post_fx.c): the blur's depth bands and the glow's threshold are the port's, FCS's near band and
-  SGA's directional smear (Scale, DirNum, Attenuate) aren't modelled, and its look isn't compared with the PS2 yet. Demo 3's over-the-shoulder shot shows holes where the near plane cuts Dante.
+  fog reaches full colour at its far [inferred]. The sky dome is left unfogged. FCS / SGA / BGA are the game's own passes on the
+  GE (post_fx.c; docs/CUTSCENES.md "ScrEfc blur and glow"). Left as the port's: FCS's alpha is written in steps (three
+  across each slope) where the game's table has 128 levels; DOF (the game's Power bands, FUN_001c7bf0) is an FCS at
+  distance 0; the glows are drawn before the focus [inferred from the slot order]; buffers are 240 x 136 and 120 x 68
+  for the game's 320 x 112 and 160 x 56; not compared with PCSX2. Demo 3's over-the-shoulder shot shows holes where the near plane cuts Dante.
 - **Mission Clear results** (`result.c`, `menu.c` menu_result; docs/GAME_FLOW.md "Mission Clear"): the game's
   counters, table, bonus and screen. Left as the port's: the best rank is kept per difficulty (the game's session holds
   the played mission's; the port's Mission Select has a row per difficulty); in Turbo the clock counts real seconds

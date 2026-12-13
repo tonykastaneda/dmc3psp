@@ -12,6 +12,7 @@
 #include "motion.h"
 #include "nfx.h"
 #include "stage.h"
+#include "post_fx.h"
 
 #include <malloc.h>
 #include <math.h>
@@ -50,7 +51,8 @@ typedef struct { float set, end, scale, skip; unsigned int mot, size; unsigned i
 typedef struct { float u, v, nx, ny, nz, x, y, z; } DemoVertex;
 typedef struct { float u, v; unsigned int color; float nx, ny, nz, x, y, z; } DemoVertexAlpha;   /* vertex alpha */
 typedef struct { unsigned char bone[3], weight[3], pad[2]; } DemoSkin;
-typedef struct { unsigned int texture, first, count; } DemoObject;
+typedef struct { unsigned int texture, first, count; } DemoObject;   /* count: low 24 bits; top byte its glow id (0: 0x80) */
+#define DEMO_OBJ_COUNT(o) ((int)((o).count & 0xffffffu))
 typedef struct { float start, scale, first; unsigned int mode, table, objects; } DemoHideClip;   /* 0 off, 1 on, 2 per object */
 typedef struct { float m[3][3]; } M3;
 
@@ -270,6 +272,7 @@ static int load_actors(void) {
     return actor_count;
 }
 
+static void stage_ids_apply(void);
 int demo_start(int demo, const char *dir) {
     char path[256];
     int size = 0;
@@ -308,6 +311,7 @@ int demo_start(int demo, const char *dir) {
     demo_clock = 0.0f;
     playing = 1;
     id = demo;
+    stage_ids_apply();
     return 1;
 }
 
@@ -337,58 +341,101 @@ static void stage_hide_apply(int clear) {
         stage_set_object_hidden(k + 1, want[k]);   /* every frame: a stage reload clears them */
 }
 
-/* The ScrEfc screen passes (prepare_demo bake_screen_effects): "SFX1", u32 count, then these, right after the stage's
- * hide events. A bin from before them has none. */
-typedef struct { float start, life; unsigned char kind, power, alpha, feedback; unsigned int color; float a, b, c, d; } DemoScreenFx;
-static const DemoScreenFx *screen_effects(unsigned int *count) {
+/* The ScrEfc screen passes (prepare_demo bake_screen_effects): "SFX2", u32 count, u32 table count, then these, then
+ * the ObjectId tables (128 bytes each), right after the stage's hide events; then "OID1", u32 count, the stage SCM's
+ * objects' glow ids (a batch's tag is its object + 1). A bin from before has "SFX1" (32-byte records) or nothing. */
+typedef struct { float start, life; unsigned char kind, power, alpha, feedback; unsigned int color; float v[5];
+                 unsigned char detail, table, pad[2]; } DemoScreenFx;
+static const DemoScreenFx *screen_effects(unsigned int *count, const unsigned char **tables, const unsigned char **ids,
+                                          unsigned int *id_count) {
     const unsigned int *programs, *events;
     const unsigned char *at;
-    *count = 0;
+    unsigned int n, t;
+    *count = 0; *tables = 0; *ids = 0; *id_count = 0;
     if (!head) return 0;
     programs = (const unsigned int *)(blob + head->fades + head->fade_count * sizeof(DemoFade) +
                                       (head->light_count & 0xffffu) * sizeof(DemoLight));
     events = programs + 1 + *programs * 6 + (head->light_count >> 16) * 6;
     at = (const unsigned char *)(events + 1 + *events * 2);
-    if (memcmp(at, "SFX1", 4) != 0) return 0;
-    memcpy(count, at + 4, 4);
-    return (const DemoScreenFx *)(at + 8);
+    if (memcmp(at, "SFX2", 4) != 0) return 0;
+    memcpy(&n, at + 4, 4);
+    memcpy(&t, at + 8, 4);
+    *count = n;
+    *tables = at + 12 + n * sizeof(DemoScreenFx);
+    if (memcmp(*tables + t * 128, "OID1", 4) == 0) {
+        memcpy(id_count, *tables + t * 128 + 4, 4);
+        *ids = *tables + t * 128 + 8;
+    }
+    return (const DemoScreenFx *)(at + 12);
 }
 
-/* This frame's blur and glow (post_fx.c). FCS: what's beyond OutStartZ half blurred, beyond OutEndZ fully, Power
- * passes; its in-focus band nearer than Distance (InStartZ / InEndZ) isn't blurred [inferred: the GS passes aren't
- * read]. DOF: StartZ to EndZ the same way. SGA / BGA: the bright part blurred Feedback times (at most 3) and added in
- * Color at Alpha; Scale, DirNum, DirOffset and Attenuate (the PS2's directional smear) aren't modelled. "nopost 1"
- * turns it off. */
+/* The stage's glow ids onto its batches (stage_set_object_ids), from demo_start. */
+static void stage_ids_apply(void) {
+    unsigned int n, idn;
+    const unsigned char *tables, *ids;
+    screen_effects(&n, &tables, &ids, &idn);
+    stage_set_object_ids(ids, (int)idn);
+}
+
+/* This frame's ScrEfc passes (post_fx.h has what each does; the game's FUN_001c8980 / 001d0fd0 / 001d3840). FCS: the
+ * last begun of FCS / DOF; DOF (its own banded passes, FUN_001c7bf0, aren't modelled) as an FCS at distance 0 from
+ * StartZ to EndZ. SGA / BGA: each one live, in their order. "nopost 1" or the debug menu's Cutscene Look turns it off. */
 int demo_no_post;
+int demo_glow_all;
 int demo_post_fx(PostFx *fx, float near, float far) {
-    unsigned int n, i;
-    const DemoScreenFx *e = screen_effects(&n);
+    unsigned int n, i, idn;
+    const unsigned char *tables, *ids;
+    const DemoScreenFx *e = screen_effects(&n, &tables, &ids, &idn);
     memset(fx, 0, sizeof(*fx));
     fx->near = near; fx->far = far;
     if (demo_no_post || !playing || !e) return 0;
     for (i = 0; i < n; ++i) {
         if (demo_clock < e[i].start || demo_clock >= e[i].start + e[i].life) continue;
-        if ((e[i].kind == 1 || e[i].kind == 2) && e[i].power > 0) {
-            fx->blur = 1;
-            fx->blur_passes = e[i].power;
-            fx->blur_from = e[i].kind == 1 ? e[i].b : e[i].a;
-            fx->blur_to = e[i].kind == 1 ? e[i].c : e[i].b;
-            if (fx->blur_to < fx->blur_from) fx->blur_to = fx->blur_from;
-        } else if (e[i].kind == 3 || e[i].kind == 4) {
-            float alpha = (float)e[i].alpha / 128.0f;
-            if (alpha > fx->glow_alpha) {
-                fx->glow = 1;
-                fx->glow_alpha = alpha;
-                fx->glow_color = e[i].color;
-                fx->glow_passes = e[i].feedback;
+        if (e[i].kind == 1 || e[i].kind == 2) {
+            fx->focus = e[i].kind;
+            fx->passes = e[i].power;
+            fx->focus_color = e[i].color;
+            if (e[i].kind == 1) {
+                fx->focus_d = e[i].v[0]; fx->out0 = e[i].v[1]; fx->out1 = e[i].v[2]; fx->in0 = e[i].v[3]; fx->in1 = e[i].v[4];
+            } else {
+                fx->focus_d = 0.0f; fx->out0 = e[i].v[0]; fx->out1 = e[i].v[1]; fx->in0 = fx->in1 = 0.0f;
+                if (fx->passes < 1) fx->passes = 1;   /* FUN_001c7bf0: Power 0 is 1 */
+            }
+        } else if ((e[i].kind == 3 || e[i].kind == 4) && fx->glow_count < POST_GLOW_MAX) {
+            PostGlow *g = &fx->glow[fx->glow_count++];
+            g->kind = e[i].kind;
+            g->color = e[i].color;
+            g->alpha = e[i].alpha;
+            g->feedback = e[i].feedback;
+            g->detail = e[i].detail;
+            g->scale = e[i].v[0]; g->dir_num = e[i].v[1]; g->dir_offset = e[i].v[2]; g->attenuate = e[i].v[3];
+            g->ids = e[i].table != 255 ? tables + e[i].table * 128 : 0;
+            if (demo_glow_all) {   /* tests: "glowall 1", every pixel weighed 1 (the passes without the ids) */
+                static unsigned char all[128];
+                memset(all, 0x80, sizeof all);
+                g->ids = all;
             }
         }
     }
-    return fx->blur || fx->glow;
+    return fx->focus || fx->glow_count;
+}
+
+/* Whether this frame's scene should write its object ids (post_fx_ids_begin): a glow live at the clock. */
+int demo_object_ids(void) {
+    unsigned int n, i, idn;
+    const unsigned char *tables, *ids;
+    const DemoScreenFx *e;
+    if (demo_no_post || !playing) return 0;
+    e = screen_effects(&n, &tables, &ids, &idn);
+    for (i = 0; e && i < n; ++i)
+        if ((e[i].kind == 3 || e[i].kind == 4) && e[i].table != 255 && demo_clock >= e[i].start &&
+            demo_clock < e[i].start + e[i].life) return 1;
+    return 0;
 }
 
 void demo_stop(void) {
     stage_hide_apply(1);
+    stage_set_object_ids(0, 0);
     sound_stop();
     demo_cloth_reset();
     if (blob) { nfx_reset(); nfx_set_demo_bank(0, 0); }
@@ -1090,6 +1137,7 @@ void demo_draw(void) {
                 int unlit = (w & (DEMO_OBJ_PIECE | DEMO_OBJ_UNLIT)) != 0, unfog = (w & DEMO_OBJ_NO_FOG) && fog;
                 int valpha = (w & DEMO_OBJ_VERTEX_ALPHA) && a->alpha_v;
                 if (mode) model_object_blend(blend, 1);
+                post_fx_id(obj[k].count >> 24);   /* its glow id into the frame's alpha (post_fx.h), while a glow wants them */
                 if (unlit) {
                     /* An SCM piece's object: scenery, unlit at its baked colour (prepare_demo scm_rig), as the stage;
                      * an unlit object (the game's mesh flags 0x200 / 0x400: no light, its colour 128 = 1). */
@@ -1103,11 +1151,11 @@ void demo_draw(void) {
                     /* Lit with its vertex colour's alpha (white: the lighting is unchanged). Triangles across the near
                      * plane are dropped, as the PS2 drops them (near_clip only takes the plain vertices). */
                     sceGuColorMaterial(GU_AMBIENT | GU_DIFFUSE);
-                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE | GU_COLOR_8888, (int)obj[k].count, idx + obj[k].first, a->alpha_v);
+                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE | GU_COLOR_8888, DEMO_OBJ_COUNT(obj[k]), idx + obj[k].first, a->alpha_v);
                     sceGuColorMaterial(0);
                 } else {
-                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE, (int)obj[k].count, idx + obj[k].first, a->skinned);
-                    if (near) near_clip_draw(a->skinned, idx + obj[k].first, (int)obj[k].count, DEMO_VTYPE & ~GU_INDEX_16BIT);
+                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE, DEMO_OBJ_COUNT(obj[k]), idx + obj[k].first, a->skinned);
+                    if (near) near_clip_draw(a->skinned, idx + obj[k].first, DEMO_OBJ_COUNT(obj[k]), DEMO_VTYPE & ~GU_INDEX_16BIT);
                 }
                 if (unfog) sceGuEnable(GU_FOG);
                 if (unlit) {
@@ -1120,5 +1168,6 @@ void demo_draw(void) {
     }
     sceGuDisable(GU_BLEND);
     sceGuDisable(GU_ALPHA_TEST);
+    post_fx_id(0x80u);
     if (lit) demo_lights_off();
 }

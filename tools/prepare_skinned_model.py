@@ -111,6 +111,13 @@ def object_word(model_data: bytes, index: int) -> int:
     return struct.unpack_from("<I", model_data, at)[0] if at + 4 <= len(model_data) else 0
 
 
+def object_id(model_data: bytes, index: int, mode: int) -> int:
+    """The object's id for the cutscenes' glow masks: its record's flags high byte (+0x31; 0x80 + id, 0x80 = none).
+    FUN_00199c40 makes it the colour alpha of an opaque object (mode 0), so the frame's alpha holds it; a blended
+    object writes 0x80. A ScrEfc SGA / BGA clip's ObjectId list weighs each id (post_fx.c)."""
+    return model_data[0x30 + index * 48 + 1] if not (mode & 0xF) else 0x80
+
+
 def build_mesh(model_data: bytes, bone_count: int):
     """Every object of a MOD as flat runtime arrays, one draw entry per
     sub-mesh (flag low byte = sub-mesh count; e.g. Dante's object 8 and two
@@ -143,7 +150,8 @@ def build_mesh(model_data: bytes, bone_count: int):
         mesh.setdefault("alphas", []).extend(alphas)
         mesh["objects"].append({"texture": item["header_count"], "index_start": start,
                                 "index_count": len(mesh["indices"]) - start, "mode": mode,
-                                "source": item["index"]})   # its MOD object (a demo's .hid keys these, not sub-meshes)
+                                "source": item["index"],   # its MOD object (a demo's .hid keys these, not sub-meshes)
+                                "oid": object_id(model_data, item["index"], mode)})
     if len(mesh["positions"]) > 65535:
         raise ValueError("Too many vertices for 16-bit indices")
     return mesh

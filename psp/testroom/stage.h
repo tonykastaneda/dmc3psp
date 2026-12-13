@@ -43,6 +43,9 @@ int stage_walkable_below(float x, float z);
 void stage_hide_group(int number);
 /* A cutscene stage's object (its batches are tagged object index + 1): hidden or shown by the demo's slot 0 hide track. */
 void stage_set_object_hidden(int number, int hidden);
+/* A cutscene's glow ids by a batch's object tag (ids[tag - 1]; prepare_demo stage_object_ids), each batch writing its
+ * own into the frame's alpha while post_fx_ids_on (post_fx.h); 0, 0: none. */
+void stage_set_object_ids(const unsigned char *ids, int count);
 /* The room's lift (its batches, tagged by tools/gimmicks.py) is drawn this far above where it was baked. */
 void stage_set_lift(float raise);
 /* Rigid story-piece pose, about a world-space XZ pivot. Loading resets it. */

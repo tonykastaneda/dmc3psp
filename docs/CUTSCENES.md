@@ -219,7 +219,7 @@ Mission 2's opening, demo 3; the ending, demo 59: `analysis/testroom/demo5_sky_c
   matched a `nofog 1` run of demo 5 within 2 us (about 4.6 ms on the close shot, 6.4-7.2 ms on the wider ones).
   Frame 300's distant left moved toward that brown; frame 1260 sits inside StartZ, so it stays sharp where the PS2
   still is the FCS blur. Demo 59 frame 700 has no fog clip and stays on the previous picture.
-- **Not ported: ScrEfc blur and glow.** FCS is a focus band (Distance, OutStartZ/OutEndZ, InStartZ/InEndZ, Color,
+- **ScrEfc blur and glow (first notes; ported below).** FCS is a focus band (Distance, OutStartZ/OutEndZ, InStartZ/InEndZ, Color,
   Power, Range). Demo 5 frame 180 is the opening clip, Power 0. Frame 300 is Power 1, Distance 800, out of focus
   from 500 to 1000. Frame 1260 is Power 2, Distance 260, out of focus from 300 to 800. DOF is StartZ, EndZ, Color,
   Power: demo 59 only at 2915 (0-300, Power 2) and 3309 (800-1100, Power 3), so frame 700 has none, and its FCS
@@ -228,20 +228,51 @@ Mission 2's opening, demo 3; the ending, demo 59: `analysis/testroom/demo5_sky_c
   Feedback 4, Attenuate 0.85); frames 300 and 1260 have none. Demo 59 has it the whole cut (frame 700: R140 G132
   B128, Alpha 64, Scale 8, DirNum 4, DirOffset 23, Feedback 5, Attenuate 0.9) plus a BGA of the same family
   (Alpha 38, Feedback 4). ATF is not part of this.
-- **ScrEfc blur and glow, on the GE (2026-11-27, `post_fx.c`).** `prepare_demo` bakes the FCS / DOF / SGA / BGA clips
-  into an "SFX1" block after the stage hide events; `demo_post_fx` picks this frame's. The pass: the frame copied to a
-  120 x 68 buffer (VRAM past the depth buffer, 0x160000 and 0x16c000) with the bilinear filter; a blur pass redraws
-  it into the other buffer four times a texel off diagonally at a quarter each; the clip's Power passes (FCS / DOF)
-  or Feedback passes (SGA / BGA, at most 3). The blur goes back as screen sprites drawn at the depth value of a view
-  distance with the depth test, so only what's farther is covered: half beyond OutStartZ (DOF StartZ), all beyond
-  OutEndZ (EndZ). The glow is the copy less a level of 0x70 (GU_REVERSE_SUBTRACT), blurred and added in Color at Alpha.
-  Not modelled [inferred / approximations]: FCS's near band (InStartZ / InEndZ) and Range, SGA's Scale, DirNum,
-  DirOffset and Attenuate (its directional smear), the threshold (the port's). Cost: the display-list build grows
-  about 20 us (demo 5, PPSSPP), 60 FPS kept; PPSSPP doesn't time the GE, and by its fill (about 330 Mpx/s textured and
-  blended) the blur is about 0.95 ms (two screen-size layers, three quarter-size passes) and the glow about 0.55 ms
-  [estimate], 1.5 ms with both (demo 59's first 300 frames). Checked: demo 5 frames 300 and 1260 (`post5_*.png`
-  against `post5off_*`, test line `nopost 1`): the backgrounds behind Vergil and Arkham soft, the faces sharp; frame
-  180's glow is faint. Not compared with PCSX2 yet.
+- **ScrEfc blur and glow, on the GE (2026-11-27, `post_fx.c`; the game's own passes 2026-12-13).** `prepare_demo`
+  bakes the FCS / DOF / SGA / BGA clips into an "SFX2" block after the stage hide events (with each glow's ObjectId
+  list, and an "OID1" table of the stage's object ids); `demo_post_fx` picks this frame's. From the game's code: the
+  parser `FUN_002902e0` (FCS: Distance +0, OutStartZ +4, OutEndZ +8, InStartZ +0xc, InEndZ +0x10, Color +0x14,
+  Power +0x18, Range +0x1c, Detail +0x20 (written 0 whatever the file says); SGA: Color, Alpha, Scale, DirNum,
+  DirOffset, Feedback, Attenuate, Detail, ObjectId[128]), the manager's setters (jump table 0x5f35b0) and its draws
+  (`FUN_001c4680`: type 3 FCS `FUN_001c8980` / `FUN_001ca4c0`, 7 SGA `FUN_001d0fd0`, 8 BGA `FUN_001d3840`).
+  - **FCS.** A half-size copy of the frame, blurred Power times (each pass copies it across and back with the texture
+    half a texel off, the bilinear filter making a [1 2 1] / 4 each way). Its alpha comes from the depth buffer
+    through a 256-entry table: with rel = depth - Distance, behind the focus (rel >= 0) (rel - OutStartZ) /
+    (OutEndZ - OutStartZ), in front (-rel - InStartZ) / (InEndZ - InStartZ), clamped 0-1, times 127; written into the
+    frame's alpha, then the copy (tinted by Color, 0x80 = 1) blends over by it (ALPHA 0x44). So OutStartZ / OutEndZ
+    count from the focus, not the camera: demo 5's frame 300 (Distance 800, 500-1000) blurs from 13 m, full by 18 m;
+    the port had blurred from 5 m. **Range is stored (+0x20 of the effect) and never read**; Detail 1 (focus on Dante)
+    can't happen in a cutscene. The port writes the alpha into the stencil (the frame's alpha) in steps, a depth-tested
+    sprite per step from near to far (three across each slope), and blends the blurred copy by it in one pass. The
+    half-size buffers are 240 x 136.
+  - **SGA.** No threshold: the glow is the frame's colour times a curve of its green (`FUN_001eb060`: a CLUT from the
+    clip's points, 0 at 0 to Alpha at 255; the game moves green into alpha with a 16-bit channel shuffle and reads it
+    as PSMT8H) times a weight per object id (`FUN_001eae70`: the frame's alpha through the ObjectId list; an alpha up to
+    0x80 takes the list's first entry, 0x81 + k its entry k + 1), each a Cd x As / 0x80 pass, shrunk to a quarter.
+    Then for each of DirNum directions (DirOffset + k x 360 / DirNum degrees): Feedback passes, each a copy tinted by
+    Color plus the copy moved by step x (int)(Scale cos, Scale sin) / 16 quarter pixels (step 1, 2, 4, ...; the
+    vertical halved for the field unless Detail) at FIX = Attenuate ^ step; each direction's streak added into an
+    accumulator, which is added to the frame at Color's alpha / 0x80. Demo 59: Scale 8, DirNum 4, DirOffset 23,
+    Feedback 5, Attenuate 0.9, Alpha 64, weight 112 on id 65.
+  - **BGA.** The same source (its own Alpha and ObjectId list), then Feedback passes of four diagonal taps tinted by
+    Color, (k + 1) / 2 quarter pixels across and (k + 1) / 4 quarter rows down on pass k, summed; added at Color's
+    alpha. Demo 59's moon (st506 object 49, id 68, weight 255) is its glow.
+  - **The object ids.** An SCM / MOD object record's flags high byte (+0x31) is 0x80 + its id (0x80: none). `FUN_00199c40`
+    makes it an opaque object's colour alpha (a blended object gets 0x80), so the frame's alpha holds each pixel's
+    object. The port writes it into the stencil: the frame's clear sets 0x80, every draw of the 3D writes 0x80 or its
+    object's id (`post_fx_ids_begin`, `post_fx_id`; the stage by its batches' object tag and the "OID1" table, an actor
+    by the top byte of its object's count). Ids in the disc's cutscene models: SCM 64-72, MOD 1-57.
+  - **Order.** The glows read the ids before the focus overwrites the alpha: the game draws its effects in the order
+    their clips took their slots, and every set file lists SGA / BGA before FCS [inferred from the slot order].
+  - The PSP side: the green and the ids are read through CLUTs (the buffer as 32-bit indices, shift 8 or 24), each
+    product a doubled multiply (src x dst + dst x src: the PS2's 0x80 = 1), the tints through GU_FRAGMENT_2X (a byte
+    as it is), offsets carried over as 640 -> 480 across and 448 -> 272 lines down. DOF (`FUN_001c7bf0`: Power bands
+    between StartZ and EndZ) isn't modelled: it is an FCS at distance 0 from StartZ to EndZ.
+  - Checked in PPSSPP (`screfc_sheet.png`, `fcs_diff.png`, against `nopost 1`): demo 59's moon glows and nothing else
+    in that shot does (the mask), the scaffold beyond 20 m softens, the faces stay sharp; its neon sign (ss506_00, an
+    additive object, so 0x80 in the game too) is unchanged. Test line `glowall 1` weighs every pixel 1, which floods
+    the frame: SGA's four directions of five passes come to about 38 times its source, so the game's glows need their
+    masks. Not compared with PCSX2 (no recording of these frames is on disk).
 - Demo 3's over-the-shoulder shot (frame 1260) was the near plane cutting Dante; the cap is 25 cm, below.
 
 **Demo 3's over-the-shoulder "holes" were the near plane, not culled triangles.** Frame 1240 puts the eye 30-40 cm

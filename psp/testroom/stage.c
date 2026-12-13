@@ -4,6 +4,7 @@
 #include <pspgum.h>
 #include "model_blend.h"
 #include "near_clip.h"
+#include "post_fx.h"
 #include <pspiofilemgr.h>
 #include <psputils.h>
 
@@ -54,6 +55,9 @@ static unsigned char group_hidden[256];   /* by breakable number */
 void stage_hide_group(int number) { if (number > 0 && number < 256) group_hidden[number] = 1; }
 static unsigned char object_hidden[512];   /* by a batch's pad[1] (SCM object + 1; 256 + a prop's index): a cutscene's hide tracks */
 void stage_set_object_hidden(int number, int hidden) { if (number > 0 && number < 512) object_hidden[number] = (unsigned char)(hidden != 0); }
+static const unsigned char *object_ids;   /* a cutscene's glow ids by pad[1] - 1 (stage_set_object_ids) */
+static int object_id_count;
+void stage_set_object_ids(const unsigned char *ids, int count) { object_ids = ids; object_id_count = ids ? count : 0; }
 #define LIFT_TAG 254   /* tools/gimmicks.py: a lift's batches */
 /* Crest switches' parts and seals' boards (tools/gimmicks.py switches_and_seals): tags GIM_TAG0.. Each can be posed by a
  * world-space matrix, hidden, or drawn only on request (a seal, tinted and faded by gimmick_models.c). */
@@ -345,6 +349,7 @@ void stage_draw(void) {
     const unsigned char *vertices;
     unsigned int i;
     int bound = -1, decal_mode = 0, blend_mode = 0, fog_on = sceGuGetStatus(GU_FOG), unfogged = 0;
+    unsigned int id_ref = 0x80u;   /* the glow id the stencil writes now (post_fx_ids_begin set 0x80) */
     if (!header) return;
     textures = (const TexEntry *)(blob + header->tex_table);
     batches = (const Batch *)(blob + header->batch_table);
@@ -416,6 +421,10 @@ void stage_draw(void) {
         if (b->flags & BATCH_SKY) continue;   /* drawn above */
         if (b->pad[0] && b->pad[0] < 256 && group_hidden[b->pad[0]]) continue;   /* a broken prop */
         if (b->pad[1] && b->pad[1] < 512 && object_hidden[b->pad[1]]) continue;   /* hidden by the cutscene */
+        if (post_fx_ids_on) {   /* its object's glow id into the frame's alpha (FUN_00199c40: an opaque object's) */
+            unsigned int oid = b->pad[1] && (int)b->pad[1] <= object_id_count ? object_ids[b->pad[1] - 1] : 0x80u;
+            if (oid != id_ref) { id_ref = oid; post_fx_id(oid); }
+        }
         int g = gim_tag((int)b->pad[0]);
         if (g >= 0 && gim[g].mode >= 2) continue;   /* hidden, or drawn on request (stage_draw_group) */
         int posed=b->pad[0]<256 && group_pose[b->pad[0]].active;
@@ -502,6 +511,7 @@ void stage_draw(void) {
         if (lift) { sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity(); }
     }
     sceGuDepthOffset(0);
+    if (id_ref != 0x80u) post_fx_id(0x80u);
     if (unfogged) sceGuEnable(GU_FOG);
     if (stage_near_cull == 2) sceGuEnable(GU_CLIP_PLANES);
     sceGuDisable(GU_FRAGMENT_2X);

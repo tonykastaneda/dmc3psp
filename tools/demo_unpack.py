@@ -91,7 +91,7 @@ def value(parts):
 
 def parse_clips(src: str):
     """A timeline file: '# Clip' ... '# End' blocks of `Key value...` lines (SetFrame, Life, ClipScale, the file...)."""
-    clips, clip = [], None
+    clips, clip, last = [], None, None
     for line in src.split("\n"):
         line = line.split(";", 1)[0].strip()
         if not line:
@@ -109,7 +109,12 @@ def parse_clips(src: str):
         if clip is None:
             continue
         parts = line.split()
+        if parts[0].lstrip("-").isdigit() and last in clip and (clip[last] is None or isinstance(clip[last], list)):
+            # Rows of numbers under a bare key (ScrEfc's ObjectId: 128 of them, 16 a row)
+            clip[last] = (clip[last] or []) + [value([p]) for p in parts]
+            continue
         clip[parts[0]] = value(parts[1:]) if len(parts) > 1 else None
+        last = parts[0]
     if clip is not None:
         clips.append(clip)
     return clips

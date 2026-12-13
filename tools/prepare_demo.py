@@ -237,7 +237,8 @@ def scm_rig(data: bytes):
                 shade = min(255, round(sum(sum(c[:3]) for c in colors) / (3 * max(1, len(colors))) * 1.25))
                 mesh["objects"].append({"texture": texture, "index_start": start, "index_count": len(mesh["indices"]) - start,
                                         "source": index,   # the SCM object: a .hid keys these, not the sub-meshes
-                                        "mode": blend, "shade": shade})
+                                        "mode": blend, "shade": shade,
+                                        "oid": data[0x30 + index * 48 + 1] if not (blend & 0xF) else 0x80})
     skel = {"count": node_count, "parents": parent, "local": [r[:3] for r in records],
             "world": [(0.0, 0.0, 0.0)] * node_count}
     return skel, mesh, order, [r[4:7] for r in records]
@@ -626,7 +627,8 @@ def bake_cast(timeline, files, blob: bytearray, work: Path = None):
             t |= (blend & 0x80) << 8 | (blend & 0x20) << 16 | (blend & 0x40) << 16 | (blend & 0x10) << 19
             if "shade" in o:
                 t |= 1 << 20 | (o["shade"] & 0xFF) << 24
-            blob += struct.pack("<3I", t, o["index_start"], o["index_count"])
+            # The count's top byte: the object's glow id (prepare_skinned_model.object_id; 0 in an older bin = 0x80).
+            blob += struct.pack("<3I", t, o["index_start"], o["index_count"] | (o.get("oid", 0x80) & 0xFF) << 24)
         if any(o.get("mode", 0) & 0x40 for o in mesh["objects"]) and "alphas" in mesh:
             # An object with its vertices' alpha (bit 22): u8 per vertex (255 = 1), right after the object table.
             align(blob)
@@ -880,21 +882,44 @@ SCREEN_KINDS = {"FCS": 1, "DOF": 2, "SGA": 3, "BGA": 4}
 
 
 def bake_screen_effects(timeline) -> bytes:
-    """ScrEfc FCS / DOF / SGA / BGA clips: {f32 start, life (Life / ClipScale), u8 kind (1 FCS, 2 DOF, 3 SGA, 4 BGA),
-    Power, Alpha, Feedback, u32 Color, f32 a, b, c, d}. FCS: Distance, OutStartZ, OutEndZ, Range; DOF: StartZ, EndZ;
-    SGA: Scale, Attenuate, DirNum, DirOffset."""
+    """ScrEfc FCS / DOF / SGA / BGA clips (docs/CUTSCENES.md "ScrEfc blur and glow"): "SFX2", u32 count, u32 table
+    count, then by start {f32 start, life (Life / ClipScale); u8 kind (1 FCS, 2 DOF, 3 SGA, 4 BGA), Power, Alpha,
+    Feedback; u32 Color; f32 v[5]; u8 Detail, ObjectId table (255 none), pad[2]} (40 bytes), then the tables (128 bytes:
+    a weight per object id, FUN_001eae70). v: FCS Distance, OutStartZ, OutEndZ, InStartZ, InEndZ (FUN_001c8980; its
+    Range is stored at +0x20 and never read); DOF StartZ, EndZ; SGA Scale, DirNum, DirOffset, Attenuate (FUN_001d0fd0)."""
     clips = sorted((c for t in timeline["tracks"] if t["kind"] == "ScrEfc" for c in t["clips"]
                     if str(c.get("Id", "")) in SCREEN_KINDS), key=lambda c: float(c.get("SetFrame", 0.0)))
-    out = bytearray(b"SFX1" + struct.pack("<I", len(clips)))
+    records, tables = bytearray(), []
     for c in clips:
         kind = SCREEN_KINDS[str(c["Id"])]
         life = max(float(c.get("Life", 1.0)) / (float(c.get("ClipScale", 1.0) or 1.0)), 1.0)
         f = lambda key: float(c.get(key, 0.0) or 0.0)
-        vals = {1: (f("Distance"), f("OutStartZ"), f("OutEndZ"), f("Range")), 2: (f("StartZ"), f("EndZ"), 0.0, 0.0),
-                3: (f("Scale"), f("Attenuate"), f("DirNum"), f("DirOffset")), 4: (0.0, 0.0, 0.0, 0.0)}[kind]
-        out += struct.pack("<2f4BI4f", f("SetFrame"), life, kind, int(f("Power")) & 0xFF, int(f("Alpha")) & 0xFF,
-                           int(f("Feedback")) & 0xFF, int(c.get("Color", 0) or 0) & 0xFFFFFFFF, *vals)
-    return bytes(out)
+        vals = {1: (f("Distance"), f("OutStartZ"), f("OutEndZ"), f("InStartZ"), f("InEndZ")),
+                2: (f("StartZ"), f("EndZ"), 0.0, 0.0, 0.0),
+                3: (f("Scale"), f("DirNum"), f("DirOffset"), f("Attenuate"), 0.0), 4: (0.0,) * 5}[kind]
+        table = 255
+        ids = c.get("ObjectId")
+        if kind in (3, 4) and isinstance(ids, list):
+            row = bytes(int(v) & 0xFF for v in (ids + [0] * 128)[:128])
+            if row not in tables:
+                tables.append(row)
+            table = tables.index(row)
+        # Detail: FCS's parse writes 0 whatever it reads (FUN_002902e0), so a cutscene's focus is always Distance.
+        detail = 0 if kind == 1 else int(f("Detail")) & 0xFF
+        records += struct.pack("<2f4BI5f4B", f("SetFrame"), life, kind, int(f("Power")) & 0xFF, int(f("Alpha")) & 0xFF,
+                               int(f("Feedback")) & 0xFF, int(c.get("Color", 0) or 0) & 0xFFFFFFFF, *vals, detail, table,
+                               0, 0)
+    return b"SFX2" + struct.pack("<2I", len(clips), len(tables)) + bytes(records) + b"".join(tables)
+
+
+def stage_object_ids(scm: bytes) -> bytes:
+    """"OID1", u32 count, then the stage SCM's objects' glow ids (prepare_skinned_model.object_id: the flags high byte
+    of an opaque object, else 0x80), padded to 4. A stage batch's 8th word is its object + 1."""
+    from prepare_skinned_model import object_blend
+    count = scm[0x10]
+    ids = bytes(scm[0x30 + k * 48 + 1] if not (object_blend(struct.unpack_from("<I", scm, 0x30 + k * 48 + 8)[0], scm=True) & 0xF)
+                else 0x80 for k in range(count))
+    return b"OID1" + struct.pack("<I", count) + ids + bytes(-count % 4)
 
 
 def main():
@@ -962,8 +987,13 @@ def main():
     blob += struct.pack("<I", len(events))
     for frame, obj, hidden in events:
         blob += struct.pack("<f2H", frame, obj, hidden)
-    # Then the ScrEfc screen passes: "SFX1", u32 count, then 32-byte records by start (post_fx.c, demo_post_fx).
+    # Then the ScrEfc screen passes ("SFX2", post_fx.c, demo_post_fx) and the stage's object ids ("OID1").
     blob += bake_screen_effects(timeline)
+    stage_name = next((str(c.get("Model", "")) for t in timeline["tracks"] if t["kind"] == "Model" for c in t["clips"]
+                       if str(c.get("Model", "")).lower().startswith("st") and str(c.get("Model", "")).lower().endswith(".scm")), "")
+    stage_scm = work / "model" / stage_name if stage_name else None
+    blob += stage_object_ids(stage_scm.read_bytes() if stage_scm and stage_scm.exists() and stage_scm.stat().st_size > 0x30
+                             else bytes(0x30))
     tex_at, tex_count, actor_at, actor_count, resident, fx = bake_cast(timeline, files, blob, work)
     struct.pack_into("<4s11I", blob, 0, b"DMO3", len(camera), cam_at_offset, tex_at, tex_count, actor_at, actor_count,
                      resident, sub_at, len(subs), fade_at, len(fades))

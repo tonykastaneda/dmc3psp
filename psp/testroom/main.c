@@ -1624,7 +1624,13 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuClearColor(clear);
     }
     sceGuClearDepth(0);
-    sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+    if (demo_active() && demo_object_ids()) {
+        /* A cutscene's glow weighs object ids: the frame's alpha (the stencil) starts at 0x80, no id, and every draw
+         * of the 3D writes its own (post_fx.h; the game's opaque objects write theirs as their alpha). */
+        sceGuClearStencil(0x80);
+        sceGuClear(GU_COLOR_BUFFER_BIT | GU_STENCIL_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+        post_fx_ids_begin();
+    } else sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
     sceGumMatrixMode(GU_PROJECTION);
     sceGumLoadIdentity();
@@ -1894,6 +1900,7 @@ scene_done:
         int sx, sy, size;
         const char *line = options_subtitles ? demo_subtitle(&sx, &sy, &size) : NULL;
         unsigned int fade = demo_fade();
+        post_fx_ids_end();
         {   /* ScrEfc blur and glow over the 3D (post_fx.c) */
             PostFx fx;
             if (demo_post_fx(&fx, demo_view_near, 60000.0f)) post_fx_draw(frame_draw_buffer, &fx);
@@ -2999,6 +3006,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "rawfov ", 7) == 0) demo_raw_fov = atoi(line + 7);   /* tests: 1 passes channel 12 raw */
         else if (strncmp(line, "nofog ", 6) == 0) demo_no_fog = atoi(line + 6);     /* tests: 1 leaves GFG off */
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
+        else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
         else if (strncmp(line, "realdt ", 7) == 0) cmp_realdt = atoi(line + 7);
         else if (strncmp(line, "spin ", 5) == 0) sscanf(line + 5, "%f %d %d", &cmp_spin_rate, &cmp_spin_from, &cmp_spin_to);
         else if (strncmp(line, "walkto ", 7) == 0 && cmp_walk_count < CMP_MAX_WALKS) {

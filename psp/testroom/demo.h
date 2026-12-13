@@ -23,5 +23,7 @@ const char *demo_subtitle(int *x, int *y, int *size);   /* the line shown now, o
 #include "post_fx.h"
 /* The ScrEfc blur / glow on this frame (post_fx.c), for a projection's near and far: 1 if any. */
 int demo_post_fx(PostFx *fx, float near, float far);
-extern int demo_no_post;                    /* tests: "nopost 1" */
+extern int demo_no_post;                    /* tests: "nopost 1"; the debug menu's Cutscene Look Off */
+extern int demo_glow_all;                   /* tests: "glowall 1" weighs every pixel 1 in SGA / BGA */
+int demo_object_ids(void);                  /* a live glow weighs object ids: the scene writes them (post_fx.h) */
 #endif
