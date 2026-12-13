@@ -6,17 +6,56 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | --- | --- | --- |
 | `CSceneBoot` | Saving-icon notice, needs OK | Not in |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
-| `CSceneStartMenu` | New Game, Load Game, Options | All three shown. New and Load both go to Mission Select. Options is locked |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | Easy and Normal rows, mission 1 or 2. SQUARE toggles the Turbo tag |
-| `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start. Customize is locked |
+| `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game and Load Game (the PSP's save dialog) go to Mission Select; Options is the port's retail-style Options screen |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | Easy and Normal rows, each mission 1-20 as it's unlocked by clearing the one before; the Debug Room, Bloody Palace, Save and Load. SQUARE toggles the Turbo tag. Demo Digest, Total Ranking and Gallery aren't in |
+| `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
-| `CSceneResult` | Mission Clear with ranks and results | Mission Clear heading only, then back to Mission Select |
+| `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
 
 Things measured on the HD Collection that shaped this:
 
 - Choosing Mission 1 plays the opening movie and the Mission 1 intro, 326 s in all, and they can't be skipped. Only then comes the briefing, with Customize highlighted. The port lets you skip.
 - Mission 2 opens with about a minute of "you guys wrecked my shop", then Now Loading. No movie on the disc shows it, so it's taken to be a real-time scripted event (GDATA has 22 `EVT` entries, not read yet). The port has no intro for Mission 2 until those run.
 - The pause menu is Status, Save Data, Quit the Mission, Restart the Mission, Options, Exit. Restart goes back to the briefing on the real game. In the port it restarts straight away, without the movie. Status opens the game's Status index (ITEM, EQUIP, MAP, FILE, EXIT; slot 2637). Item lists what's held on the item shop's screen and uses it as the game does (FUN_00427660 in SLUS_213.61): Vital Star S +3000 HP, Vital Star L all of it, Devil Star +10000 of Devil Trigger (all ten runes), Holy Water back to the game: 40 frames later (FUN_0021f080 / FUN_002e0930; the pause menu stays shut meanwhile, FUN_0023cdd0) every enemy takes Dante's attack record 0x5a6a70 for the difficulty (10000 on Easy and Normal) times its class's Holy Water column (Cerberus 25%, Vergil 20%, Lady 4%, a Pawn 7%, a Hell 25% ...: StandIns.md) and V0x36e plays on him. The Vital Stars wait on HP not being full and the Devil Star on the gauge (FUN_00427450: "You can't use this item now."). Equip shows the weapons and style (CUIDStatusWeapon); Map the mission's areas and the rooms visited, with the zoom and the doors' markers (CUIDStatusMap, MAP.BIN); File the item, enemy, devil arm, gun, style and library files unlocked so far (CUIDStatusFile / CUIDStatusFileSec, FILE.BIN), without an entry's own page (StandIns.md). Save Data opens the save dialog mid-mission (orbs, items and arms held now; loading starts this mission from its beginning) and the pause menu stays up after it. The debug toggles live under Options.
+
+## Mission Clear
+
+`CSceneResult` (vtable `0x605e00`; its update `FUN_00307800`: `FUN_00307f80` a mission's, `FUN_00307850` the
+Palace's) loads the result screen, `CUIDResult` (vtable `0x607988`, made by `FUN_003618a0`), and its sound bank, GDATA
+219, as type 7. The port: `result.c` (the counters and the grading) and `menu.c` `menu_result` (the screen).
+
+**What the game counts**, in the session (`*0x1d0d710`, zeroed for a mission), measured on the PS2 (PCSX2 from the
+100% save, PINE reads on the hidden desktop) and found in the code:
+
+| Row | Session | Counted |
+| --- | --- | --- |
+| Time | +0x8c | play frames at 60 a second: still through the opening cutscene (0 until Dante is on the street) and while paused |
+| Red Orbs | +0x94 | each Red Orb taken (`FUN_002f3750`, `FUN_0020be20`: +0x1c held and +0x94), and the bonus after the screen |
+| Stylish PTS. | +0x14c / +0x150 | the style meter's `+0x100 / +0x104` (Dante +0x3d90, `FUN_00340fd0`): every blow adds its attack record's damage to +0x104, a scored one (not a repeat inside its window) damage x (10 + 10 x the rank it leaves) to +0x100 (PS2: Rebellion's 100 / 80 / 130 added that weight, a repeat 0 to the sum). Copied to the session at a room's exit (`FUN_0025b740`) and back on the next (`FUN_0025b420`), so a Continue starts from the room's entry; the row is sum / weight x 100 |
+| Damage | +0x90 | HP lost, each hit's before less after (`FUN_002e7f10`) |
+| Item Used | +0x98 | Vital Star S 200, Vital Star L 400, Devil Star 200, Holy Water 400 (`FUN_00427660`), a Gold or Yellow Orb's rebirth 500 (`FUN_00513c10`) |
+
+**The grading** (`FUN_003620d0`), from one table at `0x599730`: mission x 0x298 + difficulty x 0x84 (+0x3910 for
+Vergil). Each row has four thresholds S, A, B, C (`FUN_00366030`): time (as h x 10000 + m x 100 + s, `FUN_003656d0`),
+damage and items must be under them, orbs and style over (Mission 20's orb thresholds are negative: always S). The
+overall rank (`FUN_00365340`) is the rows' (rank + 1) averaged against four floats (4.5, 3.5, 2.5, 1.5 everywhere); the
+rank kept is 5 when that and every row are S (`FUN_003654f0`), stored in the session's +0x75 + mission only if higher.
+The bonus by the overall rank (`FUN_003655a0`: 5000 / 3000 / 2000 / 1000 / 500) and, where the mission's first byte is
+set, the boss bonus (`FUN_00365670`); both go onto the Red Orbs held and the mission's count before the choices.
+`tools/prepare_menu.py` writes the table into `menu_runtime.h` (`result_grades`, `result_boss_flag`).
+
+**The screen**: id 0xdd is GDATA 1665 in English (`FUN_004392b0`), a PAC of 14 flat MODs, `CUIDResult`'s models: 0 the
+heading and the rows' names, 1 the time's digits, 2-5 the other rows', 6 each row's rank letter, 7 Devil Hunter Rank /
+Rank Bonus / Boss Bonus, 8 and 9 the bonuses, 10 and 13 the overall letter (settled and landing), 11 the band, 12 Save /
+Mission Select / Next; behind them Dante's picture, id 0xf5 (GDATA 1683, his first costume; 1682-1687 by costume). A
+digit or a letter is the quad's texture moved (`FUN_001a3c60`) by the tables at `0x5f7d90` / `0x5f7de0`. The phases
+(`FUN_00361fd0`): 60 frames, then each row counts up digit by digit from the units (`FUN_003657e0`: each place spins
+0-9 and back, then counts to its digit; tick 0x1f every other frame), 30 frames, its letter lands bright (0x20) and
+dims to normal in steps of 8 after 20; then Devil Hunter Rank (0x21), 60 frames, the letter falls in from 10 times its
+size, fading up (the settled one with 0x24, a 10-frame shake); the bonuses count up (0x21 for each label); the band
+fades up and the choices come, Next first, the chosen one pulsing (`FUN_003649e0`). Cross skips a phase to its end.
+Save opens the save dialog and comes back to the choices (`FUN_003087a0`); Next goes to the next mission's briefing;
+Mission 20's first clear offers Next alone.
 
 ## Purpose-built for 16:9
 

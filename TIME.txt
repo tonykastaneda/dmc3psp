@@ -2421,3 +2421,4 @@
 [2026-12-12 18:23:15.014 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,384,363 bytes)
 [2026-12-12 18:24:53.771 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,384,075 bytes)
 [2026-12-12 18:29:15.868 -08:00] Item 23: the Mission Clear results (CSceneResult / CUIDResult) ported: the session's counters (time, HP lost, orbs taken, item costs, the style meter's damage-weighted figure; PS2-measured with PCSX2 on the hidden desktop), the grading table 0x599730, the bonus, best rank in the save (v2), GDATA 1665 / 1683 art and its phases, sound bank GDATA 219; PPSSPP res_m1 / res_m2.
+[2026-12-12 18:30:35.725 -08:00] Item 23 ticked: GAME_FLOW scene table and Mission Clear section, StandIns, FINISH_LINE 23 of 23.

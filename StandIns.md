@@ -27,6 +27,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   fog reaches full colour at its far [inferred]. The sky dome is left unfogged. FCS / DOF blur and SGA / BGA glow are a
   quarter-size GE pass (post_fx.c): the blur's depth bands and the glow's threshold are the port's, FCS's near band and
   SGA's directional smear (Scale, DirNum, Attenuate) aren't modelled, and its look isn't compared with the PS2 yet. Demo 3's over-the-shoulder shot shows holes where the near plane cuts Dante.
+- **Mission Clear results** (`result.c`, `menu.c` menu_result; docs/GAME_FLOW.md "Mission Clear"): the game's
+  counters, table, bonus and screen. Left as the port's: the best rank is kept per difficulty (the game's session holds
+  the played mission's; the port's Mission Select has a row per difficulty); in Turbo the clock counts real seconds
+  (the PS2's counter in Turbo isn't measured); a blow without an attack record (the port's estimated reach hits) adds
+  no style weight; the 4:3 layout's halves are moved apart for the wide screen.
 - **Model blends** (`model_blend.h`, traced; docs/CUTSCENES.md): an object's record word at +8 is its draw state, as
   `FUN_00199380` builds its GS registers (ALPHA from the table at 0x58ddf0, the depth write, fog, unlit 0x20 / bit 17,
   vertex alpha 0x10). Left as the port's: the alpha test stays each draw site's threshold, where the game tests an

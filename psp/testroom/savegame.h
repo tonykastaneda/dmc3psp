@@ -5,7 +5,7 @@
  * port's icon (the EBOOT's ICON0), a title and a line of detail, as the game's save screen lists its slots. What's
  * kept is what the game's save struct keeps that the port has (docs/SHOP.md "Save / session struct"): missions
  * cleared per difficulty, Red Orbs, the shop's items held and times bought, Blue Orb fragments, the Devil Arms and
- * styles got, and the Bloody Palace's best level. */
+ * styles got, the Bloody Palace's best level and each mission's best result rank. */
 typedef struct {
     char magic[4];               /* "D3PS" */
     unsigned int version;        /* SAVEGAME_VERSION */
