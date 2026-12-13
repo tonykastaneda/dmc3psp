@@ -81,6 +81,24 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
+## Overlooked (2026-12-13) (0 of 9)
+
+Whole features of the game the port never started.
+
+- [ ] 1. Difficulties: Hard, Very Hard and Dante Must Die on Mission Select as the game unlocks them; the EST tables'
+  columns for them; the enemies' and bosses' difficulty factors; DMD's devil-triggering enemies; the results' grading
+  per difficulty; then Heaven or Hell and Hell and Hell if the game's code has them.
+- [ ] 2. Gold Orb mode (0x1d0d740): its selection, the shop selling Gold or Yellow, the Game Over flow with slot 1709.
+- [ ] 3. Total Ranking on Mission Select, over the best ranks the results screen saves.
+- [ ] 4. Demo Digest on Mission Select: the cutscenes and movies unlocked so far.
+- [ ] 5. Gallery on Mission Select: the game's art galleries and their unlocks.
+- [ ] 6. The boot screen (CSceneBoot): the saving-icon notice that needs OK, with the game's own art.
+- [ ] 7. Costumes: the costume select, Dante's other costumes (GDATA 3191-3223, the results' portrait 1682-1687), their
+  unlocks, Super Dante's infinite Devil Trigger.
+- [ ] 8. Vergil as a playable character (Vergil mode): selectable, with his missions' flow, styles, weapons and shop.
+- [ ] 9. Smaller ones: the cutscene cloth's wind (PortJobs.md's last box); the Queen's charge ending on the wall's
+  0x30000 flag; GERYON_SPEC.md and geryon_boss.c's missile record kind (2, not 0); the File page's entries' own pages.
+
 ## Needs a PS2 capture to settle (off the line unless captured)
 
 - Cutscenes' glow / depth of field and colour; the fog and brightness fits (Mission 20's street, the cutscenes).
