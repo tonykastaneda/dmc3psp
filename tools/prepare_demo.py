@@ -18,7 +18,8 @@ DEMO_nnn.BIN (little endian; offsets from its start):
   texture: {u32 width, height, pixels (8-bit, swizzled), palette (256 ABGR)}
   actor (128 bytes): i32 slot, parent actor (CnsPos, -1), parent bone, bones, vertices, indices, objects, motions;
     u32 parents (i8), local (f32x3), rest (f32x3), vertices ({u, v, normal, position} f32), skin ({bones, weights}
-    u8x3 each, 8 bytes), indices (u16), objects ({texture (bits 16-19: its blend), first index, count}), motions ({f32 set, end, scale, skip;
+    u8x3 each, 8 bytes), indices (u16), objects ({texture (bits 0-14; bits 15-23 its draw state: bake_cast), first index, count}; an object
+    with its vertices' alpha: u8 per vertex right after them, 16-aligned), motions ({f32 set, end, scale, skip;
     u32 MOT offset, size; 32 bytes}), the bone its bounding sphere is about, its radius (f32); f32 pos[3], rot[3] (the clip's adjustments), shown from / to; u32 hide switches, their offset ({f32 frame,
     u32 on}); the last 8 bytes are the cloth block's offset and size (0: no .clt). The block is u32 script count,
     clip count, then each script (u32 chain count; each chain f32 gravity, spring, max speed, stiffness, i32 limit,
@@ -227,14 +228,16 @@ def scm_rig(data: bytes):
             for f in strip_faces([bool(c[3] & 2) for c in colors]):
                 mesh["indices"].extend(base + v for v in f)
             if len(mesh["indices"]) > start:
-                blend = data[0x30 + index * 48 + 8] & 0x0f   # its blend, as a MOD object's (demo 59's neon sign: 2)
+                # Its draw state, as a MOD object's (FUN_0019c130, prepare_skinned_model.object_blend; demo 59's neon sign: 2)
+                from prepare_skinned_model import object_blend
+                blend = object_blend(struct.unpack_from("<I", data, 0x30 + index * 48 + 8)[0], scm=True)
                 # A piece is scenery: drawn unlit at its baked vertex colour, as the stage is (x1.25, prepare_stage
                 # STAGE_BRIGHTNESS), one grey level per draw (the pieces' colours are near-grey). Lit like a character
                 # demo 9's night sky (ss510_04, baked 92) came out bright blue where the PS2's is dark.
                 shade = min(255, round(sum(sum(c[:3]) for c in colors) / (3 * max(1, len(colors))) * 1.25))
                 mesh["objects"].append({"texture": texture, "index_start": start, "index_count": len(mesh["indices"]) - start,
                                         "source": index,   # the SCM object: a .hid keys these, not the sub-meshes
-                                        "mode": blend if blend in (2, 3, 4) else 0, "shade": shade})
+                                        "mode": blend, "shade": shade})
     skel = {"count": node_count, "parents": parent, "local": [r[:3] for r in records],
             "world": [(0.0, 0.0, 0.0)] * node_count}
     return skel, mesh, order, [r[4:7] for r in records]
@@ -613,12 +616,21 @@ def bake_cast(timeline, files, blob: bytearray, work: Path = None):
         blob += struct.pack(f"<{len(mesh['indices'])}H", *mesh["indices"])
         object_at = align(blob)
         for o in mesh["objects"]:
-            # Bits 16-19: the object's blend (its MOD record's byte 8, prepare_skinned_model.build_mesh).
-            # Bit 20: an SCM piece's object, drawn unlit at the grey level in bits 24-31 (its baked colour).
-            t = a["tex_ids"].get(o["texture"], 0) | (o.get("mode", 0) & 0xF) << 16
+            # The object's draw state (prepare_skinned_model.object_blend, its record's word at +8): bits 16-19 its
+            # blend (0 opaque, 1 alpha, 2 add, 3 subtract), bit 21 unlit, bit 22 its vertices' alpha, bit 23 writes
+            # depth while blended, bit 15 not fogged. Bit 20: an SCM piece's object, drawn unlit at the grey level in
+            # bits 24-31 (its baked colour). Bits 0-14: its texture.
+            blend = o.get("mode", 0)
+            t = a["tex_ids"].get(o["texture"], 0) | (blend & 0xF) << 16
+            assert t & 0xFFFF < 0x8000
+            t |= (blend & 0x80) << 8 | (blend & 0x20) << 16 | (blend & 0x40) << 16 | (blend & 0x10) << 19
             if "shade" in o:
                 t |= 1 << 20 | (o["shade"] & 0xFF) << 24
             blob += struct.pack("<3I", t, o["index_start"], o["index_count"])
+        if any(o.get("mode", 0) & 0x40 for o in mesh["objects"]) and "alphas" in mesh:
+            # An object with its vertices' alpha (bit 22): u8 per vertex (255 = 1), right after the object table.
+            align(blob)
+            blob += bytes(mesh["alphas"])
         motion_at = align(blob)
         blob += bytes(32 * len(a["motions"]))
         for k, (s, e, scale, skip, data) in enumerate(a["motions"]):

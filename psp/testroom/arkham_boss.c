@@ -508,11 +508,13 @@ static void skin_part(int part, const Transform *bones) {
 static void draw_part(int part) {
     const ArkhamMesh *m = &arkham_parts[part];
     int i, bound = -1, pass, was = sceGuGetStatus(GU_BLEND);
+    int lit = sceGuGetStatus(GU_LIGHTING), fog = sceGuGetStatus(GU_FOG);
+    unsigned int flags = 0;   /* the last object's (model_object_flags) */
     /* Opaque objects first, then the ones that blend (their MOD byte 8: the body's glowing seams are additive). */
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < m->objects_count; ++i) {
             const Dmc3ModelObject *o = &m->objects[i];
-            if ((o->blend != 0) != pass) continue;
+            if (((o->blend & MODEL_BLEND_MODE) != 0) != pass) continue;
             if ((int)o->texture != bound) {
                 const Dmc3Texture *t;
                 bound = (int)o->texture;
@@ -523,9 +525,12 @@ static void draw_part(int part) {
                 sceGuTexFlush();
             }
             if (pass) model_object_blend(o->blend, was);
+            model_object_flags(o->blend, flags, lit, fog);
+            flags = o->blend;
             sceGumDrawArray(GU_TRIANGLES, VTYPE, (int)o->index_count, indices[part] + o->index_start, vertices[part]);
         }
     }
+    model_object_flags(0, flags, lit, fog);
     model_object_blend(0, was);
 }
 static void place(const float at[3], float yaw) {

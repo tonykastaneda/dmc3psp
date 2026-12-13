@@ -18,7 +18,8 @@ Blob layout (little-endian, every section 16-byte aligned):
   header  'STG1', version, counts, spawn, bounds, section offsets
   textures: per texture {w, h, levels, alpha flag, level offsets[8]} + RGBA8888 levels (GE swizzled)
   batches: {texture, first vertex, vertex count, flags (1 = alpha test, 2 = decal, 4 = alpha blend, 8 = sky,
-           16 / 32 = the SCM object's additive / subtractive blend, its record's byte 8),
+           16 / 32 = the SCM object's additive / subtractive blend, its record's byte 8; 64 = such a blend writes
+           depth, the record's bit 20; 128 = not fogged, its bit 16: prepare_skinned_model.object_blend),
             first chunk, chunk count, 2 pad}
   chunks (header 'reserved' = offset): {first vertex, vertex count, float min[3], max[3]}; a
             batch's triangles grouped by CHUNK x CHUNK XZ cell for culling
@@ -761,7 +762,8 @@ def main() -> None:
         """The sky's batches are drawn without depth: farthest first (the dome, then the far ground, the clouds)."""
         vs = [v for t in batches[i][2] for v in t]
         return sum(math.dist(v[:3], centre) for v in vs) / len(vs)
-    blend_of = lambda i: batches[i][6] if len(batches[i]) > 6 else 0   # the SCM object's blend (2 add, 3 subtract)
+    blend_of = lambda i: (batches[i][6] if len(batches[i]) > 6 else 0) & 0xF   # the SCM object's blend (2 add, 3 subtract)
+    blend_flags = lambda i: batches[i][6] if len(batches[i]) > 6 else 0   # with object_blend's flags
     # The sky's glows (additive) go on after the sky they light, the rest farthest first.
     order = sorted(range(len(batches)), key=lambda i: (not is_sky(i), is_sky(i) and blend_of(i) in (2, 3),
                                                        -sky_distance(i) if is_sky(i) and args.scm else 0.0,
@@ -800,7 +802,8 @@ def main() -> None:
             first += len(g) * 3
         struct.pack_into("<8I", blob, batch_table + 32 * slot, texture, batch_first, first - batch_first,
                          (1 if kind == 1 else 0) | (2 if decal else 0) | (4 if kind == 2 else 0) | (8 if len(batches[bi]) > 5 and batches[bi][5] else 0)
-                         | (16 if blend_of(bi) == 2 else 32 if blend_of(bi) == 3 else 0),
+                         | (16 if blend_of(bi) == 2 else 32 if blend_of(bi) == 3 else 0)
+                         | (64 if blend_of(bi) in (2, 3) and blend_flags(bi) & 0x10 else 0) | (128 if blend_flags(bi) & 0x80 else 0),
                          chunk_first, len(chunks) - chunk_first, group, batches[bi][7] if len(batches[bi]) > 7 else 0)
     chunk_table = align(blob)
     for c in chunks:

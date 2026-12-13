@@ -48,6 +48,7 @@ typedef struct {
 } DemoActorData;
 typedef struct { float set, end, scale, skip; unsigned int mot, size; unsigned int pad[2]; } DemoMotionClip;
 typedef struct { float u, v, nx, ny, nz, x, y, z; } DemoVertex;
+typedef struct { float u, v; unsigned int color; float nx, ny, nz, x, y, z; } DemoVertexAlpha;   /* vertex alpha */
 typedef struct { unsigned char bone[3], weight[3], pad[2]; } DemoSkin;
 typedef struct { unsigned int texture, first, count; } DemoObject;
 typedef struct { float start, scale, first; unsigned int mode, table, objects; } DemoHideClip;   /* 0 off, 1 on, 2 per object */
@@ -55,12 +56,21 @@ typedef struct { float m[3][3]; } M3;
 
 #define DEMO_MAX_BONES 48
 #define DEMO_VTYPE (GU_TEXTURE_32BITF | GU_NORMAL_32BITF | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D)
+/* An object's texture word past its texture (bits 0-14; prepare_demo.bake_cast, from its record's word at +8 as
+ * prepare_skinned_model.object_blend reads it): */
+#define DEMO_OBJ_NO_FOG (1u << 15)
+#define DEMO_OBJ_PIECE (1u << 20)          /* an SCM piece's: unlit at the grey level in bits 24-31 */
+#define DEMO_OBJ_UNLIT (1u << 21)
+#define DEMO_OBJ_VERTEX_ALPHA (1u << 22)   /* its vertices' own alpha: u8 per vertex after the object table */
+#define DEMO_OBJ_DEPTH (1u << 23)          /* blended, it still writes depth */
 
 typedef struct {
     const DemoActorData *d;
     Motion *motions;           /* each clip's, parsed while it's loaded */
     unsigned char **motion_data;   /* each clip's MOT, read from the file as the clip comes up (0: not loaded) */
     DemoVertex *skinned;       /* drawn this frame */
+    DemoVertexAlpha *alpha_v;  /* the same with its vertex alpha, for an actor with DEMO_OBJ_VERTEX_ALPHA objects (0: none) */
+    const unsigned char *alpha;   /* that alpha, u8 per vertex */
     M3 world_rot[DEMO_MAX_BONES];
     float world_pos[DEMO_MAX_BONES][3];
     int posed, visible, skinned_heap;
@@ -215,6 +225,7 @@ static void free_actors(void) {
             free(actors[i].motion_data);
         }
         if (actors[i].skinned_heap) free(actors[i].skinned);
+        free(actors[i].alpha_v);
     }
     if (actors && actors_heap) free(actors);
     actors = 0;
@@ -245,6 +256,15 @@ static int load_actors(void) {
             continue;
         }
         memcpy(a->skinned, blob + table[i].vertex_at, sizeof(DemoVertex) * (size_t)table[i].vertices);
+        {   /* an object with its vertices' alpha (the game's mesh flag 0x800, FUN_00199c40): a coloured copy to draw */
+            const DemoObject *obj = (const DemoObject *)(blob + table[i].object_at);
+            int o;
+            for (o = 0; o < table[i].objects && !(obj[o].texture & DEMO_OBJ_VERTEX_ALPHA); ++o) {}
+            if (o < table[i].objects) {
+                a->alpha = blob + ((table[i].object_at + 12u * (unsigned int)table[i].objects + 15u) & ~15u);
+                a->alpha_v = memalign(16, sizeof(DemoVertexAlpha) * (size_t)table[i].vertices);
+            }
+        }
         (void)clips; (void)k;
     }
     return actor_count;
@@ -728,6 +748,15 @@ static void skin(Actor *a) {
         a->skinned[i].nx = nx; a->skinned[i].ny = ny; a->skinned[i].nz = nz;
     }
     sceKernelDcacheWritebackRange(a->skinned, sizeof(DemoVertex) * (size_t)d->vertices);
+    if (a->alpha_v) {
+        for (i = 0; i < d->vertices; ++i) {
+            DemoVertexAlpha *o = &a->alpha_v[i];
+            const DemoVertex *s = &a->skinned[i];
+            o->u = s->u; o->v = s->v; o->color = (unsigned int)a->alpha[i] << 24 | 0x00ffffffu;
+            o->nx = s->nx; o->ny = s->ny; o->nz = s->nz; o->x = s->x; o->y = s->y; o->z = s->z;
+        }
+        sceKernelDcacheWritebackRange(a->alpha_v, sizeof(DemoVertexAlpha) * (size_t)d->vertices);
+    }
 }
 
 /* Whether a sphere is in the view (clip = projection * view, read from GUM). */
@@ -983,7 +1012,7 @@ static void demo_lights_off(void) {
 
 void demo_draw(void) {
     const DemoTexture *tex;
-    int lit = 0;
+    int lit = 0, fog = sceGuGetStatus(GU_FOG);   /* fog: the scene's (an object's DEMO_OBJ_NO_FOG) */
     int i, k, bound = -1;
     ScePspFMatrix4 view, proj, clip;
     if (!playing || !actor_count) return;
@@ -1043,7 +1072,7 @@ void demo_draw(void) {
         skin(a);
         if (near) near = near_clip_prepare(a->skinned, (int)a->d->vertices);   /* 0: wholly on one side */
         for (k = 0; k < a->d->objects; ++k) {
-            unsigned int texture = obj[k].texture & 0xffffu, mode = (obj[k].texture >> 16) & 0xfu;
+            unsigned int texture = obj[k].texture & 0x7fffu, mode = (obj[k].texture >> 16) & 0xfu;
             if (texture < head->texture_count && (int)texture != bound) {
                 const DemoTexture *t = &tex[texture];
                 bound = (int)texture;
@@ -1052,23 +1081,41 @@ void demo_draw(void) {
                 sceGuTexFlush();
             }
             if (hide && !object_state(hide_all, hide_last, (unsigned int)k)) continue;
-            /* The object's blend (its MOD record's byte 8, model_blend.h): 2 adds (eye highlights), 3 subtracts
-             * (Arkham's veins), 4 subtracts the colour whole, else normal. Blending stays on in demos. */
-            if (mode >= 2) model_object_blend(mode, 1);
-            if (obj[k].texture & (1u << 20)) {
-                /* An SCM piece's object: scenery, unlit at its baked colour (prepare_demo scm_rig), as the stage. */
-                unsigned int g = obj[k].texture >> 24;
-                sceGuDisable(GU_LIGHTING);
-                if (lit) sceGuDisable(GU_FRAGMENT_2X);   /* its colour isn't halved */
-                sceGuColor(0xff000000u | g << 16 | g << 8 | g);
+            {
+                /* The object's draw state (its record's word at +8, model_blend.h; FUN_00199380): its blend (0
+                 * opaque, 1 alpha, 2 adds: eye highlights, 3 subtracts: Arkham's veins), whether a blended one
+                 * writes depth, unlit, not fogged, its vertices' alpha. Blending stays on in demos. */
+                unsigned int w = obj[k].texture;
+                unsigned int blend = mode | ((w & DEMO_OBJ_DEPTH) ? MODEL_BLEND_DEPTH : 0u);
+                int unlit = (w & (DEMO_OBJ_PIECE | DEMO_OBJ_UNLIT)) != 0, unfog = (w & DEMO_OBJ_NO_FOG) && fog;
+                int valpha = (w & DEMO_OBJ_VERTEX_ALPHA) && a->alpha_v;
+                if (mode) model_object_blend(blend, 1);
+                if (unlit) {
+                    /* An SCM piece's object: scenery, unlit at its baked colour (prepare_demo scm_rig), as the stage;
+                     * an unlit object (the game's mesh flags 0x200 / 0x400: no light, its colour 128 = 1). */
+                    unsigned int g = (w & DEMO_OBJ_PIECE) ? w >> 24 : 0xffu;
+                    sceGuDisable(GU_LIGHTING);
+                    if (lit) sceGuDisable(GU_FRAGMENT_2X);   /* its colour isn't halved */
+                    sceGuColor(0xff000000u | g << 16 | g << 8 | g);
+                }
+                if (unfog) sceGuDisable(GU_FOG);
+                if (valpha) {
+                    /* Lit with its vertex colour's alpha (white: the lighting is unchanged). Triangles across the near
+                     * plane are dropped, as the PS2 drops them (near_clip only takes the plain vertices). */
+                    sceGuColorMaterial(GU_AMBIENT | GU_DIFFUSE);
+                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE | GU_COLOR_8888, (int)obj[k].count, idx + obj[k].first, a->alpha_v);
+                    sceGuColorMaterial(0);
+                } else {
+                    sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE, (int)obj[k].count, idx + obj[k].first, a->skinned);
+                    if (near) near_clip_draw(a->skinned, idx + obj[k].first, (int)obj[k].count, DEMO_VTYPE & ~GU_INDEX_16BIT);
+                }
+                if (unfog) sceGuEnable(GU_FOG);
+                if (unlit) {
+                    sceGuEnable(GU_LIGHTING); sceGuColor(0xffffffffu);
+                    if (lit) sceGuEnable(GU_FRAGMENT_2X);
+                }
+                if (mode) model_object_blend(0, 1);
             }
-            sceGumDrawArray(GU_TRIANGLES, DEMO_VTYPE, (int)obj[k].count, idx + obj[k].first, a->skinned);
-            if (near) near_clip_draw(a->skinned, idx + obj[k].first, (int)obj[k].count, DEMO_VTYPE & ~GU_INDEX_16BIT);
-            if (obj[k].texture & (1u << 20)) {
-                sceGuEnable(GU_LIGHTING); sceGuColor(0xffffffffu);
-                if (lit) sceGuEnable(GU_FRAGMENT_2X);
-            }
-            if (mode >= 2) model_object_blend(0, 1);
         }
     }
     sceGuDisable(GU_BLEND);

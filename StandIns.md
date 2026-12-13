@@ -27,8 +27,13 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   fog reaches full colour at its far [inferred]. The sky dome is left unfogged. FCS / DOF blur and SGA / BGA glow are a
   quarter-size GE pass (post_fx.c): the blur's depth bands and the glow's threshold are the port's, FCS's near band and
   SGA's directional smear (Scale, DirNum, Attenuate) aren't modelled, and its look isn't compared with the PS2 yet. Demo 3's over-the-shoulder shot shows holes where the near plane cuts Dante.
-- **Model blends** (`model_blend.h`): a MOD object's byte 8 read as the GS ALPHA table index [inferred]; its bits 4
-  and 5 unknown.
+- **Model blends** (`model_blend.h`, traced; docs/CUTSCENES.md): an object's record word at +8 is its draw state, as
+  `FUN_00199380` builds its GS registers (ALPHA from the table at 0x58ddf0, the depth write, fog, unlit 0x20 / bit 17,
+  vertex alpha 0x10). Left as the port's: the alpha test stays each draw site's threshold, where the game tests an
+  opaque object at alpha 1 and a blended one above 0 (16 with bit 20), because the port fades models through their
+  material alpha where the game switches them to a blended index (`FUN_001a23d0`), so the opaque test would erase a
+  fading model; index 4 (the game's alpha test LEQUAL 0 hides it) and 5-8 draw as alpha blends, on no drawn model;
+  the stage keeps its texture-based translucency for index 1 (the SCM's 0x20 / bit 17 are moot: the stage is unlit).
 - **Sound**: movies, cutscenes, the missions' music (two stream channels per room from the event scripts; the battle
   track held until a fight and the stage channel dipping under it [inferred]; tracks loop at their ADX loop points) and
   the system bank's effects (menus, orbs; that it's the game's type 0 is inferred). Dante's own bank and his ten weapons' play from his moves'

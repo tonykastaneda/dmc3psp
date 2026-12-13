@@ -113,7 +113,7 @@ def main() -> None:
         "#define DMC3_MODEL_RUNTIME_H",
         "typedef struct { float x, y, z; } Dmc3Vec3;",
         "typedef struct { float u, v; } Dmc3Uv;",
-        "/* blend: the MOD object's (2 additive, 3 subtractive, 4 Cd - Cs, else 0 normal); 0 where a generator omits it. */",
+        "/* blend: the MOD object's draw state (prepare_skinned_model.object_blend, model_blend.h); 0 where a generator omits it. */",
         "typedef struct { unsigned int index_start, index_count, texture, blend; } Dmc3ModelObject;",
         "typedef struct { unsigned short width, height; const unsigned char *rgba; } Dmc3Texture;",
         f"#define DMC3_MODEL_VERTEX_COUNT {len(positions)}",

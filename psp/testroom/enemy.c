@@ -3331,6 +3331,7 @@ static void draw_one(void) {
         sceGuColor(((unsigned int)(a * 255.0f) << 24) | k << 16 | k << 8 | k);
     }
     int stone = e->kind == ENEMY_GOYLE && goyle_is_stone();
+    int lit_on = sceGuGetStatus(GU_LIGHTING), fog_on = sceGuGetStatus(GU_FOG);   /* model_object_flags */
     for (i = 0; i < m->object_count; ++i) {
         const Dmc3ModelObject *o = &m->objects[i];
         if (e->kind == ENEMY_GOYLE) {
@@ -3347,6 +3348,7 @@ static void draw_one(void) {
         if (o->blend != blend_on) {
             if (!blend_on) blend_before = sceGuGetStatus(GU_BLEND);
             model_object_blend(o->blend, blend_before);
+            model_object_flags(o->blend, blend_on, lit_on, fog_on);   /* unlit / not fogged (model_blend.h) */
             blend_on = o->blend;
         }
         if (m->object_scroll[i] >= 0) {
@@ -3361,7 +3363,7 @@ static void draw_one(void) {
         }
         sceGumDrawArray(GU_TRIANGLES, VTYPE, (int)o->index_count, indices[e->kind] + o->index_start, e->vertices);
     }
-    if (blend_on) model_object_blend(0, blend_before);
+    if (blend_on) { model_object_flags(0, blend_on, lit_on, fog_on); model_object_blend(0, blend_before); }
     if (e->kind == ENEMY_GOYLE || e->kind == ENEMY_AGNI || e->kind == ENEMY_RUDRA) { sceGuAmbientColor(0xffffffffu); sceGuColor(0xffffffffu); sceGuEnable(GU_TEXTURE_2D); }
     if (e->kind != ENEMY_ENIGMA && e->kind != ENEMY_GOYLE) {
         /* The weapon in its hand: a Seven Hell's scythe. The Enigma's bows are part of its body. */

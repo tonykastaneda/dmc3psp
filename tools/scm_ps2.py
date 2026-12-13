@@ -138,9 +138,10 @@ def parse_scm(data: bytes, root_xz: bool = True, transform: bool = False):
             seen += vc
         if seen != total:
             raise ValueError(f"Object {index}: sub-mesh vertices {seen} != record total {total}")
-        # Its blend, byte 8 as a MOD object's (the GS ALPHA table's index, low 4 bits; prepare_skinned_model.build_mesh):
-        # 2 additive (st501_3's sun glow), 3 subtractive, 4 Cd - Cs; else 0.
-        blend = data[record + 8] & 0x0f
+        # Its draw state, its record's word at +8 as a MOD object's (FUN_0019c130; prepare_skinned_model.object_blend):
+        # bits 0-3 0 opaque, 1 alpha, 2 additive (st501_3's sun glow), 3 subtractive; 0x10 writes depth, 0x80 no fog.
+        from prepare_skinned_model import object_blend
+        blend = object_blend(struct.unpack_from("<I", data, record + 8)[0], scm=True)
         objects.append({"index": index, "flags": flags, "node": object_node.get(index), "submeshes": submeshes,
-                        "blend": blend if blend in (2, 3, 4) else 0})
+                        "blend": blend})
     return {"objects": objects, "texture_count": texture_count, "node_world": world}

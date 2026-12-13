@@ -51,14 +51,34 @@ fix above wasn't the cause. Two things were:
   clipped away and the inside of the back of the head showed (Arkham's "shelf" is his neck's rim from inside; Dante's
   face looked blank, seen from under his chin). The near plane now follows the eye's distance to its target, a third
   of it, 4-50 cm (`main.c` render_scene).
-- **Each object's blend.** A MOD object record's byte 8 is its blend. The game's GS ALPHA table at `0x566ec0` (read by
-  `FUN_00138b30`'s packets with a 4-bit index) holds 0x44 normal for 0 and 1, 0x48 additive (Cs·As + Cd) for 2 and
-  0x42 subtractive (Cd − Cs·As) for 3; byte 8 is read as that index [inferred: the byte isn't traced to the packet].
-  The packet side (2026-12-12): `FUN_00138b30` reads a command word (its object +4): bits 0-6 shifted 3 are its
-  flags; with bit 3 set it writes ALPHA_1 (bit 6: ALPHA_2) from the table by bits 8-11, with bit 2 FOGCOL from the
-  word after; bits 14-19 pick the draw routine (table `0x566f80`), bits 20 on go to `FUN_0013b600`. Bits 4 and 5
-  (the byte's 0x10 / 0x20) aren't read there, so they reach only the draw routines; how the MOD's byte 8 becomes
-  this word (the list's compile step) isn't traced.
+- **Each object's blend.** A MOD object record's byte 8 is its blend: the low byte of the record's word at +8, which
+  is the object's whole draw state (traced 2026-12-12). The model loaders (`FUN_00199c40` for a MOD / EFM, `FUN_0019c130`
+  for an SCM) copy the word into the object's mesh record (+0x10 / +0x14) and set mesh flags from it; `FUN_00199380`
+  turns it into the GS registers that `FUN_0019f9e0` writes into the object's packet (+0x60 ZBUF_1, +0x68 TEST_1, +0x70
+  ALPHA_1, +0x78 PRIM). It doesn't pass through `FUN_00138b30`: that and its table at `0x566ec0` are the 2D packets'
+  (the sprite family `FUN_001b68f0`-`001b99a0` puts a struct's +0x3d in the command word's bits 8-11). The word:
+  - bits 0-3: ALPHA_1 from the table at **`0x58ddf0`** (`FUN_001a9a30`; 0 takes entry 9): 0 opaque (Cs, PRIM ABE off),
+    1 and 4 alpha blend (0x44), 2 additive (0x48, Cs·As + Cd), 3 subtractive (0x42, Cd − Cs·As), 5-8 zero (Cs); the
+    table has 10 entries (strings follow). The port's earlier "4 is Cd − Cs with FIX 0x80" came from the 2D table.
+  - bit 20 (0x100000): a blended object writes depth and alpha-tests > 16; without it a blended object doesn't write
+    depth and tests > 0; an opaque one writes depth and tests ≥ 0x80 (TEST_1 0x5080b); index 4 tests ≤ 0 (0x50007), so
+    it draws nothing unless the model's alpha override (`FUN_001a23d0`) gives it another index.
+  - bit 16 (0x10000): not fogged (PRIM FGE clear).
+  - **bit 5 (0x20) and bit 17 (0x20000): unlit.** They set mesh flags 0x400 / 0x200; `FUN_001a05c0` skips such an
+    object's lighting and `FUN_0019ce30` gives it a light matrix of only the constant terms (1.0); bit 17's colour is
+    128 (1.0).
+  - **bit 4 (0x10): vertex alpha.** Mesh flag 0x800 (MOD / EFM only; the SCM loader doesn't read it): the alpha comes
+    from each vertex's colour (the object's colour table, sub-mesh pointer [7], byte 3; `FUN_001a05c0`) instead of the
+    object's 0x80, and `FUN_0019b460` picks VU program 7 / 8 for 5.
+  The port: `prepare_skinned_model.object_blend` reads the word into `Dmc3ModelObject.blend` (bits 0-3 0 opaque, 1
+  alpha, 2 add, 3 subtract; 0x10 depth while blended, 0x20 unlit, 0x40 vertex alpha, 0x80 no fog); `model_blend.h`
+  sets the blend and depth write, `model_object_flags` the lighting and fog (enemies, Arkham, Cerberus); a demo
+  object carries them in its texture word (bits 15-23) and its vertex alphas after the object table (`demo.c` draws
+  such an object from a coloured copy, lit through its vertex colour); the stage's SCM batches carry the depth write
+  (64) and no-fog (128) flags. The alpha test stays each draw site's (StandIns.md). Checked in PPSSPP
+  (`analysis/testroom/blend_flags_demos.png`, left before, right now): demo 60's sky band (`ss406_02`, additive with
+  vertex alphas 0 / 0.8) is no longer a glaring white sheet, em108's eyes (bit 17) glow at full colour in demo 5,
+  Dante's eye highlight (`pl100_02` object 4, additive with bit 20) now writes depth.
   Mode 3 is only on Arkham's vein overlays (`pl103_00` object 2 on the crown, `pl103_02` object 2 on his face's left
   side, `pl103_32`: a black page with a blue vein decal, opaque); drawn opaque they were a black and blue patch
   over half his face and a dark cap on his head. Mode 2 is on the eye highlights (`pl100_02`, `pl101_02` object
@@ -275,7 +295,8 @@ Shots taken by the cutscene's own frame (`demoshot N`) and slot-by-slot hiding (
   different camera: it isn't). Comparison sheets pick the PS2 frame that looks most like the port's within +-3 s of
   the predicted time: `demo3_weapons_compare.png`, `demo5_demoshot_compare.png` (4 of 4 match),
   `demo59_demoshot_compare.png` (3 of 4; at frame 2300 the PS2 shows the photo on the table and no Dante, the port
-  his legs and no photo; at 3580 the object in his hand differs: open).
+  his legs and no photo; at 3580 the object in his hand differs: open, a frame of the receiver's spin, rechecked
+  below).
 
 - **A `.hid` keys the model's own objects, not its draws.** A MOD / SCM object with several sub-meshes is several
   draws; the channels were applied by draw index, so past the first multi-sub-mesh object they hid the wrong piece
@@ -308,9 +329,8 @@ Shots taken by the cutscene's own frame (`demoshot N`) and slot-by-slot hiding (
 
 Weapon placement checked against PCSX2 (`analysis/testroom/demo3_weapons_compare.png`, `demo59_weapons_compare.png`):
 Rebellion in demo 3 (overhead, thrown, pointed at the end) matches; demo 59's sword was missing from the desk (now
-held there). Still open in demo 59: the book (in `ss506_00`, slot 8) is missing from the desk at frame 3040 and open in
-Dante's hand at 3580 where the PS2's is closed: how long a per-object `.hid` clip's keys last after its Life isn't
-known (the port keeps the last clip begun). Traced (Dec 2026): CHideClip (vtable `0x602040`, update `FUN_0024d4a0`)
+held there). Then open in demo 59: the phone (in `ss506_00`, slot 8, called "the book" here before) was missing from the desk at frame
+3040 (settled below), and how long a per-object `.hid` clip's keys last after its Life wasn't known. Traced (Dec 2026): CHideClip (vtable `0x602040`, update `FUN_0024d4a0`)
 finds its track's running clip with `FUN_002122e0` / `FUN_00212300` → `FUN_00212320`, and a clip runs only while
 CutFrame (+4) ≤ t < CutFrame + ClipScale (+0x10) × Life (`FUN_00211c70`; Life is CHideClip's +0x50, `FUN_0024e4e0`),
 Life 10 included, so the port's "10 is a placeholder for until the next clip" isn't the game's test. While running it
@@ -321,9 +341,28 @@ the model's own flags (`FUN_001a2010` / `FUN_001a2190` set and clear a mesh reco
 `FUN_001a2460` the alpha override in +0xa0 bit 2), which CHideClip writes only while running and the demo update
 `FUN_00215280` doesn't reset. So a clip's keys past its Life (Life 10 included) never play and what it last set stays
 until another clip of the slot begins. The port does that (`prepare_demo.py`: keys at or past the Life dropped, no
-"shown again" at its end). Demo 59 (rebaked): the book is on the desk at 3040 as on the PS2; at 3580 the one in
-Dante's hand is still open where the PS2's is closed, which depends on the port's "a clip begins with every object
-shown" [inferred, not traced].
+"shown again" at its end). Demo 59 (rebaked): the book is on the desk at 3040 as on the PS2.
+
+**How a Hide clip begins** (traced, 2026-12-12). `FUN_0021c280` reads HideKind into +0x5d (D 2, H 1, A or none 0);
+the clip's begin, `FUN_0024d290`, then does by that alone: 2 shows every object (`FUN_001a1ea0` → `FUN_001a1f00`), 1
+hides every object (`FUN_001a2020`), 0 plays its file as a `.hid` if it has one (+0x20) and otherwise changes
+nothing. The kind wins over the file: demo 1's slot 2 names `DispOn.hid` with H (hidden), demos 114 / 326's
+`st501_3_c002.hid` comes with D (all shown, no keys played). The file's type isn't checked: three Hide clips name a
+`.mot`, and each has 0 at +0x1c, so it changes nothing (two have a negative Life, so they never run). Playing a
+`.hid` (`FUN_00214870` at the begin, `FUN_00214990` per step, both into `FUN_00214ae0`): each object below the
+`.hid`'s own count (+0x1c) is shown (`FUN_001a1fc0`), then hidden where its channel's key says so; an object at or
+past the count isn't touched and keeps what the slot's clips before set. A channel's value before its first key is
+that key's (`FUN_001fae10`), applied as the clip begins even when every key lies past the Life. The port does all of
+it (`prepare_demo.hide_clip_start` for the actors and the stage; `demo.c` object_state walks back through the
+slot's clips for an object a `.hid` doesn't reach). Every demo replayed old against new: no stage object changes,
+five actors do (demos 22, 23, 28 and 46: an object past a `.hid`'s count kept hidden after a DispOff, and an A clip
+naming a `.mot` no longer showing everything).
+
+**Demo 59's "book" is the telephone.** `ss506_00`'s objects 2 and 3 are the desk phone's base and receiver (texture 14,
+both at the desk; only bone 4, the receiver's, moves: `c03b_7` spins it in Dante's hand from 3425). Slot 8's two
+`.hid` clips key only object 6 (the neon sign), and the receiver is one rigid object on one bone, so it can't show
+"open" or "closed": what 0eab561 matched against the PS2 at 3590-3610 (the receiver in his hand) is what the game's
+data draws. The "open book in his hand" note came from a frame of the fast spin, before that recheck.
 **The rest of the cast** against the PS2 (PCSX2 from `m20_credits_start.p2s` / `m20_vergil_start.p2s`): Lady, the
 credits' Prides and Dante in the ending street (`analysis/testroom/cast_credits_compare.png`) and the ending model in
 demo 59 (black shirt under the coat, as the PS2) show no texture fault; Vergil (demo 57), the Jester (demo 10) and
@@ -331,9 +370,8 @@ Arkham's blob (demo 53) were looked at in the port only (no save state reaches t
 faces read right. The ending street's colour is that bake: demo 59 frame 700 is the same hue as the PS2, a few
 levels brighter, not a missing blue light.
 
-**The blend on gameplay models.** The byte's low 4 bits are the table index (the table has 16 entries: 4 is 0xa1 with
-FIX 0x80, Cd − Cs; 5-15 are on no character); bits 4 and 5 (0x10 / 0x20, values 16-19 and 48, nearly all on EFM
-effect models) are flags not known yet, so 0x12 now adds and 0x13 subtracts where both were drawn normal before.
+**The blend on gameplay models.** The byte's low 4 bits are the table index (the table at `0x58ddf0`, above: 4 and 5-8
+are on no drawn model); bits 4 and 5 are vertex alpha and unlit (above), so 0x12 adds and 0x13 subtracts.
 `Dmc3ModelObject` carries it (`blend`, 0 where a generator leaves it out) and `model_blend.h` sets it for the
 enemies (`enemy_mesh` merges objects by texture and blend, the blended groups drawn last: one more draw for a kind
 that has any), Arkham, Cerberus and the demos. Gameplay Dante (pl000) has none. Where it shows

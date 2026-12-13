@@ -516,6 +516,7 @@ static int object_visible(int part, int object) {
 static void draw_part(int part) {
     const CerberusMesh *m = &cerberus_parts[part];
     int i, bound = -1, was = sceGuGetStatus(GU_BLEND);
+    int lit = sceGuGetStatus(GU_LIGHTING), fog = sceGuGetStatus(GU_FOG);
     unsigned int blend = 0;
     for (i = 0; i < m->objects_count; ++i) {
         const Dmc3ModelObject *o = &m->objects[i];
@@ -528,10 +529,14 @@ static void draw_part(int part) {
             sceGuTexImage(0, t->width, t->height, t->width, textures[bound]);
             sceGuTexFlush();
         }
-        if (o->blend != blend) { model_object_blend(o->blend, was); blend = o->blend; }
+        if (o->blend != blend) {
+            model_object_blend(o->blend, was);
+            model_object_flags(o->blend, blend, lit, fog);   /* unlit / not fogged (model_blend.h) */
+            blend = o->blend;
+        }
         sceGumDrawArray(GU_TRIANGLES, VTYPE, (int)o->index_count, indices[part] + o->index_start, vertices[part]);
     }
-    if (blend) model_object_blend(0, was);
+    if (blend) { model_object_flags(0, blend, lit, fog); model_object_blend(0, was); }
 }
 static void chain_transforms(int chain) {
     static const int body_bones[3] = {11, 9, 10};

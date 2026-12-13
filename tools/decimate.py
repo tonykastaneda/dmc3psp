@@ -142,7 +142,7 @@ def _cross(a, b, c):
 
 def slim_mesh(mesh, ratio=1.0):
     """Welds a build_mesh() result in place and, below ratio 1, reduces it. Objects keep their order."""
-    keys = ("positions", "normals", "uvs", "bones", "weights")
+    keys = ("positions", "normals", "uvs", "bones", "weights") + (("alphas",) if "alphas" in mesh else ())   # alphas: build_mesh's vertex alpha
     used, indices = weld(mesh["positions"], mesh["normals"], mesh["uvs"], mesh["bones"], mesh["weights"], mesh["indices"])
     for k in keys:
         mesh[k] = [mesh[k][u] for u in used]

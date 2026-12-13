@@ -34,6 +34,8 @@ typedef struct { unsigned int first, count; } Cell;
 #define BATCH_SKY 8     /* tools/prepare_stage.py: a STAY sky dome, drawn first past the far plane */
 #define BATCH_ADD 16    /* the SCM object's blend (byte 8): 2 additive */
 #define BATCH_SUB 32    /* 3 subtractive */
+#define BATCH_ZWRITE 64 /* such a blend still writes depth (the record's bit 20, FUN_00199380) */
+#define BATCH_NO_FOG 128   /* not fogged (its bit 16: PRIM FGE clear) */
 /* A batch's blend: 0 opaque, 1 alpha, 2 additive, 3 subtractive (model_blend.h's numbers). */
 static int batch_blend(unsigned int flags) {
     return (flags & BATCH_ADD) ? 2 : (flags & BATCH_SUB) ? 3 : (flags & BATCH_BLEND) ? 1 : 0;
@@ -342,7 +344,7 @@ void stage_draw(void) {
     const Chunk *chunks;
     const unsigned char *vertices;
     unsigned int i;
-    int bound = -1, decal_mode = 0, blend_mode = 0;
+    int bound = -1, decal_mode = 0, blend_mode = 0, fog_on = sceGuGetStatus(GU_FOG), unfogged = 0;
     if (!header) return;
     textures = (const TexEntry *)(blob + header->tex_table);
     batches = (const Batch *)(blob + header->batch_table);
@@ -454,10 +456,10 @@ void stage_draw(void) {
             /* A glow plate adds, like an SCM object's additive blend: its black field contributes nothing and the
              * veins sit on the stone. Other translucent batches blend. Neither writes depth. */
             int glow = (b->flags & BATCH_ALPHA) && b->texture < GLOW_TEX_MAX && tex_glow[b->texture];
-            int want = glow ? 2 : batch_blend(b->flags);
+            int want = glow ? 2 : batch_blend(b->flags) | ((b->flags & BATCH_ZWRITE) ? (int)MODEL_BLEND_DEPTH : 0);
             if (want != blend_mode) {
                 blend_mode = want;
-                if (want >= 2) model_object_blend((unsigned int)want, 1);
+                if ((want & 0xf) >= 2) model_object_blend((unsigned int)want, 1);
                 else if (want) {
                     sceGuEnable(GU_BLEND);
                     sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
@@ -467,6 +469,10 @@ void stage_draw(void) {
                     sceGuDepthMask(GU_FALSE);
                 }
             }
+        }
+        if (fog_on && ((b->flags & BATCH_NO_FOG) != 0) != unfogged) {
+            unfogged = (b->flags & BATCH_NO_FOG) != 0;
+            if (unfogged) sceGuDisable(GU_FOG); else sceGuEnable(GU_FOG);
         }
         if (((b->flags & BATCH_DECAL) != 0) != decal_mode) {
             decal_mode = (b->flags & BATCH_DECAL) != 0;
@@ -496,6 +502,7 @@ void stage_draw(void) {
         if (lift) { sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity(); }
     }
     sceGuDepthOffset(0);
+    if (unfogged) sceGuEnable(GU_FOG);
     if (stage_near_cull == 2) sceGuEnable(GU_CLIP_PLANES);
     sceGuDisable(GU_FRAGMENT_2X);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);

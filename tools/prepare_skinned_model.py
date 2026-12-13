@@ -70,6 +70,47 @@ def mots_in_pac(pac: bytes, prefix: str):
         yield {"name": f"{prefix}{slot:02d}", "data": raw[:parsed["bytes_used"]], "parsed": parsed}
 
 
+# A model object's draw state, from its record's word at +8 (its byte 8 is the word's low byte). The game reads it
+# into the object's mesh record (FUN_00199c40 for a MOD / EFM, FUN_0019c130 for an SCM) and FUN_00199380 turns it
+# into the object's GS registers, which FUN_0019f9e0 writes in its packet (+0x60 ZBUF_1, +0x68 TEST_1, +0x70 ALPHA_1,
+# +0x78 PRIM); the 2D packets' table at 0x566ec0 (FUN_00138b30) isn't on this path.
+# - bits 0-3: ALPHA_1 from the table at 0x58ddf0 (FUN_001a9a30), 0 taking its entry 9: 0 opaque (Cs, PRIM ABE off),
+#   1 and 4 alpha blend (0x44), 2 additive (0x48, Cs*As + Cd), 3 subtractive (0x42, Cd - Cs*As), 5-8 Cs (0) with ABE
+#   on; the table ends at 9 (strings follow).
+# - bit 20 (0x100000): a blended object writes depth (ZBUF ZMSK clear) and alpha-tests > 16; without it a blended
+#   object doesn't write depth and tests > 0. An opaque one writes depth and tests >= 0x80 (TEST_1 0x5080b).
+# - bit 16 (0x10000): no fog (PRIM FGE clear).
+# - bit 5 (0x20, mesh flag 0x400) and bit 17 (0x20000, mesh flag 0x200, its colour 128): unlit. FUN_001a05c0 skips the
+#   object's lighting and FUN_0019ce30 gives it a light matrix of only the constant terms (1.0).
+# - bit 4 (0x10, mesh flag 0x800; a MOD / EFM only, FUN_0019c130 doesn't read it): the vertex colours' own alpha
+#   (FUN_001a05c0 takes byte 3 of the object's colour table, pointer [7]; FUN_0019b460 picks VU program 7 / 8 for 5).
+MODEL_BLEND_DEPTH = 0x10    # the port's blend value: bits 0-3 0 opaque, 1 alpha, 2 add, 3 subtract; then these flags
+MODEL_BLEND_UNLIT = 0x20
+MODEL_BLEND_VERTEX_ALPHA = 0x40
+MODEL_BLEND_NO_FOG = 0x80
+
+
+def object_blend(word: int, scm: bool = False) -> int:
+    """The port's blend value for an object record's word at +8 (above)."""
+    index = word & 0x0F
+    mode = 0 if index == 0 or index >= 9 else index if index in (2, 3) else 1
+    blend = mode
+    if mode and word & 0x100000:
+        blend |= MODEL_BLEND_DEPTH
+    if word & 0x20020:
+        blend |= MODEL_BLEND_UNLIT
+    if word & 0x10 and not scm:
+        blend |= MODEL_BLEND_VERTEX_ALPHA
+    if word & 0x10000:
+        blend |= MODEL_BLEND_NO_FOG
+    return blend
+
+
+def object_word(model_data: bytes, index: int) -> int:
+    at = 0x30 + index * 48 + 8
+    return struct.unpack_from("<I", model_data, at)[0] if at + 4 <= len(model_data) else 0
+
+
 def build_mesh(model_data: bytes, bone_count: int):
     """Every object of a MOD as flat runtime arrays, one draw entry per
     sub-mesh (flag low byte = sub-mesh count; e.g. Dante's object 8 and two
@@ -89,13 +130,17 @@ def build_mesh(model_data: bytes, bone_count: int):
         for face in strip_faces(adc):
             mesh["indices"].extend(base + v for v in face)
         mesh["old_triangles"] += len(item["faces"])
-        # The object record's byte 8: its blend, its low 4 bits an index into the game's GS ALPHA table at 0x566ec0
-        # (16 entries: 0 / 1 normal 0x44, 2 additive 0x48 Cs*As + Cd, 3 subtractive 0x42 Cd - Cs*As, 4 0xa1 with
-        # FIX 0x80 Cd - Cs) [inferred: the byte isn't traced to the packet]. 3 is on Arkham's vein overlays and the
-        # Abyss's object 1, 2 on eye highlights, glows and Cerberus's ice; bits 4 and 5 (0x10, 0x20, mostly on
-        # EFM effect models) are flags not known yet. The other indices (5-15) aren't on any character.
-        raw = model_data[0x30 + item["index"] * 48 + 8] if 0x30 + item["index"] * 48 + 8 < len(model_data) else 0
-        mode = raw & 0x0f if raw & 0x0f in (2, 3, 4) else 0
+        # The object's draw state (object_blend: its record's word at +8). 3 is on Arkham's vein overlays and the
+        # Abyss's object 1, 2 on eye highlights, glows and Cerberus's ice; index 4 and 5-8 aren't on any character.
+        word = object_word(model_data, item["index"])
+        mode = object_blend(word)
+        if mode & MODEL_BLEND_VERTEX_ALPHA:   # its vertices' alpha (PS2 0x80 = 1), from its colour table
+            colors = struct.unpack_from("<8I", model_data, item["mesh_offset"] + 4)[7]
+            alphas = ([min(255, model_data[colors + 4 * i + 3] * 2) for i in range(vc)]
+                      if colors and colors + 4 * vc <= len(model_data) else [255] * vc)
+        else:
+            alphas = [255] * vc
+        mesh.setdefault("alphas", []).extend(alphas)
         mesh["objects"].append({"texture": item["header_count"], "index_start": start,
                                 "index_count": len(mesh["indices"]) - start, "mode": mode,
                                 "source": item["index"]})   # its MOD object (a demo's .hid keys these, not sub-meshes)
@@ -940,7 +985,8 @@ def main() -> None:
         "#define DMC3_MODEL_SKINNED 1",
         "typedef struct { float x, y, z; } Dmc3Vec3;",
         "typedef struct { float u, v; } Dmc3Uv;",
-        "/* blend: the MOD object's (2 additive, 3 subtractive, 4 Cd - Cs, else 0 normal); 0 where a generator omits it. */",
+        "/* blend: the MOD object's draw state (prepare_skinned_model.object_blend, model_blend.h): bits 0-3 0 opaque, 1 alpha, 2 additive,",
+        "   3 subtractive; 0x10 writes depth while blended, 0x20 unlit, 0x40 vertex alpha, 0x80 no fog. 0 where a generator omits it. */",
         "typedef struct { unsigned int index_start, index_count, texture, blend; } Dmc3ModelObject;",
         "typedef struct { unsigned short width, height; const unsigned char *rgba; } Dmc3Texture;",
         f"#define DMC3_MODEL_VERTEX_COUNT {len(positions)}",
