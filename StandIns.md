@@ -37,6 +37,10 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Boot notice** (`menu.c` menu_boot_notice; GAME_FLOW.md's scene table): the game's dialog style (centred text over
+  a 0x404040 box) and order (then Dolby.sfd). Its wording is the port's: the PS2 checks its memory cards here (slot
+  228's messages), with nothing for a Memory Stick. The PS2's system-data autoload isn't done (the port's save is one
+  file, loaded from the title).
 - **Gallery** (`menu.c` gallery_run; docs/GAME_FLOW.md "Gallery"): the game's categories, rules, art and pictures.
   Left as the port's: the heading's cursor bars (model 0's quads 1-3) aren't drawn (their places per row aren't read);
   the description and the viewer's lines are in the port's font, the L / R hints as letters (messages 0x3101 / 0x3102's

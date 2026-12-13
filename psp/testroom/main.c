@@ -2823,6 +2823,7 @@ static void bench_add(unsigned int gap, unsigned int update, unsigned int skin) 
 static int cmp_melee = -1, cmp_gun = -1, cmp_lineup, cmp_ownall, cmp_m6_got;
 static int cmp_debug_at = -1;   /* "debugat N" */
 static int cmp_all_cleared = -1;   /* "allcleared R" */
+static int cmp_boot_notice;   /* "bootnotice 1" */
 static int cmp_gold_orbs = -2;   /* "goldorb N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
 /* "mkey button frame" and "mshot frame" drive and picture the menus, for tests. */
@@ -3049,6 +3050,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
         else if (strncmp(line, "goldorb ", 8) == 0) cmp_gold_orbs = atoi(line + 8);   /* tests: Gold Orb mode with N Gold Orbs (-1 Yellow) */
+        else if (strncmp(line, "bootnotice ", 11) == 0) cmp_boot_notice = atoi(line + 11);   /* tests: the boot's notice and Dolby */
         else if (strncmp(line, "devilgauge ", 11) == 0) { extern float enemy_devil_test; enemy_devil_test = (float)atof(line + 11); }   /* tests: every gauge set to N at a spawn */
         else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
         else if (strncmp(line, "debugat ", 8) == 0) cmp_debug_at = atoi(line + 8);   /* tests: the debug menu opens at frame N */
@@ -5608,6 +5610,11 @@ int main(int argc, char *argv[]) {
                     mission_choice.mission = boot_mission;
                     mission_choice.difficulty = boot_difficulty >= 0 && boot_difficulty < MODE_COUNT ? boot_difficulty : 1;
                 } else {
+                    /* CSceneBoot: its notice until OK, then Dolby.sfd (FUN_002317d0); tests only with "bootnotice 1" */
+                    if (!focus || cmp_boot_notice) {
+                        menu_boot_notice(cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
+                        play_movie("MOVIES/DOLBY.MOV");
+                    }
                     play_movie("MOVIES/OPENING.MOV");
                     music_menu(129);   /* Option.adx: the game's menus (0x81) */
                     menu_run(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);

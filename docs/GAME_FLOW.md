@@ -4,7 +4,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 
 | Scene | Real game | Port |
 | --- | --- | --- |
-| `CSceneBoot` | Saving-icon notice, needs OK | Not in |
+| `CSceneBoot` | Saving-icon notice, needs OK | The notice in the game's dialog style (its text centred over a 0x404040 box, `FUN_00231d30`), OK to go on, then Dolby.sfd (`FUN_002317d0`), then the opening. The PS2's own lines are its memory-card checks (slot 228); the PSP's line is the port's |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
 | `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest and Gallery (below) are in ("Difficulties and unlocks" below) |

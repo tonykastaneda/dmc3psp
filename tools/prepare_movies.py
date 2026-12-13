@@ -37,6 +37,8 @@ MOVIES = {
     "D328": ("MDATA2.AFS", 10),  # m19_c00: Mission 19's clear
     "D329": ("MDATA2.AFS", 11),  # Demo Digest's last (Vergil's; 0x5e5400 entry 65)
     # The Gallery's videos (CUIDGallery's categories 4-9: the movie table 0x58e1f0's Omake0-3, dmc3_jump, LoopDemo).
+    # Dolby.sfd, which CSceneBoot plays after its notice (FUN_002317d0: the movie table's entry 2).
+    "DOLBY": ("MDATA1.AFS", 1),
     "GALLERY_OMAKE0": ("MDATA1.AFS", 13),
     "GALLERY_OMAKE1": ("MDATA1.AFS", 14),
     "GALLERY_OMAKE2": ("MDATA1.AFS", 15),

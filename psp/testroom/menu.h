@@ -42,6 +42,7 @@ void menu_run(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 /* From Quit the Mission: back to Mission Select, skipping the title. */
 void menu_run_from_mission_select(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);
 void menu_show_loading(void);
+void menu_boot_notice(MenuPad pad, MenuAfterFrame after_frame);   /* the boot's notice, until OK */
 void menu_notice(const char *const *lines, int count, MenuPad pad, MenuAfterFrame after_frame);   /* unlocks' notices */         /* one frame of Now Loading */
 /* Mission Select's next screen: the briefing (Mission Start) of choice->mission, as the results' Next goes. */
 void menu_run_from_briefing(MenuChoice *choice, MenuPad pad, MenuAfterFrame after_frame);

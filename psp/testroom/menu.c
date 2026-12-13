@@ -1273,6 +1273,44 @@ void menu_notice(const char *const *lines, int count, MenuPad pad, MenuAfterFram
     }
 }
 
+/* The boot's notice (CSceneBoot's FUN_00231a00 / 00231d30): its text centred on the screen (256, 112 of the PS2's
+ * 512 x 224) over a box in 0x404040 behind it (FUN_001b6cb0), until X. The game's lines are the PS2's memory-card ones
+ * (slot 228, 20000: "Do not turn off the console or remove the memory card (PS2)."); the PSP's line is the port's. */
+void menu_boot_notice(MenuPad pad, MenuAfterFrame after_frame) {
+    static const char *const lines[3] = {"This game saves data to the Memory Stick.", "Do not turn off the system or remove the Memory Stick", "while the saving icon is shown."};
+    static SceCtrlData data;
+    unsigned int held = 0xffffffffu;
+    int frame = 0, i;
+    float h = 16.0f, widest = 0.0f, top, left;
+    for (i = 0; i < 3; ++i) if (menu_font_width(h, lines[i]) > widest) widest = menu_font_width(h, lines[i]);
+    top = SCR_H * 0.5f - 2.0f * (h + 4.0f);
+    left = (SCR_W - widest) * 0.5f;
+    for (;;) {
+        unsigned int now, pressed;
+        if (pad) now = pad(frame);
+        else { sceCtrlReadBufferPositive(&data, 1); now = data.Buttons; }
+        pressed = now & ~held;
+        held = now;
+        if ((pressed & (PSP_CTRL_CROSS | PSP_CTRL_CIRCLE | PSP_CTRL_START)) && frame > 30) { sfx_play(4, 0.0f, 1.0f); break; }
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff000000);
+        sceGuClear(GU_COLOR_BUFFER_BIT);
+        begin_2d();
+        sceGuDisable(GU_TEXTURE_2D);
+        sprite(0, 0, 0, 0, left - 12.0f, top - 10.0f, left + widest + 12.0f, top + 4.0f * (h + 4.0f) + 6.0f, 0x80404040u);
+        sceGuEnable(GU_TEXTURE_2D);
+        for (i = 0; i < 3; ++i) menu_font_draw((SCR_W - menu_font_width(h, lines[i])) * 0.5f, top + (float)i * (h + 4.0f), h, lines[i], BRIGHT);
+        menu_font_draw((SCR_W - menu_font_width(h, "OK")) * 0.5f, top + 3.0f * (h + 4.0f) + 4.0f, h, "OK", 0xff40e0ffu);
+        end_2d();
+        sceGuFinish();
+        sceGuSync(0, 0);
+        if (after_frame) after_frame(frame);
+        sceDisplayWaitVblankStart();
+        menu_draw_buffer = sceGuSwapBuffers();
+        ++frame;
+    }
+}
+
 void menu_show_loading(void) {
     const Atlas *a = (const Atlas *)at(header->atlas_table) + ATLAS_NOW_LOADING;
     sceGuStart(GU_DIRECT, list);

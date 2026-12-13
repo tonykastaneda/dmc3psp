@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (5 of 9)
+## Overlooked (2026-12-13) (6 of 9)
 
 Whole features of the game the port never started.
 
@@ -104,7 +104,8 @@ Whole features of the game the port never started.
   its two modes, arrows and titles (GDATA 3225), each entry's cutscene or movie played through the real-time player.
 - [x] 5. Gallery (docs/GAME_FLOW.md "Gallery"): CUIDGallery's ten categories, their pictures (GALLERY.BIN from GDATA
   3805-3860 and the notice pictures) and videos (six MDATA1 movies), opened by the unlock bits the game sets.
-- [ ] 6. The boot screen (CSceneBoot): the saving-icon notice that needs OK, with the game's own art.
+- [x] 6. The boot screen (CSceneBoot; GAME_FLOW.md's scene table): the notice in the game's dialog style (FUN_00231d30),
+  OK to go on, then Dolby.sfd as FUN_002317d0 plays it; the wording the port's (StandIns.md).
 - [ ] 7. Costumes: the costume select, Dante's other costumes (GDATA 3191-3223, the results' portrait 1682-1687), their
   unlocks, Super Dante's infinite Devil Trigger.
 - [ ] 8. Vergil as a playable character (Vergil mode): selectable, with his missions' flow, styles, weapons and shop.
