@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (23 of 23)
+## Must fix (23 of 24)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -76,6 +76,9 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       for the mission and difficulty, the rank and boss bonuses onto the orbs, the screen from GDATA 1665 over 1683
       with its phases and sound bank (GDATA 219), Save / Mission Select / Next, the best rank in the save (version 2).
       PPSSPP res_m1 / res_m2.
+- [ ] 24. The style meter's display (hud.c draw_rank, style.c style_fill): the game's pop-in and change animation as a
+      rank comes up, goes up or drops (the letters' and word's motion, scale and fade, from the game's HUD code and
+      id100.pac), and the sword's fill as the game's own code turns the gauge into it (not gauge / 700).
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 
