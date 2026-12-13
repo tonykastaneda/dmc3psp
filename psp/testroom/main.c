@@ -603,7 +603,8 @@ static void menu_text_hook(int x, int y, const char *text, unsigned int color) {
 /* START: the debug menu. The game stops while it's open. Turbo is the real game's mode:
  * everything runs 1.2x as fast. It's the default in play; test scenes run at normal speed. */
 #define TURBO_SPEED 1.2f
-enum { DEBUG_SPEED, DEBUG_DUMMIES, DEBUG_KIND, DEBUG_ACTION, DEBUG_ANIM, DEBUG_ORBS, DEBUG_QUIT, DEBUG_VIEWER, DEBUG_CHEATS, DEBUG_RESUME, DEBUG_ITEMS };
+enum { DEBUG_SPEED, DEBUG_DUMMIES, DEBUG_KIND, DEBUG_ACTION, DEBUG_ANIM, DEBUG_ORBS, DEBUG_QUIT, DEBUG_VIEWER, DEBUG_LOOK, DEBUG_FPS,
+       DEBUG_CHEATS, DEBUG_RESUME, DEBUG_ITEMS };
 typedef enum { PAGE_DEBUG, PAGE_OPTIONS, PAGE_GAME, PAGE_CONTROL, PAGE_CHEATS, PAGE_VALUE } OptionsPage;
 enum { OPT_GAME, OPT_LANGUAGE, OPT_SUBTITLES, OPT_VOLUME, OPT_CONTROL, OPT_DEFAULT, OPT_DEBUG, OPT_EXIT, OPT_ROWS };
 enum { GAME_TURBO, GAME_RETICLE, GAME_EXIT, GAME_ROWS };
@@ -682,6 +683,7 @@ static const char *const kind_names[] = {"PRIDE", "GLUTTONY", "LUST", "SLOTH", "
 static unsigned int debug_pressed;   /* buttons pressed this frame */
 static int debug_quit;               /* the debug menu's Quit to menu was chosen */
 static unsigned int debug_held;      /* buttons down this frame */
+static int fps_counter_on = 1;       /* the FPS line (and its frame time): the debug menu's FPS Counter */
 #define DEBUG_COMBO (PSP_CTRL_START | PSP_CTRL_SELECT)
 
 static void open_options_page(OptionsPage page, int row) {
@@ -849,6 +851,9 @@ static int debug_menu_update(unsigned int pressed) {
     if (debug_cursor == DEBUG_ORBS && (pressed & PSP_CTRL_LEFT)) shop_state.red_orbs = 0;
     if (debug_cursor == DEBUG_ANIM && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) dummy_anim_auto = !dummy_anim_auto;
     if (debug_cursor == DEBUG_VIEWER && (pressed & PSP_CTRL_CROSS)) toggle_viewer = 1;
+    /* The cutscenes' ScrEfc focus blur and glow (post_fx.c), the "nopost" test line's switch: flip it mid-cutscene. */
+    if (debug_cursor == DEBUG_LOOK && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) demo_no_post = !demo_no_post;
+    if (debug_cursor == DEBUG_FPS && (pressed & (PSP_CTRL_CROSS | PSP_CTRL_LEFT | PSP_CTRL_RIGHT))) fps_counter_on = !fps_counter_on;
     if (debug_cursor == DEBUG_CHEATS && (pressed & PSP_CTRL_CROSS)) open_options_page(PAGE_CHEATS, 0);
     if (debug_cursor == DEBUG_RESUME && (pressed & PSP_CTRL_CROSS)) close_options(0);
     if (debug_cursor == DEBUG_QUIT && (pressed & PSP_CTRL_CROSS)) { close_options(0); debug_quit = 1; }
@@ -856,7 +861,30 @@ static int debug_menu_update(unsigned int pressed) {
 }
 
 #define HUD_LINES 4
-static char fps_line[12];   /* top right, always on */
+static char fps_line[40];   /* top right: the frame time (CPU, GE) and the FPS; the debug menu's FPS Counter */
+static unsigned int frame_begin_us;            /* this frame's start (the main loop's frame_start) */
+static unsigned int frame_cpu_us, frame_ge_us; /* the last render_scene: start to sceGuFinish, sceGuFinish to sceGuSync */
+static void draw_fps_line(int pass) {
+    if (fps_counter_on) draw_text(SCR_WIDTH - 6 - (int)strlen(fps_line) * 8 + (pass ? 0 : 1), 6 + (pass ? 0 : 1), fps_line);
+}
+/* The FPS line on its own (a cutscene's frame has no HUD), shadow then text. */
+static void draw_fps(void) {
+    int pass;
+    if (!fps_counter_on) return;
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuDisable(GU_LIGHTING);
+    sceGuDisable(GU_BLEND);
+    sceGuEnable(GU_TEXTURE_2D);
+    sceGuEnable(GU_ALPHA_TEST);
+    sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+    sceGuTexImage(0, FONT_TEX_SIZE, FONT_TEX_SIZE, FONT_TEX_SIZE, font_texture);
+    sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+    sceGuTexFlush();
+    for (pass = 0; pass < 2; ++pass) {
+        sceGuColor(pass ? 0xffffffff : 0xff000000);
+        draw_fps_line(pass);
+    }
+}
 static void draw_hud(const char *lines[HUD_LINES]) {
     static const int ys[HUD_LINES] = {8, 18, SCR_HEIGHT - 26, SCR_HEIGHT - 16};
     int pass, i;
@@ -873,7 +901,7 @@ static void draw_hud(const char *lines[HUD_LINES]) {
         for (i = 0; i < HUD_LINES; ++i) {
             if (lines[i]) draw_text(8 + (pass ? 0 : 1), ys[i] + (pass ? 0 : 1), lines[i]);
         }
-        draw_text(SCR_WIDTH - 6 - (int)strlen(fps_line) * 8 + (pass ? 0 : 1), 6 + (pass ? 0 : 1), fps_line);
+        draw_fps_line(pass);
     }
 }
 
@@ -1515,7 +1543,8 @@ static void draw_options_page(void) {
 
 static void draw_debug_menu(int viewer) {
     char lines[DEBUG_ITEMS][32];
-    int i, x = SCR_WIDTH / 2 - 88, y = SCR_HEIGHT / 2 - 46;
+    /* Its rows and help line stay above the credit (SCR_HEIGHT - 26), which doesn't move. */
+    int i, x = SCR_WIDTH / 2 - 88, y = SCR_HEIGHT / 2 - 46 - 12 * (DEBUG_ITEMS - 10);
     snprintf(lines[DEBUG_SPEED], sizeof(lines[0]), "Game speed     %s", game_turbo ? "TURBO" : "NORMAL");
     snprintf(lines[DEBUG_DUMMIES], sizeof(lines[0]), "Dummies        %d", dummy_count);
     snprintf(lines[DEBUG_KIND], sizeof(lines[0]), "Dummy kind     %s", kind_names[dummy_kind % ENEMY_KIND_TOTAL]);
@@ -1525,6 +1554,8 @@ static void draw_debug_menu(int viewer) {
     if (dummy_anim_auto) snprintf(lines[DEBUG_ANIM], sizeof(lines[0]), "Dummy anim     AUTO %d", enemy_anim_rate());
     else snprintf(lines[DEBUG_ANIM], sizeof(lines[0]), "Dummy anim     FULL");
     snprintf(lines[DEBUG_VIEWER], sizeof(lines[0]), "Anim viewer    %s", viewer ? "ON" : "OFF");
+    snprintf(lines[DEBUG_LOOK], sizeof(lines[0]), "Cutscene Look  %s", demo_no_post ? "OFF" : "ON");
+    snprintf(lines[DEBUG_FPS], sizeof(lines[0]), "FPS Counter    %s", fps_counter_on ? "ON" : "OFF");
     snprintf(lines[DEBUG_CHEATS], sizeof(lines[0]), "Cheats");
     snprintf(lines[DEBUG_RESUME], sizeof(lines[0]), "Resume");
     fx_screen_tint(options_page == PAGE_DEBUG ? 0xa0000000u : 0xcb000000u);
@@ -1952,6 +1983,7 @@ scene_done:
             }
             sceGuDisable(GU_BLEND);
         }
+        draw_fps();   /* over the bars: a cutscene's cost shows too */
     }
     if (player->weapon_wheel) draw_weapon_wheel(player);
     if (gameover_active()) gameover_draw();
@@ -1965,6 +1997,10 @@ scene_done:
         perf_draw_us = t - perf_render_start;
         sceGuSync(0, 0);
         perf_gpu_us = sceKernelGetSystemTimeLow() - t;
+        /* The FPS line's frame time: the CPU's (the frame's update and its display list, to sceGuFinish) and the
+         * GE's (from the finished list to sceGuSync returning). */
+        frame_cpu_us = t - frame_begin_us;
+        frame_ge_us = perf_gpu_us;
     }
 }
 
@@ -2784,6 +2820,7 @@ static void bench_add(unsigned int gap, unsigned int update, unsigned int skin) 
     b->gpu += perf_gpu_us;
 }
 static int cmp_melee = -1, cmp_gun = -1, cmp_lineup, cmp_ownall, cmp_m6_got;
+static int cmp_debug_at = -1;   /* "debugat N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
 /* "mkey button frame" and "mshot frame" drive and picture the menus, for tests. */
 #define MENU_SCRIPT_MAX 32
@@ -3007,6 +3044,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nofog ", 6) == 0) demo_no_fog = atoi(line + 6);     /* tests: 1 leaves GFG off */
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
+        else if (strncmp(line, "debugat ", 8) == 0) cmp_debug_at = atoi(line + 8);   /* tests: the debug menu opens at frame N */
         else if (strncmp(line, "realdt ", 7) == 0) cmp_realdt = atoi(line + 7);
         else if (strncmp(line, "spin ", 5) == 0) sscanf(line + 5, "%f %d %d", &cmp_spin_rate, &cmp_spin_from, &cmp_spin_to);
         else if (strncmp(line, "walkto ", 7) == 0 && cmp_walk_count < CMP_MAX_WALKS) {
@@ -5519,6 +5557,7 @@ int main(int argc, char *argv[]) {
     while (running) {
         unsigned int frame_start = sceKernelGetSystemTimeLow();
     prof_last_end = frame_start; prof_gap = 0;
+        frame_begin_us = frame_start;
         unsigned int frame_us, skin_start, skin_us, gap = frame_start - last_time;
         float dt;
         char line0[64], line1[64];
@@ -5565,12 +5604,21 @@ int main(int argc, char *argv[]) {
         music_update(mission_mode && enemy_alive_count() > 0);
         PROF_END(7);
         if (demo_active() || demo_queue_at < demo_queue_len) {
-            /* A cutscene has the frame: nothing else runs. START skips it. */
+            /* A cutscene has the frame: nothing else runs. START skips it. SELECT held and START: the debug menu over
+             * it while it plays on (its Cutscene Look row flips the ScrEfc passes), START or O closing it again. */
             static unsigned int demo_prev_buttons;
             SceCtrlData pad;
+            unsigned int now;
             int skip;
             sceCtrlPeekBufferPositive(&pad, 1);
-            skip = (pad.Buttons & PSP_CTRL_START) && !(demo_prev_buttons & PSP_CTRL_START);
+            if (frames == cmp_debug_at) pad.Buttons |= DEBUG_COMBO;   /* tests: "debugat N" */
+            now = pad.Buttons & ~demo_prev_buttons;
+            skip = (now & PSP_CTRL_START) && !(pad.Buttons & PSP_CTRL_SELECT) && !debug_open;
+            if (!debug_open && (pad.Buttons & DEBUG_COMBO) == DEBUG_COMBO && (now & DEBUG_COMBO)) {
+                debug_from_options = 0;
+                open_options_page(PAGE_DEBUG, 0);
+                debug_cursor = 0;
+            } else if (debug_open) (void)debug_menu_update(now);
             demo_prev_buttons = pad.Buttons;
             last_time = frame_start;
             if (!demo_active()) {
@@ -6497,14 +6545,21 @@ int main(int argc, char *argv[]) {
         if (frame_us > frame_us_max) frame_us_max = frame_us;
         {
             /* Frames actually shown, counted over half a second. */
-            static unsigned int fps_start;
+            static unsigned int fps_start, cpu_sum, ge_sum;
             static int fps_frames;
             unsigned int elapsed = frame_start - fps_start;
             ++fps_frames;
+            cpu_sum += frame_cpu_us;
+            ge_sum += frame_ge_us;
             if (elapsed >= 500000u) {
-                snprintf(fps_line, sizeof(fps_line), "%d FPS", (int)(((unsigned long long)fps_frames * 1000000u + elapsed / 2) / elapsed));
+                /* With the frame time, averaged over the same half second, in ms: CPU and GE. */
+                unsigned int cpu = (cpu_sum + (unsigned int)fps_frames * 50u) / ((unsigned int)fps_frames * 100u);
+                unsigned int ge = (ge_sum + (unsigned int)fps_frames * 50u) / ((unsigned int)fps_frames * 100u);
+                snprintf(fps_line, sizeof(fps_line), "CPU %u.%u GE %u.%u ms %d FPS", cpu / 10, cpu % 10, ge / 10, ge % 10,
+                         (int)(((unsigned long long)fps_frames * 1000000u + elapsed / 2) / elapsed));
                 fps_start = frame_start;
                 fps_frames = 0;
+                cpu_sum = ge_sum = 0;
             }
         }
 
