@@ -2409,3 +2409,4 @@
 [2026-12-12 17:37:50.404 -08:00] Ghidra inventory/decompilation export completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\analysis\ghidra\export
 [2026-12-12 17:38:47.523 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,361,547 bytes)
 [2026-12-12 17:46:40.215 -08:00] Item 22: a model object's draw state traced (its record word at +8 -> FUN_00199c40 / 0019c130 -> FUN_00199380's GS registers: ALPHA table 0x58ddf0, depth by bit 20, fog bit 16, unlit 0x20 / bit 17, vertex alpha 0x10) and ported (model_blend.h, demos, stage, enemies, Arkham, Cerberus); -Regenerate; PPSSPP blend_flags_demos, sc_d59, sc_m2, sc_cerb.
+[2026-12-12 17:46:54.447 -08:00] Item 22 ticked: FINISH_LINE 22 of 22 (hide rule, demo 59's phone, model draw state; all cutscenes regenerated).

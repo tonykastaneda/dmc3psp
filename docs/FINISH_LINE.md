@@ -6,7 +6,7 @@ owner adds to it. Done is every box ticked, and Missions 1-20 each playing from 
 
 Sorted 2026-12-10 from StandIns.md's 60 entries.
 
-## Must fix (21 of 22)
+## Must fix (22 of 22)
 
 - [x] 1. Enemy health from their own parameter blocks: it already was (+0x2c); now rounded to the nearest sixth of the
       Pride's 250 rather than down (a Gluttony's 700 had been 666).
@@ -63,13 +63,13 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
        command table (0x5b7160), action handlers 1-14 and taunt (FUN_00323410 / 00324bd0: the Yamato combos on TRI and
        SQ, R1's 6 / 7, the air slash 8, the teleport 9), his scripts, motions, caps and records (0x5a7500), Yamato's places
        and motions (0x598930, plwp_vergilsword), Devil Trigger (0:50, pl014's body); PPSSPP `vp1`-`vp3`.
-- [ ] 22. Real-time cutscenes (PortJobs.md's last job): what's left besides the look (demo 59's book timing, blend flags
-      0x10 / 0x20). Done: what an object shows after its hide clip is the last state written (FUN_00214990 steps a
-      .hid only inside its Life; the model's flags persist, FUN_001a2010 / 001a2210; nothing resets them), ported
-      (prepare_demo.py), demo 59's book back on the desk at 3040. Left open: the book in Dante's hand at 3580 (the
-      port's "every object shown as a clip begins" isn't traced); the blend byte's path into FUN_00138b30's command
-      word (its ALPHA index is the word's bits 8-11 under bit 3; bits 4 / 5 only reach the draw routines, 0x566f80).
-      The other DEMO_*.BIN need rebaking (`build_testroom.ps1 -Regenerate`) to take the hide rule.
+- [x] 22. Real-time cutscenes (PortJobs.md's last job), docs/CUTSCENES.md. A Hide clip begins by its HideKind
+      (FUN_0021c280 / 0024d290): H hides the model, D shows it, A plays its .hid (FUN_00214870 / 00214ae0: the objects
+      below its count shown then keyed, the rest keep their state) and without one changes nothing; a clip plays only
+      inside its Life and what it set stays. Demo 59's "book" is the desk phone: the receiver spun in his hand at 3580
+      is one rigid object no .hid keys, as on the PS2. The model's draw state is its record word at +8 (FUN_00199380):
+      the ALPHA table at 0x58ddf0, depth by bit 20, fog by bit 16, unlit 0x20 / bit 17, vertex alpha 0x10, ported for
+      the cutscenes, stage, enemies and bosses. Every cutscene regenerated; PPSSPP sc_d59, blend_flags_demos.
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 
