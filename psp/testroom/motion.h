@@ -49,6 +49,8 @@ const Motion *motion_get(int index);
 /* Frame with looping: past end_frame wraps into [loop_start, end_frame). */
 float motion_wrap(const Motion *motion, float frame);
 void motion_sample(const Motion *motion, float frame, MotionSample *out);
+/* Scale channels (bits 0-2) per bone, where the motion has them (the style rank's): scale / has, MOTION_MAX_BONES rows. */
+void motion_sample_scale(const Motion *motion, float frame, float scale[][3], unsigned char has[][3]);
 /* Bone 0 translation at frame (root motion), for speed matching / viewer. */
 void motion_root(const Motion *motion, float frame, float out[3]);
 

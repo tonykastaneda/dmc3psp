@@ -110,11 +110,7 @@ void style_hit_taken(void) {
 
 int style_rank(void) { return rank; }
 
-float style_fill(void) {
-    /* A rank lives from 0 (down) to 700 (up), entered at 300 [the display's mapping inferred]. */
-    float f = gauge / GAUGE_TOP;
-    return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
-}
+float style_gauge(void) { return gauge; }
 
 void style_test_set(int r) {
     rank = r < 0 ? 0 : r > 7 ? 7 : r;

@@ -7,6 +7,8 @@
 
 #include "hud_runtime.h"
 #include "style.h"
+#include "motion.h"
+#include <math.h>
 
 #define SCR_W 480.0f
 #define SCR_H 272.0f
@@ -52,51 +54,143 @@ static void draw_mesh(int mesh, float cx, float cy, float scale) {
     sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_2D, (int)m->vert_count, 0, v);
 }
 
-/* Parts first..last-1 of a mesh, placed as draw_mesh places it. */
-static void draw_parts(int mesh, unsigned int first, unsigned int last, float cx, float cy, float scale) {
-    const HudMesh *m = &hud_meshes[mesh];
+static void rect(float x0, float y0, float x1, float y1, unsigned int top, unsigned int bottom);
+
+/* The style rank's display (the object FUN_0033f9b0 makes, vtable 0x606d80, its update FUN_0033fee0, its draw
+ * FUN_003406d0): id100.pac's entries 10-16 (D .. SSS), each posed by entry 17's motion r - 1 (a letter flies in from
+ * the right shrinking from twice its size, then the word, then the sword slides under them), at the meshes' own place
+ * in the PS2's screen units (upper right). As the rank comes up (or its gauge rises while it isn't up) its motion
+ * starts; at the motion's frame 10 it flashes (its colour 0xff, down 6 a frame to 0x80); past frame 20 the gauge's bar
+ * shows. A drop fades it out over 30 frames, alpha down 4 a frame; from SS or SSS to S or better it changes at once,
+ * the old one's motion at its end. The bar: (520, 47) in the 640 x 448 screen, gauge / 700 x 64 wide, 2 high, red with
+ * a pulsing green (phase 6 degrees a frame: (sin + 1) / 2 x 80, or x 65 + 190 from 45% up, with blue 0x32). */
+static struct {
+    Motion clip[HUD_RANK_MOTIONS];
+    int parsed, state, shown, prev_rank, flash, bar;   /* +0x2e96 state, +0x2e94 shown, +0x2e95, +0x2ea4, +0x2eb0 */
+    float prev_gauge, alpha, timer, phase, frame[7];   /* +0x2e98, +0x2e9c, +0x2ea0, +0x2ea8, each model's motion */
+    int pulse;                                         /* +0x2eac */
+} rk;
+
+static void rank_play(int r) { rk.frame[r - 1] = 0.0f; rk.bar = 0; }   /* vfunc 0xb4: motion r - 1 from its start */
+
+void hud_update(float frames) {
+    int r = style_rank(), k;
+    float g = style_gauge(), *fr;
+    if (!rk.parsed) {
+        rk.parsed = 1;
+        for (k = 0; k < HUD_RANK_MOTIONS; ++k)
+            if (!motion_parse_blob("hud-rank", hud_rank_motions[k].data, hud_rank_motions[k].size, &rk.clip[k], 1)) rk.clip[k].channel_count = 0;
+    }
+    if (r > rk.prev_rank) {
+        rk.shown = r;
+        if (r) rank_play(r);
+        rk.state = 1;
+    } else if (r == rk.prev_rank && g > rk.prev_gauge) {
+        if (rk.state != 1 || rk.shown != r) { rk.shown = r; if (r) rank_play(r); }
+        rk.state = 1;
+    }
+    rk.prev_rank = r;
+    rk.prev_gauge = g;
+    if (rk.state == 2) {
+        rk.flash = 0; rk.bar = 0;
+        rk.timer -= frames;
+        if ((rk.alpha -= frames * 4.0f) < 0.0f) rk.alpha = 0.0f;
+        if (rk.timer < 0.0f) rk.state = 0;
+    } else if (rk.state == 1) {
+        rk.alpha = 128.0f;
+        if (rk.shown) {
+            float f = rk.frame[rk.shown - 1];
+            if (f >= 10.0f && f - frames < 10.0f) rk.flash = 0xff;   /* frame 10 (the game tests it exactly) */
+            if (f > 20.0f) rk.bar = 1;
+        }
+        if (r < rk.shown) {
+            rk.flash = 0;
+            if (r < 4 || rk.shown < 6) { rk.state = 2; rk.alpha = 128.0f; rk.timer = 30.0f; }
+            else { rk.frame[rk.shown - 1] = rk.clip[rk.shown - 1].end_frame; rk.shown = r; }
+        }
+    } else {
+        rk.shown = r; rk.flash = 0; rk.bar = 0;
+    }
+    if (rk.shown >= 1 && rk.shown <= 7) {   /* vfunc 0xbc: its motion on, held at its end */
+        const Motion *m = &rk.clip[rk.shown - 1];
+        fr = &rk.frame[rk.shown - 1];
+        *fr += frames;
+        if (*fr > m->end_frame) *fr = m->looping ? motion_wrap(m, *fr) : m->end_frame;
+        if (rk.flash > 0x80) rk.flash -= 6;
+    }
+    if ((rk.phase += frames * 6.0f) > 360.0f) rk.phase = 0.0f;
+    rk.pulse = (int)(g / 700.0f < 0.45f ? (sinf(rk.phase / 360.0f * 6.283185f) + 1.0f) / 2.0f * 80.0f
+                                        : (sinf(rk.phase / 360.0f * 6.283185f) + 1.0f) / 2.0f * 65.0f + 190.0f) & 0xff;
+}
+
+/* One rank model posed by its motion: v' = translation + R (S (v - rest)), each part on its bone. */
+static void draw_rank_model(int r, float cx, float cy, float scale, unsigned int color) {
+    static const int meshes[7] = {HUD_RANK_D, HUD_RANK_C, HUD_RANK_B, HUD_RANK_A, HUD_RANK_S, HUD_RANK_SS, HUD_RANK_SSS};
+    const HudMesh *m = &hud_meshes[meshes[r - 1]];
     const HudTexture *t = &hud_textures[m->texture];
+    const HudRig *rig = &hud_rank_rigs[r - 1];
+    const Motion *clip = &rk.clip[r - 1];
+    static MotionSample s;
+    static float sc[MOTION_MAX_BONES][3];
+    static unsigned char has_sc[MOTION_MAX_BONES][3];
     unsigned int p, i;
-    for (p = first; p < last && p < m->part_count; ++p) {
+    memset(sc, 0, sizeof sc); memset(has_sc, 0, sizeof has_sc);
+    if (clip->channel_count) { motion_sample(clip, rk.frame[r - 1], &s); motion_sample_scale(clip, rk.frame[r - 1], sc, has_sc); }
+    else memset(&s, 0, sizeof s);
+    sceGuColor(color);
+    sceGuTexImage(0, t->width, t->height, t->width, t->rgba);
+    sceGuTexFlush();
+    for (p = 0; p < m->part_count; ++p) {
         const HudPart *part = &m->parts[p];
+        int b = rig->part_bone[p], a;
+        float tr[3], sx[3], cr[3], sn[3], R[3][3];
         HudDrawVertex *v = sceGuGetMemory(sizeof(HudDrawVertex) * part->count);
+        if (b >= rig->bone_count || b >= MOTION_MAX_BONES) b = 0;
+        for (a = 0; a < 3; ++a) {
+            tr[a] = s.has_trans[b][a] ? s.trans[b][a] : rig->rest[b][a];
+            sx[a] = has_sc[b][a] ? sc[b][a] : 1.0f;
+            cr[a] = cosf(s.has_rot[b][a] ? s.rot[b][a] : 0.0f);
+            sn[a] = sinf(s.has_rot[b][a] ? s.rot[b][a] : 0.0f);
+        }
+        /* R = Rz Ry Rx (motion.h) */
+        R[0][0] = cr[2] * cr[1]; R[0][1] = cr[2] * sn[1] * sn[0] - sn[2] * cr[0]; R[0][2] = cr[2] * sn[1] * cr[0] + sn[2] * sn[0];
+        R[1][0] = sn[2] * cr[1]; R[1][1] = sn[2] * sn[1] * sn[0] + cr[2] * cr[0]; R[1][2] = sn[2] * sn[1] * cr[0] - cr[2] * sn[0];
+        R[2][0] = -sn[1]; R[2][1] = cr[1] * sn[0]; R[2][2] = cr[1] * cr[0];
         for (i = 0; i < part->count; ++i) {
-            const HudVertex *s = &m->verts[part->first + i];
-            v[i].u = s->u * (float)t->width;
-            v[i].v = s->v * (float)t->height;
-            v[i].x = cx + s->x * scale;
-            v[i].y = cy - s->y * scale;
+            const HudVertex *q = &m->verts[part->first + i];
+            float lx = (q->x - rig->rest[b][0]) * sx[0], ly = (q->y - rig->rest[b][1]) * sx[1];
+            float x = tr[0] + R[0][0] * lx + R[0][1] * ly, y = tr[1] + R[1][0] * lx + R[1][1] * ly;
+            v[i].u = q->u * (float)t->width;
+            v[i].v = q->v * (float)t->height;
+            v[i].x = cx + x * scale;
+            v[i].y = cy - y * scale;
             v[i].z = 0.0f;
         }
-        sceGuTexImage(0, t->width, t->height, t->width, t->rgba);
-        sceGuTexFlush();
         sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_2D, (int)part->count, 0, v);
     }
 }
 
-/* The style rank (id100.pac chunks 10-16, D to SSS): its letters and word, and part 0, the sword, as the gauge,
- * shown up to the rank's fill. At the meshes' own place in the PS2's screen units (upper right) [the gauge's
- * reading and the absence of the game's pop-in animation are the port's]. */
 static void draw_rank(void) {
-    static const int meshes[7] = {HUD_RANK_D, HUD_RANK_C, HUD_RANK_B, HUD_RANK_A, HUD_RANK_S, HUD_RANK_SS, HUD_RANK_SSS};
-    int rank = style_rank();
     const float cx = SCR_W * 0.5f, cy = SCR_H * 0.5f, scale = HUD_SCALE;
-    if (rank < 1 || rank > 7) return;
+    if (rk.state == 0 || rk.shown < 1 || rk.shown > 7) return;
     {
-        const HudMesh *m = &hud_meshes[meshes[rank - 1]];
-        const HudPart *sword = &m->parts[0];
-        float x0 = 1.0e9f, x1 = -1.0e9f;
-        unsigned int i;
-        for (i = 0; i < sword->count; ++i) {
-            float x = m->verts[sword->first + i].x;
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
+        /* Its alpha (PS2 0x80 opaque) and colour (0x80 the texture's own; a flash above it adds the rest). */
+        unsigned int a = (unsigned int)(rk.alpha * 2.0f > 255.0f ? 255.0f : rk.alpha * 2.0f);
+        draw_rank_model(rk.shown, cx, cy, scale, a << 24 | 0x00ffffffu);
+        if (rk.flash > 0x80) {
+            unsigned int extra = (unsigned int)((rk.flash - 0x80) * 2 > 255 ? 255 : (rk.flash - 0x80) * 2);
+            sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xffffffffu);
+            draw_rank_model(rk.shown, cx, cy, scale, (extra * a / 255u) << 24 | 0x00ffffffu);
+            sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
         }
-        sceGuEnable(GU_SCISSOR_TEST);
-        sceGuScissor(0, 0, (int)(cx + (x0 + (x1 - x0) * style_fill()) * scale), (int)SCR_H);
-        draw_parts(meshes[rank - 1], 0, 1, cx, cy, scale);
-        sceGuScissor(0, 0, (int)SCR_W, (int)SCR_H);
-        draw_parts(meshes[rank - 1], 1, m->part_count, cx, cy, scale);
+        sceGuColor(0xffffffffu);
+    }
+    if (rk.state == 1 && rk.bar) {
+        float w = (float)(int)(rk.prev_gauge / 700.0f * 64.0f), x0 = cx + (520.0f - 320.0f) * scale, y0 = cy - (224.0f - 47.0f) * scale;
+        unsigned int c = 0xff0000ffu | (unsigned int)rk.pulse << 8 | (rk.prev_gauge / 700.0f < 0.45f ? 0u : 0x32u << 16);
+        sceGuDisable(GU_TEXTURE_2D);
+        rect(x0, y0, x0 + w * scale, y0 + 2.0f * scale, c, c);
+        sceGuEnable(GU_TEXTURE_2D);
     }
 }
 

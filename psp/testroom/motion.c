@@ -67,8 +67,9 @@ static int parse_ordered(const Dmc3MotionBlob *blob, Motion *m, int translation_
             else if (kind == 0) { record = 8; stride = 8; }   /* direct linear (Cerberus) */
             else return 0;
             if (size != record + count * stride || offset + size > blob->size || !count) return 0;
-            if (bit < 3 || bit > 8) {
-                /* Bits 0-2 (scale, seen on one bone of hl-38): not applied; skip the record. */
+            if (bit > 8) {
+                /* Past bit 8: not a channel the port reads; skip the record. (Bits 0-2, scale, are kept: the style
+                 * rank's motions scale its letters, motion_sample_scale; the bodies' samplers leave them out.) */
                 ++skipped;
                 offset += size;
                 continue;
@@ -205,9 +206,21 @@ void motion_sample(const Motion *m, float frame, MotionSample *out) {
     memset(out, 0, sizeof(*out));
     for (i = 0; i < m->channel_count; ++i) {
         const MotionChannel *c = &m->channels[i];
-        float v = evaluate(c, frame);
+        float v;
+        if (c->channel < 3) continue;   /* scale: motion_sample_scale */
+        v = evaluate(c, frame);
         if (c->channel <= 5) { out->rot[c->bone][c->channel - 3] = v; out->has_rot[c->bone][c->channel - 3] = 1; }
         else { out->trans[c->bone][c->channel - 6] = v; out->has_trans[c->bone][c->channel - 6] = 1; }
+    }
+}
+
+void motion_sample_scale(const Motion *m, float frame, float scale[][3], unsigned char has[][3]) {
+    int i;
+    for (i = 0; i < m->channel_count; ++i) {
+        const MotionChannel *c = &m->channels[i];
+        if (c->channel >= 3) continue;
+        scale[c->bone][c->channel] = evaluate(c, frame);
+        has[c->bone][c->channel] = 1;
     }
 }
 

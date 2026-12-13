@@ -21,7 +21,7 @@ void style_action(int id, float points, float window);
 void style_hit_taken(void);
 int style_rank(void);
 /* 0 to 1 through the current rank's gauge. */
-float style_fill(void);
+float style_gauge(void);   /* the meter's +4, 0-700: what the rank display's bar shows (FUN_003406d0) */
 /* Tests: set the rank (gauge at its start). */
 void style_test_set(int rank);
 

@@ -40,20 +40,23 @@ def first_texture(data):
 
 
 def triangles(mod):
+    """Each object as a triangle list: (first, count, its vertices, its bone: each HUD object is on one)."""
     skeleton = parse_skeleton(mod)
     objects, _ = parse_mod(mod, split_submeshes=True)
     verts = []
     for obj in objects:
+        bone = 0
         try:
-            _, _, adc = parse_skin(mod, obj["bone_offset"], obj["weight_offset"], obj["vertex_count"], skeleton["count"])
+            bones, _, adc = parse_skin(mod, obj["bone_offset"], obj["weight_offset"], obj["vertex_count"], skeleton["count"])
             faces = strip_faces(adc)
+            bone = bones[0][0] if bones else 0
         except ValueError:      # some UI meshes have no skin weights
             faces = obj["faces"]
         start = len(verts)
         for face in faces:
             for v in face:
                 verts.append((obj["uvs"][v][0], obj["uvs"][v][1], obj["positions"][v][0], obj["positions"][v][1]))
-        yield start, len(verts) - start, verts[start:]
+        yield start, len(verts) - start, verts[start:], bone
 
 
 def main():
@@ -69,7 +72,7 @@ def main():
              "typedef struct { unsigned int first, count; } HudPart;",
              "typedef struct { const HudVertex *verts; const HudPart *parts; unsigned int part_count, vert_count; int texture; } HudMesh;",
              "typedef struct { int width, height; const unsigned char *rgba; } HudTexture;"]
-    textures, meshes, used = [], [], {}
+    textures, meshes, used, rigs = [], [], {}, []
     current = None
     for index in sorted(chunks):
         data = chunks[index]
@@ -88,12 +91,32 @@ def main():
             textures.append(f"{{{w},{h},hud_tex_{n}}}")
         name = CHUNKS[index]
         all_verts, parts = [], []
-        for start, count, verts in triangles(data):
+        bones = []
+        for start, count, verts, bone in triangles(data):
             parts.append(f"{{{start},{count}}}")
             all_verts += verts
+            bones.append(bone)
+        if name.startswith("RANK_"):
+            # The style rank's rig (CStyleRank, FUN_0033fcb0: each of the seven models gets entry 17's motions): each
+            # part's bone, the bones' rest places (world, screen units) and parents.
+            skeleton = parse_skeleton(data)
+            rigs.append(f"{{hud_rb_{name},hud_rr_{name},{skeleton['count']}}}")
+            lines.append(f"static const unsigned char hud_rb_{name}[] = {{" + ",".join(map(str, bones)) + "};")
+            lines.append(f"static const float hud_rr_{name}[][3] = {{" + ",".join(
+                "{%.4ff,%.4ff,%.4ff}" % tuple(w) for w in skeleton["world"]) + "};")
         lines.append(f"static const HudVertex hud_v_{name}[] = {{" + ",".join("{%.5ff,%.5ff,%.3ff,%.3ff}" % v for v in all_verts) + "};")
         lines.append(f"static const HudPart hud_p_{name}[] = {{" + ",".join(parts) + "};")
         meshes.append((name, f"{{hud_v_{name},hud_p_{name},{len(parts)},{len(all_verts)},{used[current]}}}"))
+    # Entry 17: the rank display's motions, a PAC of MOTs (clip r - 1 for rank r; FUN_0033fee0 plays it as the rank
+    # comes up). Their bones' records run translation, rotation, scale (motion.c translation_first).
+    motions = split_pac(chunks[17])
+    for k in sorted(motions):
+        lines.append(f"static const unsigned char __attribute__((aligned(16))) hud_mot_{k}[] = {{" + ",".join(str(b) for b in motions[k]) + "};")
+    lines.append("typedef struct { const unsigned char *data; unsigned int size; } HudMotion;")
+    lines.append(f"#define HUD_RANK_MOTIONS {len(motions)}")
+    lines.append("static const HudMotion hud_rank_motions[] = {" + ",".join(f"{{hud_mot_{k},{len(motions[k])}}}" for k in sorted(motions)) + "};")
+    lines.append("typedef struct { const unsigned char *part_bone; const float (*rest)[3]; int bone_count; } HudRig;")
+    lines.append("static const HudRig hud_rank_rigs[] = {" + ",".join(rigs) + "};")
     lines.append(f"#define HUD_TEXTURE_COUNT {len(textures)}")
     lines.append("static const HudTexture hud_textures[] = {" + ",".join(textures) + "};")
     lines.append("enum { " + ", ".join(f"HUD_{n}" for n, _ in meshes) + ", HUD_MESH_COUNT };")

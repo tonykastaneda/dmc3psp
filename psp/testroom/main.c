@@ -6053,6 +6053,7 @@ int main(int argc, char *argv[]) {
             { int k; for (k = 0; k < cmp_dact_count; ++k) if (cmp_dact[k][0] == frames) combat_force_action(&combat, cmp_dact[k][1]); }
             if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */
             style_update(dt * 60.0f);   /* the style meter's drain and repeat windows (style.c) */
+            hud_update(dt * 60.0f);     /* its display: the rank's motion, flash and fade (hud.c) */
             if (cmp_style_at && frames >= cmp_style_at && frames < cmp_style_at + 2) style_test_set(cmp_style_rank);
             if (mission_mode && mission_room != ROOM_NONE) {   /* the room's combat adjudicator (set_models.c) */
                 int won = setm_combo_update(dt * 60.0f);
@@ -6665,7 +6666,7 @@ int main(int argc, char *argv[]) {
         fprintf(report, "cmp done, frames=%d enemy_poses=%d pfx_started=%d pfx_dropped=%d pfx_peak=%d nfx_seqs=%d nfx_elements=%d\narm_fx %s\n", cmp_frames, enemy_poses_done(), pfx_started(), pfx_dropped(), pfx_peak(), nfx_live_seqs(), nfx_live_elements(), arm_fx_log);
                     { int sx[5]; sfx_enemy_stats(sx); fprintf(report, "enemy_audio banks=%d played=%d missing=%d quiet=%d volume=%d%%\n", sx[0], sx[1], sx[2], sx[3], sx[4]); }
                     fputs(enemy_giga_log(), report);
-                    { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d fill=%.3f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_fill()); }
+                    { extern int combat_hurt_cap_hits, combat_hurt_cap_misses; fprintf(report,"hud hp=%.0f/%.0f dt=%.3f/%.0f active=%d melee_hits=%d gun_hits=%d hurtcaps=%d/%d rank=%d gauge=%.0f\n",player.health,player.health_max,player.dt_energy,player.dt_max,player.devil,combat.hits_dealt,bullets_hits(),combat_hurt_cap_hits,combat_hurt_cap_misses,style_rank(),style_gauge()); }
                     { extern int enemy_test_fallen_spears(int landed); fprintf(report, "fallen_spears thrown=%d landed=%d aivalue=%.0f\n", enemy_test_fallen_spears(0), enemy_test_fallen_spears(1), chess_difficulty_value()); }
                     fprintf(report, "holy_water kills=%d bar=%.0f->%.0f\n", holy_water_kills, holy_water_bar[0], holy_water_bar[1]);
                     { float se[3]; bullets_last_end(se); fprintf(report, "shot_end=%.0f,%.0f,%.0f\n", se[0], se[1], se[2]); }
