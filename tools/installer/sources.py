@@ -99,6 +99,10 @@ class Dmc3Iso(Source):
             return Check(False, f"This isn't a PS2 disc image (no ISO 9660 file system).{hint}", [repr(e)])
         with iso:
             files = iso.files
+            end = max((e["offset"] + e["size"] for e in files.values()), default=0)
+            if end > size:
+                return Check(False, f"This disc image is cut short ({size:,} bytes; its files run to {end:,}). "
+                                    "Dump the disc again.")
             boot = ""
             if "SYSTEM.CNF" in files:
                 cnf = iso.read_file("SYSTEM.CNF").decode("latin1", "replace")
@@ -119,10 +123,6 @@ class Dmc3Iso(Source):
             missing = [n for n in self.NEEDED if n not in files]
             if missing:
                 return Check(False, f"This disc image is missing {', '.join(missing)}: it's incomplete or trimmed.")
-            end = max(e["offset"] + e["size"] for e in files.values())
-            if end > size:
-                return Check(False, f"This disc image is cut short ({size:,} bytes, its files run to {end:,}). "
-                                    "Dump the disc again.")
         return Check(True, f"Devil May Cry 3: Special Edition (USA), {self.EXE}: the right disc.",
                      [f"{path} ({size:,} bytes)", f"{self.EXE} sha256 {self.EXE_SHA256} (matches)"])
 

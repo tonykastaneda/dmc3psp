@@ -2763,3 +2763,8 @@
 [2026-12-14 02:47:47.162 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (1,475,275 bytes)
 [2026-12-14 02:51:43.820 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (1,307,496 bytes)
 [2026-12-14 02:52:19.982 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (1,475,275 bytes)
+[2026-12-14 08:58:35.757 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (1,307,496 bytes)
+[2026-12-14 08:59:11.423 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (1,475,275 bytes)
+[2026-12-14 09:01:57.086 -08:00] Installer build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\installer\dmc3psp-installer.exe (73,698,474 bytes)
+[2026-12-14 09:49:17.382 -08:00] Installer build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\installer\dmc3psp-installer.exe (73,702,495 bytes)
+[2026-12-14 09:51:50.309 -08:00] Installer build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\installer\dmc3psp-installer.exe (73,701,100 bytes)

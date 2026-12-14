@@ -128,7 +128,8 @@ other generator reads only the ISO (and the repository's own tools).
   the code's call arguments, not the game's data). Its header now goes to build/testroom/generated like the others
   (it was psp/testroom/combat_data.h, local), and it is byte for byte what the notes gave.
 
-No generator the build runs reads analysis/ now.
+No generator the build runs reads analysis/ now. (One was missed: `demo_unpack.py`, which `prepare_demo.py` imports,
+read analysis/disc/SLUS_213.61; it reads the ISO's since the installer, docs/INSTALLER.md.)
 
 ## The check (step 4)
 

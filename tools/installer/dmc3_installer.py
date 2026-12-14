@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 from engine import BASE, CREATE_NO_WINDOW, FROZEN, TOOLS, Cancelled, Install, Step, StepFailed  # noqa: E402
 
 PAYLOAD = BASE / "payload" if FROZEN else BASE / "build" / "installer" / "payload"
-NEED_BYTES = 5 * 1024 ** 3     # the game (about 2.5 GB) and the work folder beside it
+NEED_BYTES = 5 * 1024 ** 3     # the game (about 2.1 GB) and the work folder beside it
 
 
 # --- running a generator inside the frozen installer -------------------------------------------------------------------
@@ -306,7 +306,7 @@ def gui(args):
 
     def refresh(*_):
         folder = Path(out_var.get() or ".") / "PSP" / "GAME" / game_folder
-        out_note.config(text=f"The game goes in {folder} (about 2.5 GB).")
+        out_note.config(text=f"The game goes in {folder} (about 2.1 GB).")
         ready = all(checks.get(s.id) is not None and checks[s.id].ok for s in SOURCES if s.required)
         go.state(["!disabled"] if ready else ["disabled"])
     out_var.trace_add("write", refresh)
