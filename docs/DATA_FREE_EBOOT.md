@@ -218,3 +218,4 @@ only Python.
 | `blocks_runtime.h` | DP_BLOCKS.BIN, 30 KB | identical stills; the data byte-checked |
 | `hourglass_runtime.h` | DP_HOURGLASS.BIN, 30 KB | identical stills; the data byte-checked |
 | `crystal_runtime.h` | DP_CRYSTAL.BIN, under 1 KB | identical stills (Mission 13); the data byte-checked |
+| `secret_orbs_runtime.h` | DP_SECRET_ORBS.BIN, under 1 KB | identical stills; the data byte-checked |
