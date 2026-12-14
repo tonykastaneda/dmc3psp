@@ -138,3 +138,4 @@ only Python.
 | `ebony_runtime.h` | DP_EBONY.BIN, 26 KB | the street: Ebony drawn |
 | `ivory_runtime.h` | DP_IVORY.BIN, 26 KB | the street: Ivory drawn |
 | `shotgun_runtime.h` | DP_SHOTGUN.BIN, 32 KB | the street with the shotgun equipped: drawn |
+| `artemis_runtime.h` | DP_ARTEMIS.BIN, 34 KB | the street with Artemis equipped: drawn |
