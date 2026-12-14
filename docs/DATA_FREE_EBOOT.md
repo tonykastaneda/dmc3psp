@@ -202,3 +202,4 @@ only Python.
 | `gigapede_runtime.h` | DP_GIGAPEDE.BIN, 380 KB | the enemy lineup and Mission 2: identical stills; the boss's data byte-checked |
 | `jester_props_runtime.h` | DP_JESTER_PROPS.BIN, 143 KB | the enemy lineup and Mission 2: identical stills |
 | `lady_wire_runtime.h` | DP_LADY_WIRE.BIN, 45 KB | the enemy lineup and Mission 2: identical stills |
+| `arachne_scripts.h` | DP_ARACHNE_SCRIPTS.BIN, 2 KB | the enemy lineup and Mission 2: identical stills |
