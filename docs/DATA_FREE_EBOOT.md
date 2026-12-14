@@ -159,3 +159,4 @@ only Python.
 | `boss_arkham_attacks.h` | DP_BOSS_ARKHAM_ATTACKS.BIN, under 1 KB | Arkham's room (Mission 19, 421): identical stills; the boss's data byte-checked |
 | `boss_arkham_runtime.h` | DP_BOSS_ARKHAM.BIN, 412 KB | Arkham's room: identical stills; the boss's data byte-checked |
 | `boss_arkham_motions.h` | DP_BOSS_ARKHAM_MOTIONS.BIN, 458 KB | Arkham's room: identical stills; the boss's data byte-checked |
+| `boss_geryon_windows.h` | DP_BOSS_GERYON_WINDOWS.BIN, under 1 KB | Geryon's bridge (Mission 12, 228): identical stills; the data byte-checked |
