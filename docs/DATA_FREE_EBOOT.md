@@ -194,3 +194,4 @@ only Python.
 | `file_runtime.h` | DP_FILE.BIN, 18 KB | the pause menu's File section and an entry's page: identical stills |
 | `map_runtime.h` | DP_MAP.BIN, 13 KB | the menus and the pause menu: identical stills |
 | `enemy_ai_runtime.h` | DP_ENEMY_AI.BIN, 35 KB | Missions 2 and 5: identical stills |
+| `enemy_shadow_runtime.h` | DP_ENEMY_SHADOW.BIN, 60 KB | Missions 2 and 5: identical stills |
