@@ -79,7 +79,7 @@ void cloth_rest(ClothJoint *joint, const float parent_pos[3], const ClothM3 *par
     joint->rot = *parent_rot;
 }
 
-/* FUN_0022f270 for one bone (no wind), as coat.c's step. */
+/* FUN_0022f270 for one bone, as coat.c's step. */
 void cloth_step(ClothJoint *joint, const float parent_pos[3], const ClothM3 *parent_rot, const float rest_offset[3],
                 const ClothParams *params, const ClothCapsule *capsules, int capsule_count) {
     /* The axis the bone points back to its parent along: Y for a hanging chain, -Y for an NY bone (a coat bone
@@ -116,6 +116,14 @@ void cloth_step(ClothJoint *joint, const float parent_pos[3], const ClothM3 *par
     for (c = 0; c < capsule_count; ++c) hit |= push_capsule(p, capsules[c].a, capsules[c].b, capsules[c].radius);
     if (hit) v[0] = v[2] = 0.0f;
     v[1] += params->gravity;
+    {   /* The wind (FUN_0022f270): strongest across the bone, (1 - |cos|) x 10 of it against the way to the parent */
+        const float *w = params->wind;
+        float wl = sqrtf(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        if (wl > 0.0f) {
+            float cosine = fabsf(sim_up[0] * w[0] + sim_up[1] * w[1] + sim_up[2] * w[2]) / wl, gust = (1.0f - cosine) * 10.0f;
+            for (k = 0; k < 3; ++k) v[k] += w[k] * gust;
+        }
+    }
     /* LimitLength holds the length; the spring still sees the stretch. */
     for (k = 0; k < 3; ++k) d[k] = p[k] - parent_pos[k];
     len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);

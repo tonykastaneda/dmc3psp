@@ -101,22 +101,24 @@ def ima_encode(samples, snapshot=None):
     return bytes(out)
 
 
-def convert(name, source, output, seconds=None):
+def convert(name, source, output, seconds=None, fmt=None, silent=False):
     limit = ["-t", str(seconds)] if seconds else []
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
-        mpeg = scratch / "movie.mpg"
+        mpeg = scratch / ("movie.ipu" if fmt == "ipu" else "movie.mpg")
+        given = ["-f", fmt] if fmt else []   # an IPU film (Status > File's pages) names its format
         mpeg.write_bytes(source)
         print(f"{name}: {len(source) / 1e6:.0f} MB in", flush=True)
         # The source is 4:3: fill the width and crop top and bottom evenly, as the HD Collection does.
         scale = f"scale={WIDTH}:360:flags=lanczos,crop={WIDTH}:{HEIGHT},fps={FPS}"
-        subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(mpeg), *limit, "-an", "-vf", scale,
+        subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", *given, "-i", str(mpeg), *limit, "-an", "-vf", scale,
                         "-c:v", "mjpeg", "-q:v", str(JPEG_QUALITY), "-pix_fmt", "yuvj420p", "-f", "image2pipe",
                         str(scratch / "video.mjpeg")], check=True)
-        subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(mpeg), *limit, "-vn", "-map", "0:a:0",
-                        "-ac", "2", "-ar", str(AUDIO_RATE), "-f", "s16le", str(scratch / "audio.raw")], check=True)
+        if not silent:
+            subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(mpeg), *limit, "-vn", "-map", "0:a:0",
+                            "-ac", "2", "-ar", str(AUDIO_RATE), "-f", "s16le", str(scratch / "audio.raw")], check=True)
         video = (scratch / "video.mjpeg").read_bytes()
-        pcm = (scratch / "audio.raw").read_bytes()
+        pcm = (scratch / "audio.raw").read_bytes() if not silent else None
     jpegs, at = [], 0
     while True:
         start = video.find(b"\xff\xd8", at)
@@ -128,6 +130,8 @@ def convert(name, source, output, seconds=None):
         jpegs.append(video[start:end + 2])
         at = end + 2
     frames = len(jpegs)
+    if pcm is None:   # silent: as many sample pairs as its frames last
+        pcm = bytes(4 * int(frames * AUDIO_RATE / FPS))
     samples = struct.unpack(f"<{len(pcm) // 2}h", pcm[:len(pcm) // 2 * 2])
     adpcm = ima_encode(samples)
     per_frame = AUDIO_RATE / FPS            # stereo sample pairs, one byte each

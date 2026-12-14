@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (7 of 9)
+## Overlooked (2026-12-13) (8 of 9)
 
 Whole features of the game the port never started.
 
@@ -113,8 +113,10 @@ Whole features of the game the port never started.
   In so far (GAME_FLOW.md "Vergil mode"): New Game's choice, the scenes skipped as his mode does, his grading table,
   his Mission Select pictures, the player on the partner's CPlVergil moveset and model. Left: CPlNewVergil's own
   moveset (Beowulf, Force Edge, Dark Slayer), his packs worn, his shop (StandIns.md).
-- [ ] 9. Smaller ones: the cutscene cloth's wind (PortJobs.md's last box); the Queen's charge ending on the wall's
-  0x30000 flag; GERYON_SPEC.md and geryon_boss.c's missile record kind (2, not 0); the File page's entries' own pages.
+- [x] 9. Smaller ones: the cutscene cloth's wind (demo .clt Wind / WindLocal / WindParent, FUN_0022f270's step;
+  fourteen demos re-baked; CUTSCENES.md "Cloth"); the Queen's charge now ends when it strikes (+0xcac's +8 & 0x30000
+  are a collider's connected bits, not the stage's; CHESS_ROYALS_SPEC.md); Geryon's missile record kind 2 (a
+  knockdown); the File entries' pages (pictures, and the moves' films converted, StandIns.md).
 
 ## Needs a PS2 capture to settle (off the line unless captured)
 

@@ -3,7 +3,8 @@
  * world Y, so a bone that moves leaves the cloth behind. ClothMode 1 rides the parent model's root first
  * (FUN_00230150: new root matrix times the inverse of the last), and a clip that never sets it does not. ResetClt /
  * ResetClt2 snap to rest and then step the level when it is above 0 (FUN_002302d0; the update just before the snap
- * is overwritten by it). These scripts set no wind and name no capsules. A coat on Dante still
+ * is overwritten by it). Their wind (Wind, turned by WindParent's bone with WindLocal; cloth.c) blows as FUN_0022f270
+ * has it; they name no capsules. A coat on Dante still
  * gets the gameplay body capsules the caller passes in. ClothSim1D is a different system and is not run. */
 #include "demo_cloth.h"
 
@@ -189,13 +190,15 @@ void demo_cloth_reset_slot(int actor) {
 static const unsigned char *next_chain(const unsigned char **p, const unsigned char *end, unsigned int *bones) {
     const unsigned char *at;
     unsigned int nb, tail;
+    unsigned int head = 24;
     if (*p + 24 > end) return 0;
     nb = ru32(*p + 20);
+    if (nb & 0x80000000u) { nb &= 0x7fffffffu; head = 44; }   /* with its wind: f32 x, y, z, i32 WindLocal, WindParent */
     tail = (nb * 2u + 3u) & ~3u;
-    if (nb > CLOTH_BONES || *p + 24 + tail > end) return 0;
+    if (nb > CLOTH_BONES || *p + head + tail > end) return 0;
     at = *p;
     *bones = nb;
-    *p += 24 + tail;
+    *p += head + tail;
     return at;
 }
 
@@ -262,17 +265,27 @@ static void run_script(SlotCloth *st, const unsigned char *script, const unsigne
     for (c = 0; c < chains; ++c) {
         unsigned int nb, i;
         const unsigned char *ch = next_chain(&p, end, &nb);
-        float gravity, spring, speed, stiff;
-        int limit;
+        float gravity, spring, speed, stiff, wind[3] = {0.0f, 0.0f, 0.0f};
+        int limit, head = 24;
         if (!ch) return;
+        if (ru32(ch + 20) & 0x80000000u) {   /* Wind (+0x70), WindLocal (+0x4c), WindParent (+0x48) */
+            int local = ri32(ch + 36), parent_bone = ri32(ch + 40), k;
+            float raw[3];
+            head = 44;
+            for (k = 0; k < 3; ++k) raw[k] = rf32(ch + 24 + 4 * k);
+            if (local && parent_bone >= 0 && parent_bone < bones) {   /* FUN_00132600: turned by that bone's matrix */
+                const float *m = world_rot + parent_bone * 9;
+                for (k = 0; k < 3; ++k) wind[k] = m[k * 3] * raw[0] + m[k * 3 + 1] * raw[1] + m[k * 3 + 2] * raw[2];
+            } else memcpy(wind, raw, sizeof wind);
+        }
         gravity = rf32(ch);
         spring = rf32(ch + 4);
         speed = rf32(ch + 8);
         stiff = rf32(ch + 12);
         limit = ri32(ch + 16);
         for (i = 0; i < nb; ++i) {
-            int b = ch[24 + i];
-            int axis = (signed char)ch[24 + nb + i];
+            int b = ch[head + i];
+            int axis = (signed char)ch[head + nb + i];
             int parent, k;
             float rest_off[3], pp[3], pr[9];
             ClothParams params;
@@ -294,7 +307,9 @@ static void run_script(SlotCloth *st, const unsigned char *script, const unsigne
             memcpy(&rot, pr, sizeof rot);
             if (rest) cloth_rest(&st->joint[b], pp, &rot, rest_off);
             else {
+                memset(&params, 0, sizeof params);
                 params.gravity = gravity;
+                memcpy(params.wind, wind, sizeof wind);
                 params.spring = spring;
                 params.max_speed = speed;
                 params.stiffness = stiff;

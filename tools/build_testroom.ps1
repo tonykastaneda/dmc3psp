@@ -359,7 +359,8 @@ $FileBin = Join-Path $Build "FILE.BIN"
 if ($Regenerate -or -not (Test-Path -LiteralPath $FileBin) -or -not (Test-Path -LiteralPath (Join-Path $Generated "file_runtime.h")) -or
     (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_file.py")).LastWriteTime -gt (Get-Item -LiteralPath $FileBin).LastWriteTime) {
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
-    Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_file.py"), $Iso.FullName, "--output", $FileBin, "--header", (Join-Path $Generated "file_runtime.h"))
+    Push-Location (Join-Path $Root "tools")
+    try { Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_file.py"), $Iso.FullName, "--output", $FileBin, "--header", (Join-Path $Generated "file_runtime.h"), "--pages", (Join-Path $Build "FILEPAGE.BIN"), "--movies", (Join-Path $Build "MOVIES")) } finally { Pop-Location }
 }
 Set-Content -LiteralPath $BrandingStamp -Value $BrandingKey -Encoding ascii
 

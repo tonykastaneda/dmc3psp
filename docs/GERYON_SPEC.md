@@ -102,7 +102,7 @@ Sections 3-5 at rank 0. Approximations:
   (five, 45 apart, above rank 0) from 200 out, 30 a frame, 90 frames. On the ground 0xb first lets out 3 red spheres
   (`4cbdb0` type 3, while fewer than 40). Their V0xfc / G0x215 aren't drawn (below). Their hit is read: the shell set-up (`4bd9d0`, by type +0x4c4)
   gives type 0x81 (the missile, update `4bee60`) a collider (`4bdc30`) on Geryon's attack table `0x5d69b0` record 5:
-  1000, kind 0 (+0x18), reaction 500 (+0x1c), a sphere (shape 2) of radius 170 offset 150 along its frame's second axis;
+  1000, kind 2 (+0x18: a knockdown, MOVESET.md), reaction 500 (+0x1c), a sphere (shape 2) of radius 170 offset 150 along its frame's second axis;
   type 0x80 (the launch burst, `4bebe0`) gets record 4 (1500, reaction 750; shape 6, 500 / 150) with mask 0x40.
   Types 0-3 (the launchers, the spheres) take no collider there. The missiles' height is his: the launcher keeps its owner's +0x54 (his Y) at +0x4d0
   (`4bdaf0`), and `4bddf0` / `4be160` put each missile's y there, its frame turned only about Y (0, facing, 0); so they

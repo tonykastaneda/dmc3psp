@@ -746,15 +746,17 @@ typedef struct { unsigned int width, height, palette, pixels; float u0, v0, u1, 
 static unsigned char *gallery_pixels, *gallery_palette;
 static GalleryPicture gallery_shown;
 static int gallery_loaded = -1;
+static const char *gallery_file = "GALLERY.BIN";   /* or FILEPAGE.BIN: Status > File's pictures, the same layout */
 static int gallery_load(int index) {
     char path[300];
     char *slash;
     SceUID fd;
     int ok = 0;
-    if (index == gallery_loaded) return gallery_pixels != 0;
+    int key = index + (gallery_file[0] == 'F' ? 1000 : 0);
+    if (key == gallery_loaded) return gallery_pixels != 0;
     snprintf(path, sizeof path, "%s", menu_path);
     slash = strrchr(path, '/');
-    snprintf(slash ? slash + 1 : path, sizeof path - (size_t)(slash ? slash + 1 - path : 0), "GALLERY.BIN");
+    snprintf(slash ? slash + 1 : path, sizeof path - (size_t)(slash ? slash + 1 - path : 0), "%s", gallery_file);
     fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     if (fd < 0) return 0;
     sceIoLseek(fd, 8 + 48 * index, PSP_SEEK_SET);
@@ -768,7 +770,7 @@ static int gallery_load(int index) {
         if (ok) { sceKernelDcacheWritebackRange(gallery_pixels, bytes); sceKernelDcacheWritebackRange(gallery_palette, 1024); }
     }
     sceIoClose(fd);
-    gallery_loaded = ok ? index : -1;
+    gallery_loaded = ok ? key : -1;
     return ok;
 }
 static void draw_gallery_picture(int table, int i) {
@@ -792,6 +794,7 @@ static void draw_gallery_picture(int table, int i) {
     if (i < gallery_counts[table] - 1) menu_font_draw(448.0f * SCR_W / 640.0f, 32.0f * SCR_H / 448.0f, 16.0f, "R", BRIGHT);
 }
 static int gallery_run(MenuPad pad, MenuAfterFrame after_frame, int frame) {
+    gallery_file = "GALLERY.BIN";
     static SceCtrlData data;
     unsigned int held = 0xffffffffu;
     int viewing = -1, picture = 0;
@@ -2362,7 +2365,14 @@ static void file_first_entry(void) {
 
 static void file_open(void) { file_state = 1; file_row = 0; }
 
+/* An entry's own page (cross on it, CUIDStatusFileSec): its picture (FILEPAGE.BIN) until O / X / triangle, or its film
+ * (a move's IPU film, CUIDStatusFileIpu 0x615740: MOVIES/F<id>.MOV) played through. */
+static int file_page_picture = -1;
 static void file_update(unsigned int pressed) {
+    if (file_state == 3) {
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE | PSP_CTRL_CROSS)) file_state = 2;
+        return;
+    }
     if (file_state == 1) {   /* FUN_0042d6b0: up / down through the six, cross opens, circle back */
         if (pressed & PSP_CTRL_UP) file_row = (file_row + 5) % 6;
         if (pressed & PSP_CTRL_DOWN) file_row = (file_row + 1) % 6;
@@ -2380,6 +2390,15 @@ static void file_update(unsigned int pressed) {
             return;
         }
         if (file_entry < 0) return;
+        if (pressed & PSP_CTRL_CROSS) {
+            int page = file_entries[file_categories[file_category].first + file_entry].page;
+            for (k = 0; k < FILE_PAGES; ++k) if (file_pages[k].id == page && page) {
+                if (file_pages[k].picture >= 0) { file_page_picture = file_pages[k].picture; file_state = 3; }
+                else if (menu_movie_hook) { char path[32]; snprintf(path, sizeof path, "MOVIES/F%d.MOV", page); menu_movie_hook(path); }
+                break;
+            }
+            return;
+        }
         if (pressed & PSP_CTRL_RIGHT) step = 1;
         if (pressed & PSP_CTRL_LEFT) step = -1;
         if (pressed & PSP_CTRL_DOWN) step = 5;
@@ -2393,6 +2412,27 @@ static void file_update(unsigned int pressed) {
 
 static void file_draw(void) {
     int k;
+    if (file_state == 3) {   /* the page's picture, as the Gallery shows one */
+        sceGuDisable(GU_TEXTURE_2D);
+        sprite(0, 0, 0, 0, 0.0f, 0.0f, SCR_W, SCR_H, 0xff000000u);
+        sceGuEnable(GU_TEXTURE_2D);
+        gallery_file = "FILEPAGE.BIN";
+        if (gallery_load(file_page_picture)) {
+            GalleryPicture *p = &gallery_shown;
+            texture_w = (float)p->width; texture_h = (float)p->height;
+            sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+            sceGuClutLoad(256 / 8, gallery_palette);
+            sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+            sceGuTexImage(0, (int)p->width, (int)p->height, (int)p->width, gallery_pixels);
+            sceGuTexFlush();
+            layout_spread = 1.0f;
+            layout_dx = 0.0f;
+            unit_quad(p->u0, p->v0, p->u1, p->v1, p->x0, p->y0, p->x1, p->y1, BRIGHT, 0);
+            layout_spread = SPREAD;
+        }
+        gallery_file = "GALLERY.BIN";
+        return;
+    }
     if (file_state == 1) {
         draw_image(IMG_FILE);
         draw_quad(GROUP_FILE_LABELS, 0, BRIGHT);   /* FILE */

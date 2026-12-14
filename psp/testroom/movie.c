@@ -106,11 +106,12 @@ static void ring_put(const unsigned char *data, unsigned int bytes) {
 static int decoder_ready(unsigned int width, unsigned int height) {
     static int loaded;
     if (!loaded) {
-        if (sceUtilityLoadModule(PSP_MODULE_AV_AVCODEC) < 0) return 0;
-        if (sceJpegInitMJpeg() < 0) return 0;
+        int r = sceUtilityLoadModule(PSP_MODULE_AV_AVCODEC);
+        if (r < 0 && r != (int)0x80020139) { stat_error = (unsigned int)r; return 0; }   /* loaded already (the music's codec, in a mission) is fine */
+        if ((r = sceJpegInitMJpeg()) < 0) { stat_error = (unsigned int)r; return 0; }
         loaded = 1;
     }
-    return sceJpegCreateMJpeg((int)width, (int)height) >= 0;
+    { int c = sceJpegCreateMJpeg((int)width, (int)height); if (c < 0) stat_error = (unsigned int)c; return c >= 0; }
 }
 
 /* ---- Playing. ---- */
@@ -140,12 +141,17 @@ int movie_play(const char *path, void **draw_buffer, int stop_after, MovieFrame 
     if (fd < 0) return 0;
     if (sceIoRead(fd, &h, sizeof(h)) != (int)sizeof(h) || memcmp(h.magic, "DMV1", 4) != 0 || !h.frames) goto done;
     index = malloc(sizeof(MovieIndex) * h.frames);
-    read_buffer = memalign(64, READ_MAX);
-    pixels = memalign(64, OUT_STRIDE * OUT_ROWS * 4);
-    if (!index || !read_buffer || !pixels) goto done;
+    if (!index) { stat_error = 0xa110c; goto done; }
     sceIoLseek(fd, h.index_at, PSP_SEEK_SET);
-    if (sceIoRead(fd, index, sizeof(MovieIndex) * h.frames) != (int)(sizeof(MovieIndex) * h.frames)) goto done;
-    if (!decoder_ready(h.width, h.height)) goto done;
+    if (sceIoRead(fd, index, sizeof(MovieIndex) * h.frames) != (int)(sizeof(MovieIndex) * h.frames)) { stat_error = 0x1d0; goto done; }
+    {   /* the read buffer as big as its biggest frame (a short film mid-mission, where the heap is tight), up to READ_MAX */
+        unsigned int k, biggest = 0;
+        for (k = 0; k < h.frames; ++k) if (index[k].adpcm + index[k].jpeg > biggest) biggest = index[k].adpcm + index[k].jpeg;
+        read_buffer = memalign(64, biggest < READ_MAX ? (biggest + 63) & ~63u : READ_MAX);
+    }
+    pixels = memalign(64, OUT_STRIDE * OUT_ROWS * 4);
+    if (!read_buffer || !pixels) { stat_error = 0xa110c; goto done; }
+    if (!decoder_ready(h.width, h.height)) { if (!stat_error) stat_error = 0xdec; goto done; }
     /* Sound comes out at the hardware's rate through the sample-rate converter. */
     ring_in = ring_out = audio_played = 0;
     memset(predicted, 0, sizeof(predicted));

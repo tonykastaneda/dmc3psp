@@ -158,6 +158,7 @@ static void royal_die(float px, float pz) {
     died();
 }
 
+static int royal_struck[ENEMY_MAX];   /* a royal's hit landed on Dante this frame (its collider's +8 & 0x30000) */
 static void royal_update_glue(float f, float px, float py, float pz) {
     RoyalBody *b = royal_body();
     int slot = (int)(e - enemies);
@@ -184,7 +185,10 @@ static void royal_update_glue(float f, float px, float py, float pz) {
     old[0] = b->pos[0] = e->pos[0]; old[1] = b->pos[1] = e->pos[1]; old[2] = b->pos[2] = e->pos[2];
     b->yaw = e->yaw;
     b->frame = e->frame; b->done = e->done; b->hp = (float)e->health;
-    if (stage_has_hit_flags()) b->wall = (e->wall_flags & 0x30000) != 0;
+    /* +0xcac's +8 & 0x30000 is her charge collider's "connected" bits (as the player's colliders' in FUN_002ef070 and
+     * Geryon's missiles' in FUN_004bf650), not the stage's: her charge ends the frame after it strikes Dante. */
+    b->wall = royal_struck[slot];
+    royal_struck[slot] = 0;
     if (floor_under(e->pos[0], e->pos[1] + 100.0f, e->pos[2], &g)) b->floor_y = e->floor_y = g;
     {
         ChessPiece *p = enemy_chess_actor();
@@ -223,6 +227,7 @@ static void royal_update_glue(float f, float px, float py, float pz) {
                 e->hit_done = 1;
                 land_attack(1);
                 landed_damage = e->kind == ENEMY_QUEEN ? QUEEN_DAMAGE : KING_DAMAGE;
+                royal_struck[slot] = 1;
                 if (giga_log_len < (int)sizeof(giga_log_text) - 60)
                     giga_log_len += snprintf(giga_log_text + giga_log_len, sizeof(giga_log_text) - giga_log_len,
                                              "%s hits dante t=%.0f\n", e->kind == ENEMY_QUEEN ? "queen" : "king", royal_t[slot]);

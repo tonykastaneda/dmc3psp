@@ -245,7 +245,7 @@ static void shells_update(float frames) {
         for (int j = 0; j < 3; ++j) s->pos[j] += s->vel[j] * frames;
         if (s->kind == PART_MISSILE) {
             /* Its collider (FUN_004bd9d0 type 0x81 -> FUN_004bdc30): Geryon's attack record 5 (table 0x5d69b0:
-             * 1000, kind 0, reaction 500, so heavy as the records read elsewhere) on a sphere of radius 170 (+0x3f0),
+             * 1000, kind 2 (+0x18: a knockdown), reaction 500: heavy) on a sphere of radius 170 (+0x3f0),
              * offset 150 along its frame's second axis (+0x3e4): the frame only turns about Y (4bddf0 / 4be160 set
              * (0, facing, 0)), so that axis is up and the sphere is 150 over the missile, Dante's middle at its height. */
             float cy = s->pos[1] + 150.0f - (gb.dante[1] + 100.0f);

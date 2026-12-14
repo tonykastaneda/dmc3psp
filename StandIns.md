@@ -162,8 +162,11 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
     rows, the chosen one's name strip and description. Stand-ins: rules 0x40nn (moves bought), 0x2000 (library flags)
     and 2-7 (counts, clears) aren't kept, so those entries show; the seen enemies are kept for the session; the
     carousel is the category's text with "L1 n / m R1"; the icons' grid places and the panel's large icon are the
-    port's; cross on an entry (its page: an item's MOT picture file, 500..; a move's IPU film, 5500-5999 / 6900-6999
-    through CUIDStatusFileIpu 0x615740; a library page) isn't ported; Vergil's files (mode 1, ids 6800+) aren't used.
+    port's. Cross on an entry opens its page (+8): a picture (the enemies' 7070-7107, the library's 7119-7132, the
+    covers 6027-6037: a MOD and its texture, FILEPAGE.BIN by prepare_file.py) at its MOD's place, over black [the screen
+    behind it isn't read]; a move's IPU film (5500-5902, GDATA 3275 on, CUIDStatusFileIpu 0x615740: converted to
+    MOVIES/F<id>.MOV) played full screen [the game's panel and its controls aren't read]. The items' pages (500-557, MOT
+    model files) aren't ported. Vergil's files (mode 1, ids 6800+) aren't used.
 - **Game Over** (`gameover.c`, GAME_FLOW.md "Game Over"): the game's flow, measured on PCSX2, with the game's own art, lettering and places (slot 1708, CUIDGoldOrb's id293), and GameOver.sfd played as End is taken. Stand-ins: the orb's rise (its path and size over the 90 frames) is the port's; whether the game plays the movie a second time (FUN_00359380, by a global at gp-0x54cc) isn't decoded, the port plays it once. Rebirth's burst of light rays is the port's explosion. Gold and Yellow Orb modes are the game's two flows; left as the port's: the mode labels' places on New Game's screen (side by side, centred) and the Yellow Orb row's name in the shop drawn from the font (the row's lettering isn't read).
 - **Event mode** (EVENT_SCRIPTS.md "What event mode stops"): Dante's input is off and no blow lands, as in the game; the enemies keep moving. The game also stops its attack shells (task category 4, and 5 when the event's first argument is 1). The port's projectiles aren't held, and category 5 isn't identified.
   `main.c` ~4296, EVENT_SCRIPTS.md.

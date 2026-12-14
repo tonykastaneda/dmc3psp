@@ -3468,7 +3468,13 @@ static void play_movie(const char *name) {
     if (cmp_menu && !cmp_movie) return;
     path_in_game_dir(path, sizeof(path), name);
     music_mute(1);
-    if (!movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL)) { music_mute(0); return; }
+    if (!movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL)) {
+        music_mute(0);
+        path_in_game_dir(path, sizeof(path), "MOVIE_STATS.TXT");
+        report = fopen(path, "a");
+        if (report) { fprintf(report, "%s failed error=%08x\n", name, (unsigned int)movie_last_error()); fclose(report); }
+        return;
+    }
     music_mute(0);
     movie_stats(&shown, &late, &decode_max);
     movie_timing(&elapsed_ms, &audio_ms);
@@ -5645,6 +5651,7 @@ int main(int argc, char *argv[]) {
         pause_set_map_path(path);   /* Status > Map's files (read when it's open) */
         path_in_game_dir(path, sizeof path, "FILE.BIN");
         pause_set_file_path(path);  /* Status > File's */
+        menu_movie_hook = play_movie;   /* the Gallery's videos, the File pages' films */
         /* Allocate the large menu before stage reserves/capture buffers.
          * Menu runs load their selected room below; street tests need only the street. */
         if ((!focus && !autotest && !recording && !tour) || cmp_menu) {

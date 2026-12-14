@@ -23,7 +23,7 @@ DEMO_nnn.BIN (little endian; offsets from its start):
     u32 MOT offset, size; 32 bytes}), the bone its bounding sphere is about, its radius (f32); f32 pos[3], rot[3] (the clip's adjustments), shown from / to; u32 hide switches, their offset ({f32 frame,
     u32 on}); the last 8 bytes are the cloth block's offset and size (0: no .clt). The block is u32 script count,
     clip count, then each script (u32 chain count; each chain f32 gravity, spring, max speed, stiffness, i32 limit,
-    u32 bone count, u8 bones, i8 axes — 0 Y, 1 X, 2 NY, 3 NX, 4 Z, 5 NZ — padded to 4) and each clip (f32 set, end,
+    u32 bone count (bit 31: f32 wind x, y, z, i32 WindLocal, WindParent follow), u8 bones, i8 axes — 0 Y, 1 X, 2 NY, 3 NX, 4 Z, 5 NZ — padded to 4) and each clip (f32 set, end,
     i32 script or -1, mode or -1, reset 0/1/2, level).
 """
 import argparse
@@ -451,7 +451,17 @@ def pack_cloth_block(model_clips, motion_clips, work: Path, bone_count: int, lab
             limit = int(float((cloth.get("LimitLength") or [1])[0]))
             tail = bytes(bones) + bytes(axes)
             tail += bytes((-len(tail)) % 4)
-            chains.append(struct.pack("<4fiI", gy, spring, speed, stiff, limit, len(bones)) + tail)
+            # Wind (+0x70), WindLocal (+0x4c), WindParent (+0x48): FUN_0022fca0 / FUN_0022f270. Flagged in the bone count
+            # (bit 31) with its five words after the header; a chain without wind keeps the old 24 bytes.
+            wind = [float(x) for x in (cloth.get("Wind") or [0.0, 0.0, 0.0])[:3]] + [0.0] * 3
+            wind = wind[:3]
+            if any(abs(x) > 1e-9 for x in wind):
+                local = int(float((cloth.get("WindLocal") or [0])[0])) == 1
+                parent = int(float((cloth.get("WindParent") or [0])[0]))
+                chains.append(struct.pack("<4fiI3fii", gy, spring, speed, stiff, limit, len(bones) | 0x80000000, *wind, int(local), parent) + tail)
+                print(f"    {label} {name}: wind {wind} local {int(local)} parent {parent}")
+            else:
+                chains.append(struct.pack("<4fiI", gy, spring, speed, stiff, limit, len(bones)) + tail)
         if not chains:
             index[key] = -1
             return -1

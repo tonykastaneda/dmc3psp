@@ -19,6 +19,7 @@ typedef struct {
                     * offset). 2: along Z. */
     int limit;     /* LimitLength (FUN_0022f270's +0xb4): hold the rest length */
     int axis_sign; /* -1 for NY / NZ. 0 and 1 keep the positive axis. An enemy's init leaves this 0. */
+    float wind[3]; /* the script's Wind (+0x70), already turned by WindParent's bone where WindLocal (+0x4c); 0 none */
 } ClothParams;
 
 /* A capsule, both ends and the radius already where the body is now. */

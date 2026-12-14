@@ -121,7 +121,9 @@ blast.
      - each frame it gains +0x78 × step, capped at 50 and never under 35;
      - +0x78 starts at 5 + 2 × rank and loses 0.3 × step a frame, down to −1;
      - V0x242's lane is stretched to half the time left;
-     - hitting a wall (the collision's +8 & 0x30000) ends the charge at once.
+     - her charge striking ends it at once: +0xcac's +8 & 0x30000 are a collider's "connected" bits (the player's
+       attack colliders' hit sound reads the same bits, `FUN_002ef070`; Geryon's missiles burst on them, `FUN_004bf650`),
+       not the stage's; the timer goes to 0.01. The glide (0x438f00) stops on them too.
   7. When the timer runs out, the three effects stop and motion 8 plays. Then she lands, unless both of these hold:
      the roll is under 75 % and +0x490 was already 0. In that case she waits 60 frames and charges again.
      Since +0x490 is set to 3 at the start, one charge per command is the rule [as read; nothing else seen writes
@@ -215,6 +217,7 @@ blast.
   - the King-death `kill` ends them;
   - the test line `royalcmd frame command` hands its command in as the master would.
 
-The board's exported HITS flags flow through the shared body solver. Queen charge uses the mask 0x30000
-on actual wall contacts. Her V0x242 lane starts at 30 times its local Z length and follows the remaining
+The board's exported HITS flags flow through the shared body solver. The Queen's charge ends the frame
+after her capsules strike Dante (+0xcac's +8 & 0x30000, her collider's connected bits; it used to read the
+stage's triangle flags, a misreading). Her V0x242 lane starts at 30 times its local Z length and follows the remaining
 charge time at half scale. Stage blobs made before the flag export retain the floor-based wall fallback.

@@ -20,7 +20,7 @@ typedef struct {
     float floor_y;          /* the floor under the piece */
     float frame;            /* the motion's frame (+0x544 vfunc +0x28) */
     int done;               /* the motion has ended (FUN_00255b70) */
-    int wall;               /* the last move ran into a wall (+0xcac +8 & 0x30000) */
+    int wall;               /* the charge struck (+0xcac +8 & 0x30000: its collider connected) */
     float hp;               /* +0xea4 */
     int rank;               /* +0x3ab, 0-3 */
     /* in / out */

@@ -482,8 +482,13 @@ file is a list of clips, `# Clip` ... `# End`, every clip with `SetFrame` (its s
 ## Cloth
 
 A demo's cloth is the gameplay chain (`CCnsChain`, one bone stepped by `FUN_0022f270`). The `.clt` names the free
-bones and the spring values; the physics runs every frame. The motion does not bake the swing. Wind in these scripts
-is 0, and the files carry no capsule list (gameplay coats keep theirs in code).
+bones and the spring values; the physics runs every frame. The motion does not bake the swing. The files carry no
+capsule list (gameplay coats keep theirs in code). Their wind is read (`FUN_0022fca0`: Wind +0x70, WindLocal +0x4c,
+WindParent +0x48, WindType +0x58 [read, not used by the step]) and blows (`FUN_0022f270`): the Wind vector, turned by
+the WindParent bone's matrix when WindLocal is 1, times (1 - |cos|) x 10 of its angle with the way to the parent,
+joins gravity in the velocity. Fourteen of the port's demos carry some (3, 5, 7, 9, 24, 28, 32, 35, 43, 53, 58, 114,
+123, 326: pl100_05 / pl101_01's coats -0.006 to -0.01 along Z, em100_03 -0.01 down, em108_02 / em130_01 / ss510_00
+-0.01 along Z, all WindLocal 1 on bone 0); `prepare_demo` writes them in the chain (bit 31 of its bone count).
 
 **Which script.** `FUN_00219dc0` (`0x219dc0`) reads `Cloth` on a model clip. The usual path keeps the model PAC's
 `.clt` (`[3]` / `[4]`) at the clip +`0x34`; a disk path is the other branch at `0x21ab2c`. `FUN_002342b0`
@@ -592,7 +597,7 @@ hip channel (bone 1) carries the world pose, so the ride follows the hips; ridin
 out along the jump and the coat leaves as a flat sheet. Demo 5's coat never sets the key, so it trails the whole pose. The model clip's script holds until a motion clip names another. `ResetClt` and `ResetClt2` snap to rest
 and, when `ResetCltLevel` is above 0, step that many times at the pose held for the cut (level -1 snaps only; a level
 above 32 is capped; the game's update just before the snap is overwritten by it). Each bone keeps its own axis, NY
-included. These scripts' wind is 0 and they name no capsules. A coat on Dante's 23-bone body still gets the
+included. They name no capsules (their wind: above). A coat on Dante's 23-bone body still gets the
 gameplay capsules (spine and both legs), so the chains can't hang through him. `ClothSim1D` is not run. A Bone line whose axis token
 is not an axis is skipped. Demo 53's motion `pl101_01.clt` puts two Bone records on one line (`Bone 6 Bone 8 X`).
 The game's tokeniser (`FUN_0022fca0`) binds bone 6 and reads the next token as its axis (`X` 0, `Y` 1, `Z` 2, `NX` 3,
@@ -600,8 +605,7 @@ The game's tokeniser (`FUN_0022fca0`) binds bone 6 and reads the next token as i
 zero, X [inferred]); `8` and `X` are no keyword and are skipped, so bone 8 isn't in the chain. `prepare_demo` now
 reads it so. The capsules: the cutscene Dante (pl100 / pl101, 23 bones) has the gameplay Dante's bones 0-22 in the
 same order and places, so the coat's capsule list (`FUN_00230130`, list `0x5949d0`) sits on his own spine and legs;
-whether a cutscene model applies capsules at all isn't read. Wind: every demo script's Wind is 0, so there is
-nothing to blow.
+whether a cutscene model applies capsules at all isn't read.
 
 
 **Clears**: each mission's clear demos (the AFTER_DEMO sections ending in mission_clear and the demos chained into them):

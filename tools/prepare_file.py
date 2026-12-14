@@ -79,11 +79,24 @@ def pack_textures(data):
     return bytes(blob)
 
 
+def page_slot(page, films):
+    """An entry's page file (+8) as GDATA (FUN_004392b0's words, English): the films (5500-5999, 6900-6999: IPU)
+    are 3275 on in id order; the pictures' runs below. The items' (500-557, MOT models) have none here."""
+    if page in films:
+        return 3275 + films.index(page)
+    for lo, hi, slot in ((6027, 6031, 3410), (6033, 6037, 3415), (6801, 6801, 3450), (7070, 7107, 3753), (7119, 7132, 3791)):
+        if lo <= page <= hi:
+            return slot + page - lo
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso", type=Path)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--header", type=Path, required=True)
+    ap.add_argument("--pages", type=Path, help="the entries' picture pages (FILEPAGE.BIN, the Gallery's GAL1 layout)")
+    ap.add_argument("--movies", type=Path, help="where the entries' films go (F<id>.MOV)")
     args = ap.parse_args()
     with Iso9660(args.iso) as iso:
         afs = AfsArchive(iso, "GDATA.AFS")
@@ -134,6 +147,49 @@ def main():
              "typedef struct { unsigned short id; const char *text; } FileText;",
              "static const FileText file_texts[] = {" + ",".join("{%d,%s}" % (i, c_string(text[i])) for i in sorted(used) if i in text) + "};",
              f"#define FILE_TEXTS {len([i for i in used if i in text])}"]
+    # The entries' own pages (cross on one, CUIDStatusFileSec): a picture (a MOD and its texture, as the Gallery's)
+    # or a move's IPU film (CUIDStatusFileIpu 0x615740).
+    pages = sorted({int(e.split(",")[4]) for e in entries} - {0})
+    films = [p for p in pages if 5500 <= p <= 5999 or 6900 <= p <= 6999]
+    pictures, page_rows = [], []
+    if args.pages or args.movies:
+        from prepare_menu import mod_quads, t8 as t8_
+        import prepare_movies
+        with Iso9660(args.iso) as iso:
+            afs = AfsArchive(iso, "GDATA.AFS")
+            read = lambda slot: iso.read_file("GDATA.AFS", afs.entries[slot]["offset"], afs.entries[slot]["size"])
+            for p in pages:
+                slot = page_slot(p, films)
+                if slot is None:
+                    continue
+                parts = split_pac(read(slot))
+                if p in films:
+                    if args.movies:
+                        out = args.movies / f"F{p}.MOV"
+                        if not out.exists():
+                            args.movies.mkdir(parents=True, exist_ok=True)
+                            prepare_movies.convert(f"F{p}", parts[0], out, fmt="ipu", silent=True)
+                        page_rows.append("{%d,-1}" % p)
+                elif args.pages and parts[0][:4] == b"MOD ":
+                    quad = mod_quads(parts[0])[0]
+                    w_, h_, rgba = textures(next(q for q in parts if is_textures(q)))[0]
+                    page_rows.append("{%d,%d}" % (p, len(pictures)))
+                    pictures.append((w_, h_, rgba, quad[1:]))
+        if args.pages:
+            pblob = bytearray(b"GAL1" + struct.pack("<I", len(pictures)))
+            at0 = len(pblob)
+            pblob += bytes(48 * len(pictures))
+            for k, (w_, h_, rgba, quad) in enumerate(pictures):
+                palette, pixels = t8_(w_, h_, rgba)
+                pal_at = len(pblob); pblob += palette
+                pix_at = len(pblob); pblob += pixels
+                struct.pack_into("<4I8f", pblob, at0 + 48 * k, w_, h_, pal_at, pix_at, *quad)
+            args.pages.write_bytes(pblob)
+            print(f"FILEPAGE.BIN: {len(pblob):,} bytes, {len(pictures)} pictures, {len(films)} films")
+    lines += ["/* The entries' pages: id, its picture in FILEPAGE.BIN (-1: a film, MOVIES/F<id>.MOV). */",
+              "typedef struct { short id, picture; } FilePage;",
+              f"#define FILE_PAGES {max(1, len(page_rows))}",
+              "static const FilePage file_pages[FILE_PAGES] = {" + (",".join(page_rows) or "{0,-2}") + "};"]
     args.header.write_text("\n".join(lines) + "\n")
     print(f"FILE.BIN: {len(blob):,} bytes, {len(files)} files, {len(categories)} categories, {len(entries)} entries")
 
