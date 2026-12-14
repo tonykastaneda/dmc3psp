@@ -201,3 +201,4 @@ only Python.
 | `enemy_runtime.h` | DP_ENEMY.BIN, 3.0 MB | the street with every enemy kind spawned (lineup): identical stills; Mission 2 identical; Mission 5's start runs apart between builds (see above) |
 | `gigapede_runtime.h` | DP_GIGAPEDE.BIN, 380 KB | the enemy lineup and Mission 2: identical stills; the boss's data byte-checked |
 | `jester_props_runtime.h` | DP_JESTER_PROPS.BIN, 143 KB | the enemy lineup and Mission 2: identical stills |
+| `lady_wire_runtime.h` | DP_LADY_WIRE.BIN, 45 KB | the enemy lineup and Mission 2: identical stills |
