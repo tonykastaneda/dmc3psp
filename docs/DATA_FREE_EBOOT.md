@@ -143,3 +143,4 @@ only Python.
 | `kalina_runtime.h` | DP_KALINA.BIN, 46 KB | the street with Kalina Ann equipped: the same pixels as without the pack |
 | `trail_runtime.h` | DP_TRAIL.BIN, 4 KB | Rebellion's combo in the street: the sword trail's stills identical with and without the pack |
 | `dante_shadow_runtime.h` | DP_DANTE_SHADOW.BIN, 6 KB | the street and Mission 2: identical stills (his shadow drawn) |
+| `dante_caps_runtime.h` | DP_DANTE_CAPS.BIN, 12 KB | Rebellion's combo and Mission 2: identical stills with and without the pack |
