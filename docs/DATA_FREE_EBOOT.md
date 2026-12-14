@@ -152,3 +152,4 @@ only Python.
 | `dante_caps_runtime.h` | DP_DANTE_CAPS.BIN, 12 KB | Rebellion's combo and Mission 2: identical stills with and without the pack |
 | `sfx_runtime.h` | DP_SFX.BIN, 29 KB | Mission 2: enemy and Dante sounds play, none missing; the pack matches psp-gcc's layout byte for byte (the scene's enemies arrive a few frames apart between builds, see above) |
 | `chess_knight_runtime.h` | DP_CHESS_KNIGHT.BIN, 1 KB | Mission 18's chessboard (room 401): identical stills with and without the pack |
+| `agni_rudra_scripts.h` | DP_AGNI_RUDRA_SCRIPTS.BIN, 7 KB | Agni & Rudra's fight (Mission 5, room 121): identical stills with and without the pack |
