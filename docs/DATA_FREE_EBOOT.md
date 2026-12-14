@@ -155,3 +155,4 @@ only Python.
 | `agni_rudra_scripts.h` | DP_AGNI_RUDRA_SCRIPTS.BIN, 7 KB | Agni & Rudra's fight (Mission 5, room 121): identical stills with and without the pack |
 | `boss_cerberus_scripts.h` | DP_BOSS_CERBERUS_SCRIPTS.BIN, 6 KB | Cerberus in his arena (Mission 3, start room 6, placed at 2500, 2200): identical stills at frames 260 and 500 with and without the pack |
 | `boss_cerberus_runtime.h` | DP_BOSS_CERBERUS.BIN, 595 KB | Cerberus in his arena: identical stills at frames 260 and 500 |
+| `boss_cerberus_motions.h` | DP_BOSS_CERBERUS_MOTIONS.BIN, 860 KB | Cerberus in his arena: identical stills at frames 260 and 500 |
