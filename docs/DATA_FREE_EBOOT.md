@@ -207,3 +207,4 @@ only Python.
 | `beowulf_scripts.h` | DP_BEOWULF_SCRIPTS.BIN, 3 KB | the enemy lineup and Mission 2: identical stills |
 | `beowulf_groups.h` | DP_BEOWULF_GROUPS.BIN, 5 KB | the enemy lineup and Mission 2: identical stills |
 | `devil_runtime.h` | DP_DEVIL.BIN, 568 KB | the enemy lineup and Mission 2: identical stills; the data byte-checked |
+| `vanguard_ai.h` | DP_VANGUARD_AI.BIN, 2 KB | the enemy lineup and Mission 2: identical stills |
