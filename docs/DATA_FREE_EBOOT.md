@@ -141,3 +141,4 @@ only Python.
 | `artemis_runtime.h` | DP_ARTEMIS.BIN, 34 KB | the street with Artemis equipped: drawn |
 | `spiral_runtime.h` | DP_SPIRAL.BIN, 32 KB | the street with Spiral equipped: the same pixels as without the pack |
 | `kalina_runtime.h` | DP_KALINA.BIN, 46 KB | the street with Kalina Ann equipped: the same pixels as without the pack |
+| `trail_runtime.h` | DP_TRAIL.BIN, 4 KB | Rebellion's combo in the street: the sword trail's stills identical with and without the pack |

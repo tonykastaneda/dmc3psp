@@ -59,10 +59,14 @@ static struct {
  * those); kind 2 (types 1 / 2) its plain one (+0x70), alpha-blended. */
 typedef struct { const TrailVertex *v; const unsigned short *idx; int nv, ni, bank, tex; float top, step, floor_, delay; int added; } MTrailModel;
 static const MTrailModel *mtrail_model(int model) {
-    static const MTrailModel models[3] = {
+    static MTrailModel models[3];   /* filled once: the trails' tables are a pack's (DP_TRAIL.BIN) */
+    if (!models[0].v) {
+        const MTrailModel m[3] = {
         {trail_m34_vertices, trail_m34_indices, TRAIL_M34_VERTICES, TRAIL_M34_INDICES, NFX_DANTE, 10034, 128, 16, 0, 3, 1},
         {trail_m30_vertices, trail_m30_indices, TRAIL_M30_VERTICES, TRAIL_M30_INDICES, NFX_ARM_AGNI, 10030, 128, 24, 8, 5, 0},
         {trail_m31_vertices, trail_m31_indices, TRAIL_M31_VERTICES, TRAIL_M31_INDICES, NFX_ARM_AGNI, 10031, 128, 24, 8, 5, 0}};
+        memcpy(models, m, sizeof models);
+    }
     return model == 34 ? &models[0] : model == 30 ? &models[1] : model == 31 ? &models[2] : 0;
 }
 void fx_trail_sample(int slot, int model, const float m[3][3], const float p[3], int feed) {
