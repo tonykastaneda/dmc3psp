@@ -21,7 +21,8 @@ void vergil_boss_draw(void);
 /* Mission 19's partner (vergil_player.c): his body posed by his Pose's model-space bone transforms (24 bones), at (x, y, z),
  * yaw, Yamato and the scabbard where his place table puts them. */
 #include "vergil_player.h"
-extern int vergil_partner_sword_only;   /* Vergil mode: only Yamato and the scabbard (his body is his own pack's) */
+extern int vergil_partner_sword_only;
+extern int vergil_partner_weapon, vergil_partner_attacking;   /* Vergil mode's weapon on him */   /* Vergil mode: only Yamato and the scabbard (his body is his own pack's) */
 void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], float x, float y, float z, float yaw,
                               const VergilSwordPlace *sword);
 void vergil_boss_partner_reset(void);   /* a fresh start for his coat's chains */

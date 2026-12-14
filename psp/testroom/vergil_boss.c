@@ -937,7 +937,8 @@ static int part_visible(int i){
 static int load_data(void);   /* the model's buffers, made at the first spawn (below) */
 static int partner_fresh = 1;
 void vergil_boss_partner_reset(void) { partner_fresh = 1; }
-int vergil_partner_sword_only;   /* Vergil mode: his body and coat are his own pack's (main.c's body), Yamato and its scabbard these */
+int vergil_partner_sword_only;
+int vergil_partner_weapon, vergil_partner_attacking;   /* Vergil mode: 1 Beowulf, 2 Force Edge also drawn (in use: in the hand) */   /* Vergil mode: his body and coat are his own pack's (main.c's body), Yamato and its scabbard these */
 void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], float x, float y, float z, float yaw,
                               const VergilSwordPlace *sword) {
     static const int normal[] = {PART_BODY, PART_COAT, PART_SCABBARD, PART_YAMATO}, devil[] = {PART_PL_DT_BODY, PART_SCABBARD, PART_YAMATO};
@@ -971,6 +972,16 @@ void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], flo
     if (sword->motion >= 0) motion_sample(motion_get(sword->motion), sword->frame, &blade);
     build_skeleton(&vergil_parts[PART_YAMATO], sword->motion >= 0 ? &blade : &rest, 0, 0.0f, &at, yamato_pose, 0);
     for (b = 0; b < count; ++b) skin_part(parts[b]);
+    if (vergil_partner_weapon == 1) {   /* Beowulf on his bones (vergil_beowulf_bodymap), as the boss wears it */
+        int w;
+        for (w = 0; w < 11; ++w) beowulf_pose[w] = body_pose[vergil_beowulf_bodymap[w]];
+        skin_part(PART_BEOWULF);
+    } else if (vergil_partner_weapon == 2) {   /* Force Edge: on bone 14 (0x5dc160), in the left hand while it's used (0x5dc130) */
+        if (vergil_partner_attacking) attach(13, 9, 0, -1, 0, .52359879f, 0, &at);
+        else attach(14, 15, 10, 20, -3.05432606f, -.87266463f, -1.57079625f, &at);
+        build_skeleton(&vergil_parts[PART_FORCE_EDGE], &rest, 0, 0.0f, &at, force_edge_pose, 0);
+        skin_part(PART_FORCE_EDGE);
+    }
     sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
     {
@@ -990,6 +1001,8 @@ void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], flo
     sceGuTexFilter(GU_LINEAR, GU_LINEAR);
     sceGuTexWrap(GU_CLAMP, GU_CLAMP);
     for (b = 0; b < count; ++b) draw_part(parts[b]);
+    if (vergil_partner_weapon == 1) draw_part(PART_BEOWULF);
+    else if (vergil_partner_weapon == 2) draw_part(PART_FORCE_EDGE);
     sceGuDisable(GU_ALPHA_TEST);
 }
 
