@@ -139,6 +139,35 @@ def motion_file(f):
     return 20 + f, what
 
 
+def scripts_of(d):
+    """Every script of a character's chunk 5 as main() writes motion_scripts.json: {"bank:index": {offset, ops}}, each op 1
+    with its motion's definition ("def")."""
+    off_s, off_m = u16(d, 0), u16(d, 2)
+    sbase, nbanks = table(d, off_s)
+    mbase, _ = table(d, off_m)
+    bank_starts = sorted(sbase + u16(d, sbase + b * 2) for b in range(nbanks))
+    scripts = {}
+    for bank in range(nbanks):
+        t = sbase + u16(d, sbase + bank * 2)
+        later = [x for x in bank_starts if x > t]
+        count = u16(d, t) // 2
+        if later:
+            count = min(count, (later[0] - t) // 2)
+        for idx in range(count):
+            rel = u16(d, t + idx * 2)
+            if rel == 0xFFFF or t + rel >= len(d):
+                continue
+            ops = disasm(d, t + rel)
+            for ins in ops:
+                if ins["op"] == 1:
+                    try:
+                        ins["def"] = motion_def(d, mbase, ins["grp"], ins["sub"])
+                    except (struct.error, IndexError):
+                        ins["def"] = None
+            scripts[f"{bank}:{idx}"] = {"offset": t + rel, "ops": ops}
+    return scripts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("script", type=Path)

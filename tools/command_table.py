@@ -96,6 +96,27 @@ def cond(c):
     return f"{c:08x}"
 
 
+def rows_of(rd, table=0x5A8E90):
+    """The command table's rows as main() writes command_table.csv (its values as strings, as csv.DictReader gives)."""
+    pats = patterns(rd)
+    rows = []
+    for i in range(1000):
+        r = rd(table + i * 0x28, 0x28)
+        if r[0] == 5:
+            break
+        flags, posture = struct.unpack_from("<I", r, 4)[0], struct.unpack_from("<I", r, 0x10)[0]
+        row = {
+            "row": i, "type": r[0], "weapon_req": r[1] if r[1] != 0xFF else -1,
+            "action": r[2], "category": r[3], "flags": f"{flags:#x}",
+            "input": r[8:0xB].hex(), "input_text": input_text(rd, pats, r), "weapon": r[0xB] if r[0xB] != 0xFF else -1,
+            "weapon_arg": r[0xC], "style": r[0xD], "b_e": r[0xE], "b_f": r[0xF],
+            "posture": {1: "ground", 2: "air", 3: "both"}.get(posture, f"{posture:#x}"),
+            "conditions": " ".join(filter(None, (cond(c) for c in struct.unpack_from("<5I", r, 0x14)))),
+        }
+        rows.append({k: str(v) for k, v in row.items()})
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("elf", type=Path)
