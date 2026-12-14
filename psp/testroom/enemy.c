@@ -36,8 +36,23 @@
 #include "model_blend.h"
 int model_blend_off;
 #include "enemy_runtime.h"
+#ifndef DP_COUNT_greed_coffin_indices
+#define DP_COUNT_greed_coffin_indices (sizeof greed_coffin_indices / sizeof greed_coffin_indices[0])   /* compiled in: its own length */
+#endif
 typedef char EnemyModelCountCheck[(ENEMY_KIND_TOTAL==ENEMY_KIND_COUNT)?1:-1];
 #include "enemy_ai_runtime.h"
+#ifndef DP_COUNT_envy_ai_caps
+#define DP_COUNT_envy_ai_caps (sizeof envy_ai_caps / sizeof envy_ai_caps[0])   /* compiled in: its own length */
+#endif
+#ifndef DP_COUNT_abyss_ai_caps
+#define DP_COUNT_abyss_ai_caps (sizeof abyss_ai_caps / sizeof abyss_ai_caps[0])   /* compiled in: its own length */
+#endif
+#ifndef DP_COUNT_enemy_ai_caps
+#define DP_COUNT_enemy_ai_caps (sizeof enemy_ai_caps / sizeof enemy_ai_caps[0])   /* compiled in: its own length */
+#endif
+#ifndef DP_COUNT_abyss_ai_attacks
+#define DP_COUNT_abyss_ai_attacks (sizeof abyss_ai_attacks / sizeof abyss_ai_attacks[0])   /* compiled in: its own length */
+#endif
 #include "agni_rudra_scripts.h"
 #include "agni_rudra.h"
 #include "chess_knight_runtime.h"
@@ -1313,9 +1328,9 @@ int enemy_hurt_touch(const float p[3], float r) {
     int count, k, any = 0, posed = 0;
     float c = cosf(e->yaw), s = sinf(e->yaw);
     if (script_bank()) { caps = script_bank()->caps; count = script_bank()->caps_count; }   /* Agni, Rudra, Beowulf, the Soul Eater, the Arachne, the Knight */
-    else if (e->kind == ENEMY_ENVY) { caps = envy_ai_caps; count = (int)(sizeof envy_ai_caps / sizeof envy_ai_caps[0]); }
-    else if (e->kind == ENEMY_ABYSS) { caps = abyss_ai_caps; count = (int)(sizeof abyss_ai_caps / sizeof abyss_ai_caps[0]); }
-    else if (e->kind == ENEMY_PRIDE) { caps = enemy_ai_caps; count = (int)(sizeof enemy_ai_caps / sizeof enemy_ai_caps[0]); }
+    else if (e->kind == ENEMY_ENVY) { caps = envy_ai_caps; count = (int)DP_COUNT_envy_ai_caps; }
+    else if (e->kind == ENEMY_ABYSS) { caps = abyss_ai_caps; count = (int)DP_COUNT_abyss_ai_caps; }
+    else if (e->kind == ENEMY_PRIDE) { caps = enemy_ai_caps; count = (int)DP_COUNT_enemy_ai_caps; }
     else return -1;
     for (k = 0; k < count; ++k) {
         const EnemyAiCap *cap = &caps[k];
@@ -2534,7 +2549,7 @@ static void test_attack(float px, float py, float pz) {
                     land_attack(r->reaction >= 500.0f);
                     landed_damage = r->damage;
                     landed_kind = r->kind;
-                } else if (e->kind == ENEMY_ABYSS && e->hit_type < sizeof abyss_ai_attacks / sizeof abyss_ai_attacks[0]) {
+                } else if (e->kind == ENEMY_ABYSS && e->hit_type < DP_COUNT_abyss_ai_attacks) {
                     const EnemyAiAttack *r = &abyss_ai_attacks[e->hit_type];
                     land_attack(r->reaction >= 500.0f);
                     landed_damage = r->damage;
@@ -8102,9 +8117,12 @@ static void lady_hit_glue(HitKind kind) {
  * and E1616); the P particles are pfx.c's. The trap has no effect of its own (its hand, 0054caa0 / 0054ce50, and its emitter,
  * 0055c200, spawn none): its fade-in is the warning. */
 #include "jester_props_runtime.h"
+#ifndef DP_COUNT_jp_hand_motion
+#define DP_COUNT_jp_hand_motion (sizeof jp_hand_motion / sizeof jp_hand_motion[0])   /* compiled in: its own length */
+#endif
 static Motion jester_hand_motion;
 int jester_projectiles_init(void) {
-    return motion_parse_blob("jester-hand", jp_hand_motion, sizeof jp_hand_motion, &jester_hand_motion, 0);
+    return motion_parse_blob("jester-hand", jp_hand_motion, DP_COUNT_jp_hand_motion, &jester_hand_motion, 0);
 }
 /* Native 0054caa0 requests [28]:0 at frame zero; 0054ce50 advances it every tick.
  * The actor stays at floor y=500 with its model pitched -90 degrees. Its finger

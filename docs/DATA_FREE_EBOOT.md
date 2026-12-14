@@ -177,3 +177,4 @@ only Python.
 | `boss_nausika_motions.h` | DP_BOSS_NAUSIKA_MOTIONS.BIN, 27 KB | Missions 8 and 13: identical stills |
 | `mission8_runtime.h` | DP_MISSION8.BIN, 0.9 MB | Missions 8 and 13: identical stills |
 | `mission13_runtime.h` | DP_MISSION13.BIN, 400 KB | Missions 8 and 13: identical stills |
+| `menu_runtime.h` | DP_MENU.BIN, 24 KB | the title, Mission Select, the Gallery and the pause menu's File: identical stills |

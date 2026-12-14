@@ -33,6 +33,9 @@
 #include "options.h"
 #include "movie.h"
 #include "rooms_runtime.h"
+#ifndef DP_COUNT_rooms
+#define DP_COUNT_rooms (sizeof rooms / sizeof rooms[0])   /* compiled in: its own length */
+#endif
 #include "room_fx_runtime.h"
 #include "set_models.h"
 #include "style.h"
@@ -3535,7 +3538,7 @@ static int over_lift(const RoomLift *l, float x, float z) {
 static int room_number(int r) { return r >= 0 ? atoi(rooms[r].file + 5) : -1; }   /* "ROOM_122.BIN" is 122 */
 static int room_named(const char *file) {
     int i;
-    for (i = 0; i < (int)(sizeof(rooms) / sizeof(rooms[0])); ++i) if (!strcmp(rooms[i].file, file)) return i;
+    for (i = 0; i < (int)DP_COUNT_rooms; ++i) if (!strcmp(rooms[i].file, file)) return i;
     return -1;
 }
 /* Key items (CItemKey) this mission: 0 not got, 1 got, 2 used. Where they lie, where they're used, and what waits
@@ -5506,7 +5509,7 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
             char name[24]; snprintf(name,sizeof name,"ROOM_%03d.BIN",bp_floor()==9999?444:423+bp_floor()/1000);
             first=room_named(name);
         }
-        for (i = 0; cmp_start_room >= 0 && i < (int)(sizeof(rooms) / sizeof(rooms[0])); ++i) {
+        for (i = 0; cmp_start_room >= 0 && i < (int)DP_COUNT_rooms; ++i) {
             char want[16];
             snprintf(want, sizeof(want), "ROOM_%03d.BIN", cmp_start_room);
             if (!strcmp(rooms[i].file, want)) { first = i; start = cmp_start_pos; }

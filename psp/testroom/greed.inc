@@ -178,7 +178,7 @@ static void coffins_draw(void) {
         sceGumTranslate(&(ScePspFVector3){c->pos[0], c->pos[1], c->pos[2]});
         sceGumRotateY(ANGLE(c->yaw));
         sceGumRotateX(ANGLE(c->pitch));
-        sceGumDrawArray(GU_TRIANGLES, VTYPE, sizeof greed_coffin_indices / sizeof greed_coffin_indices[0],
+        sceGumDrawArray(GU_TRIANGLES, VTYPE, DP_COUNT_greed_coffin_indices,
                         greed_coffin_indices, greed_coffin_vertices);
         sceGumPopMatrix();
     }

@@ -157,6 +157,9 @@ void gim_seal_draw(int number, int colour, float alpha) {
 #include <pspkernel.h>
 #include "motion.h"
 #include "seal_hand_runtime.h"
+#ifndef DP_COUNT_seal_hand_motion
+#define DP_COUNT_seal_hand_motion (sizeof seal_hand_motion / sizeof seal_hand_motion[0])   /* compiled in: its own length */
+#endif
 #define HAND_REACH 250.0f
 #define HAND_REST 30.0f
 static Motion hand_motion;
@@ -164,7 +167,7 @@ static int hand_ready = -1;
 
 void gim_seals_update(const float at[3], float frames) {
     int i;
-    if (hand_ready < 0) hand_ready = motion_parse_blob("seal-hand", seal_hand_motion, sizeof seal_hand_motion, &hand_motion, 0);
+    if (hand_ready < 0) hand_ready = motion_parse_blob("seal-hand", seal_hand_motion, DP_COUNT_seal_hand_motion, &hand_motion, 0);
     for (i = 0; i < gim_count; ++i) {
         Gim *g = &gims[i];
         float dx, dy, dz;
