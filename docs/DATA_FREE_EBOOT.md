@@ -1,0 +1,119 @@
+# A data-free EBOOT
+
+Goal: an EBOOT with none of the game's data in it, so it can be published, with an installer building everything else
+from the player's own ISO. Today the data files beside the EBOOT (STAGE.BIN, MENU.BIN, ROOM_*, DEMO_*, MOVIES, ...)
+are already built from the ISO; this is what is still compiled in, and the plan to move it out.
+
+## What is compiled in today (2026-12-13, master 4b617aa)
+
+Every header the build generates into `build/testroom/generated` (and `combat_data.h` beside the sources), with its
+text size (the compiled data is smaller: about a quarter for byte arrays, more for tables), its generator, and what
+the generator needs besides the ISO. 81 headers, 153.3 MB of text.
+
+| Header | Text bytes | Generator | Needs |
+| --- | ---: | --- | --- |
+| `motion_runtime.h` | 59,390,644 | `tools/prepare_skinned_model.py` | ISO only |
+| `native_fx_runtime.h` | 16,801,547 | `tools/native_fx.py` | ISO only |
+| `enemy_runtime.h` | 14,691,869 | `tools/prepare_skinned_model.py` | ISO only |
+| `boss_vergil_runtime.h` | 4,874,899 | `tools/prepare_vergil.py` | ISO only |
+| `vanguard_motions.h` | 4,454,667 | `tools/prepare_vanguard.py` | ISO only |
+| `boss_cerberus_motions.h` | 3,871,648 | `tools/prepare_cerberus.py` | ISO only |
+| `mission8_runtime.h` | 3,853,577 | `tools/prepare_mission8.py` | ISO only |
+| `boss_leviathan_runtime.h` | 3,778,135 | `tools/prepare_leviathan.py` | ISO only |
+| `boss_nausika_runtime.h` | 3,704,603 | `tools/prepare_nausika.py` | ISO only |
+| `hud_runtime.h` | 3,365,579 | `tools/prepare_hud.py` | ISO only |
+| `set_models_runtime.h` | 2,745,651 | `tools/prepare_set_models.py` | ISO only |
+| `devil_runtime.h` | 2,419,097 | `tools/prepare_skinned_model.py` | ISO only |
+| `boss_vergil_motions.h` | 2,312,523 | `tools/prepare_vergil.py` | ISO only |
+| `boss_vergilpl_motions.h` | 2,289,305 | `tools/prepare_vergil_player.py` | ISO only |
+| `boss_geryon_runtime.h` | 2,236,146 | `tools/prepare_geryon.py` | ISO only |
+| `boss_cerberus_runtime.h` | 2,169,995 | `tools/prepare_cerberus.py` | ISO only |
+| `boss_geryon_motions.h` | 2,167,076 | `tools/prepare_geryon.py` | ISO only |
+| `boss_arkham_motions.h` | 2,052,270 | `tools/prepare_arkham.py` | ISO only |
+| `mission13_runtime.h` | 1,661,929 | `tools/prepare_mission13.py` | ISO only |
+| `boss_arkham_runtime.h` | 1,585,069 | `tools/prepare_arkham.py` | ISO only |
+| `boss_doppel_motions.h` | 1,532,927 | `tools/prepare_doppelganger.py` | ISO only |
+| `gigapede_runtime.h` | 1,511,720 | `tools/prepare_gigapede.py` | ISO only |
+| `vanguard_runtime.h` | 1,385,145 | `tools/prepare_vanguard.py` | ISO only |
+| `model_runtime.h` | 1,137,456 | `tools/prepare_arkham.py` | ISO only |
+| `boss_doppel_runtime.h` | 814,204 | `tools/prepare_doppelganger.py` | ISO only |
+| `camera_runtime.h` | 679,248 | `tools/camera_check.py` | ISO only |
+| `rooms_runtime.h` | 549,548 | `tools/enemy_audit.py` | ISO only |
+| `jester_props_runtime.h` | 527,353 | `tools/prepare_jester_props.py` | ISO only |
+| `fx_runtime.h` | 370,010 | `tools/gen_sfx.py` | ISO only |
+| `vanguard_fx_runtime.h` | 341,833 | `tools/vanguard_fx.py` | ISO only |
+| `boss_leviathan_motions.h` | 246,985 | `tools/prepare_leviathan.py` | ISO only |
+| `beowulf_runtime.h` | 239,884 | `tools/prepare_skinned_model.py` | ISO only |
+| `messages_runtime.h` | 212,276 | `tools/gen_messages.py` | ISO only |
+| `kalina_runtime.h` | 203,102 | `tools/prepare_skinned_model.py` | ISO only |
+| `lady_wire_runtime.h` | 173,677 | `tools/prepare_lady_wire.py` | ISO only |
+| `agni_runtime.h` | 173,007 | `tools/prepare_skinned_model.py` | ISO only |
+| `artemis_runtime.h` | 169,156 | `tools/prepare_skinned_model.py` | ISO only |
+| `seal_hand_runtime.h` | 168,513 | `tools/prepare_seal_hand.py` | ISO only |
+| `shotgun_runtime.h` | 163,961 | `tools/prepare_skinned_model.py` | ISO only |
+| `spiral_runtime.h` | 162,897 | `tools/prepare_skinned_model.py` | ISO only |
+| `blocks_runtime.h` | 154,688 | `tools/gen_rooms.py` | ISO only |
+| `hourglass_runtime.h` | 151,011 | `tools/gen_rooms.py` | ISO only |
+| `ebony_runtime.h` | 140,921 | `tools/prepare_skinned_model.py` | ISO only |
+| `ivory_runtime.h` | 140,478 | `tools/prepare_skinned_model.py` | ISO only |
+| `cerberus_runtime.h` | 131,239 | `tools/prepare_skinned_model.py` | ISO only |
+| `coat_runtime.h` | 128,246 | `tools/prepare_costumes.py` | ISO only |
+| `enemy_shadow_runtime.h` | 122,603 | `tools/gen_enemy_shadows.py` | ISO only |
+| `new_vergil_data.h` | 118,945 | `tools/prepare_new_vergil.py` | ISO only |
+| `boss_nausika_motions.h` | 111,123 | `tools/prepare_nausika.py` | ISO only |
+| `nevan_runtime.h` | 88,417 | `tools/prepare_skinned_model.py` | ISO only |
+| `rebellion_runtime.h` | 78,318 | `tools/prepare_skinned_model.py` | ISO only |
+| `sfx_runtime.h` | 76,306 | `tools/gen_sfx.py` | ISO only |
+| `bloody_palace_runtime.h` | 60,716 | `tools/gen_rooms.py` | ISO only |
+| `menu_runtime.h` | 52,836 | `tools/prepare_menu.py` | ISO only |
+| `vergil_player_data.h` | 52,407 | `tools/prepare_new_vergil.py` | ISO only |
+| `enemy_ai_runtime.h` | 40,407 | `tools/prepare_agni_rudra.py` | ISO only |
+| `file_runtime.h` | 40,188 | `tools/prepare_file.py` | ISO only |
+| `map_runtime.h` | 29,193 | `tools/prepare_map.py` | ISO only |
+| `dante_caps_runtime.h` | 25,294 | `tools/gen_dante_caps.py` | ISO only |
+| `trail_runtime.h` | 18,312 | `tools/native_fx.py` | ISO only |
+| `dante_shadow_runtime.h` | 14,321 | `tools/gen_dante_caps.py` | ISO only |
+| `chess_runtime.h` | 13,435 | `tools/prepare_chess.py` | ISO only |
+| `beowulf_groups.h` | 12,714 | `tools/prepare_skinned_model.py` | ISO only |
+| `agni_rudra_scripts.h` | 11,927 | `tools/prepare_agni_rudra.py` | ISO only |
+| `boss_cerberus_scripts.h` | 11,204 | `tools/prepare_cerberus.py` | ISO only |
+| `boss_vergil_scripts.h` | 10,749 | `tools/prepare_vergil.py` | ISO only |
+| `beowulf_scripts.h` | 7,328 | `tools/prepare_beowulf.py` | ISO only |
+| `music_runtime.h` | 6,964 | `tools/gen_music.py` | reads analysis/disc/SLUS_213.61 (an extracted copy of the ISO's executable) |
+| `vanguard_ai.h` | 6,459 | `tools/prepare_vanguard.py` | ISO only |
+| `arachne_scripts.h` | 4,646 | `tools/prepare_arachne.py` | ISO only |
+| `room_fx_runtime.h` | 3,033 | `tools/prepare_room_fx.py` | ISO only |
+| `soul_eater_scripts.h` | 2,231 | `tools/prepare_soul_eater.py` | ISO only |
+| `crystal_runtime.h` | 2,160 | `tools/gen_rooms.py` | ISO only |
+| `unlock_runtime.h` | 1,792 | `tools/gen_unlocks.py` | ISO only |
+| `gallery_runtime.h` | 1,379 | `tools/prepare_gallery.py` | ISO only |
+| `secret_orbs_runtime.h` | 1,349 | `tools/gen_rooms.py` | ISO only |
+| `chess_knight_runtime.h` | 1,248 | `tools/prepare_chess.py` | ISO only |
+| `boss_arkham_attacks.h` | 706 | `tools/prepare_arkham.py` | ISO only |
+| `boss_doppel_regions.h` | 335 | `tools/prepare_doppelganger.py` | ISO only |
+| `boss_geryon_windows.h` | 201 | `tools/prepare_geryon.py` | ISO only |
+| `psp/testroom/combat_data.h` | 278,959 | `tools/gen_combat_data.py` | reads analysis/moveset (motion_scripts.json, command_table.csv, motion_calls.csv from the decompilation), analysis/assets/gdata chunk 11 and analysis/disc/SLUS_213.61 |
+
+Two generators need more than the ISO: `gen_music.py` (it opens the extracted executable under analysis/disc) and
+`gen_combat_data.py` (it reads the moveset notes under analysis/moveset, some from the Ghidra decompilation). Every
+other generator reads only the ISO (and the repository's own tools).
+
+## The plan
+
+1. Each header in turn becomes a `.BIN` written by its generator beside the EBOOT and loaded at start-up (or when
+   needed), as STAGE.BIN, MENU.BIN and the DEMO files are; built and tested in PPSSPP after each, committed separately.
+2. `gen_music.py` and `gen_combat_data.py` read the same facts from the ISO (`SLUS_213.61` and the disc's files); a fact
+   only in our notes becomes a small table in the generator's own code.
+3. `tools/check_data_free.py` scans the built EBOOT and the generated sources for game data left in, in the build.
+
+## Measurements
+
+| | EBOOT bytes | Boot (in-app, main to ready) | Heap free after boot |
+| --- | ---: | ---: | ---: |
+| Before (4b617aa) | 34,676,939 | 788 ms | 5,952 KB |
+
+Boot is MEMORY.TXT's `boot_ms` on PPSSPP 2.0 (the street, `ppsspp_scene.py --street`), the same three runs each time.
+
+## Progress
+
+(Each piece as it's moved.)
