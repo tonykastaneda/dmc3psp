@@ -170,3 +170,4 @@ only Python.
 | `new_vergil_data.h` | DP_NEW_VERGIL_DATA.BIN, 55 KB | Vergil mode (his slash) and Mission 13: identical stills |
 | `boss_doppel_regions.h` | DP_BOSS_DOPPEL_REGIONS.BIN, under 1 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
 | `boss_doppel_runtime.h` | DP_BOSS_DOPPEL.BIN, 231 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
+| `boss_doppel_motions.h` | DP_BOSS_DOPPEL_MOTIONS.BIN, 380 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
