@@ -221,3 +221,4 @@ only Python.
 | `secret_orbs_runtime.h` | DP_SECRET_ORBS.BIN, under 1 KB | identical stills; the data byte-checked |
 | `chess_runtime.h` | DP_CHESS.BIN, 3 KB | the chessboard: identical stills |
 | `seal_hand_runtime.h` | DP_SEAL_HAND.BIN, 34 KB | identical stills; the data byte-checked |
+| `messages_runtime.h` | DP_MESSAGES.BIN, 60 KB | identical stills |
