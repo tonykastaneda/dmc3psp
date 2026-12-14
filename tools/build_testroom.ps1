@@ -269,6 +269,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $VergilPlHeader) -or -not (Test
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_vergil_player.py"), $Iso.FullName, "--output", $Generated)
 }
+# Vergil mode's CPlNewVergil (tools/prepare_new_vergil.py): his motions (NVERGIL.BIN) and tables.
+$NewVergilHeader = Join-Path $Generated "new_vergil_data.h"
+if ($Regenerate -or -not (Test-Path -LiteralPath $NewVergilHeader) -or -not (Test-Path -LiteralPath (Join-Path $Build "NVERGIL.BIN")) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_new_vergil.py")).LastWriteTime -gt (Get-Item -LiteralPath $NewVergilHeader).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Push-Location (Join-Path $Root "tools")
+    try { Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_new_vergil.py"), $Iso.FullName, "--output", $Build, "--header", $NewVergilHeader) } finally { Pop-Location }
+}
 
 $ArkhamHeader = Join-Path $Generated "boss_arkham_runtime.h"
 if ($Regenerate -or -not (Test-Path -LiteralPath $ArkhamHeader) -or
@@ -428,7 +436,7 @@ $CFlags = @(
 $WrapFlags = @()
 if ($HeapStat) { $CFlags += "-DHEAPSTAT"; $WrapFlags = @("-Wl,--wrap=malloc,--wrap=free,--wrap=memalign,--wrap=calloc,--wrap=realloc") }
 $ObjectFiles = @()
-foreach ($name in @("main", "options", "player", "camera", "skeleton", "motion", "coat", "cloth", "combat", "stage", "enemy", "vanguard", "cerberus_boss", "bullets", "hud", "fx", "nfx", "menu", "movie", "orbs", "leviathan_boss", "mission8", "vergil_boss", "vergil_player", "mission6", "nausika", "agni_rudra", "nevan_boss", "mission7", "jester", "dullahan", "mission10", "mission11", "geryon_boss", "mission12", "mission14", "fallen", "mission15", "lady_boss", "doppelganger_boss", "mission17", "bishop", "royal", "queen", "king", "mission13", "arkham_boss", "mission19", "mission18", "secret_missions", "needles", "messages", "blocks", "spheres", "wagon", "demo", "music", "sfx", "credits_fight", "demo_cloth", "pfx", "bloody_palace", "heapstat", "near_clip", "chess", "rook", "gimmick_models", "set_models", "style", "post_fx", "shadow", "gameover", "savegame", "result", "unlocks")) {
+foreach ($name in @("main", "options", "player", "camera", "skeleton", "motion", "coat", "cloth", "combat", "stage", "enemy", "vanguard", "cerberus_boss", "bullets", "hud", "fx", "nfx", "menu", "movie", "orbs", "leviathan_boss", "mission8", "vergil_boss", "vergil_player", "mission6", "nausika", "agni_rudra", "nevan_boss", "mission7", "jester", "dullahan", "mission10", "mission11", "geryon_boss", "mission12", "mission14", "fallen", "mission15", "lady_boss", "doppelganger_boss", "mission17", "bishop", "royal", "queen", "king", "mission13", "arkham_boss", "mission19", "mission18", "secret_missions", "needles", "messages", "blocks", "spheres", "wagon", "demo", "music", "sfx", "credits_fight", "demo_cloth", "pfx", "bloody_palace", "heapstat", "near_clip", "chess", "rook", "gimmick_models", "set_models", "style", "post_fx", "shadow", "gameover", "savegame", "result", "unlocks", "new_vergil")) {
     $obj = Join-Path $Objects "$name.o"
     Invoke-Native "psp-gcc.exe" ($CFlags + @("-c", (Join-Path $Source "$name.c"), "-o", $obj))
     $ObjectFiles += $obj

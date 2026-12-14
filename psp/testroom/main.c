@@ -46,6 +46,7 @@
 int testroom_frame;
 #include "cerberus_boss.h"
 #include "vergil_boss.h"
+#include "new_vergil.h"
 #include "geryon_boss.h"
 #include "mission12.h"
 #include "mission15.h"
@@ -1914,7 +1915,7 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuDisable(GU_LIGHTING);
         sceGuColor(0xff282830u);
     }
-    if (vergil_mode && (player->devil || vergil_player_hidden(&main_vp))) {
+    if (vergil_mode && (player->devil || new_vergil_hidden(&main_vp))) {
         /* Vergil mode in Devil Trigger: the partner's DT body, after the enemies (below) */
     } else if (player->devil && !vergil_mode && player->melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player->melee_weapon)) {
         const DevilModel *m = &dmc3_devils[player->melee_weapon];
@@ -1994,9 +1995,9 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
     } else {
         enemy_draw();
     }
-    if (vergil_mode && !vergil_player_hidden(&main_vp)) {   /* his body above (his pack); Yamato and its scabbard here */
+    if (vergil_mode && !new_vergil_hidden(&main_vp)) {   /* his body above (his pack); Yamato and its scabbard here */
         VergilSwordPlace sword;
-        vergil_player_sword(&main_vp, &sword);
+        new_vergil_sword(&main_vp, &sword);
         vergil_partner_sword_only = !sword.devil;
         vergil_boss_draw_partner((const float (*)[3][3])pose.world_rot, (const float (*)[3])pose.world_pos,
                                  player->x, player->y, player->z, player->yaw + MODEL_YAW_OFFSET, &sword);
@@ -5378,7 +5379,7 @@ static int new_hook(MenuChoice *c) {
 static void costume_wear(int character, int costume) {
     vergil_mode = character == 3;
     result_vergil = vergil_mode;
-    if (vergil_mode) vergil_player_reset(&main_vp);
+    if (vergil_mode) new_vergil_reset(&main_vp);
     costume_use_pack(costume_pack(character, costume));   /* Vergil mode: his own pack (8-10, FUN_00203640) */
     player_costume = costume;
     player_character = character;
@@ -5573,6 +5574,12 @@ int main(int argc, char *argv[]) {
     combat_reset(&combat);
     combat_ready = motions_loaded > 0 && combat_init();
     if (motions_loaded > 0) vergil_player_init();   /* Mission 19's partner's motions (vergil_player.c) */
+    if (motions_loaded > 0) {   /* Vergil mode's CPlNewVergil: his motions (NVERGIL.BIN, prepare_new_vergil.py) */
+        char nv[320];
+        path_in_game_dir(nv, sizeof nv, "NVERGIL.BIN");
+        motion_load_file(nv);
+        new_vergil_init();
+    }
     dummy_ready = motions_loaded > 0 && enemy_init();
     if (combat_ready && game_file_exists("AUTOEXIT.TXT")) {   /* autotest only: it slows the boot */
         moves_finished = combat_selftest(&moves_total, &moves_failed, &moves_fallbacks);
@@ -6361,8 +6368,8 @@ int main(int argc, char *argv[]) {
             { int k; for (k = 0; k < cmp_dact_count; ++k) if (cmp_dact[k][0] == frames) combat_force_action(&combat, cmp_dact[k][1]); }
             if (vergil_mode) {   /* Vergil mode: CPlVergil's commands and actions on the player (the teleport's ring about himself) */
                 float self_at[4] = {player.x, player.y, player.z, player.yaw};
-                { int k; for (k = 0; k < cmp_vpact_count; ++k) if (cmp_vpact[k][0] == frames) vergil_player_force(&main_vp, &player, cmp_vpact[k][1]); }
-                if (!credits_fight_frozen()) vergil_player_update(&main_vp, &player, &input, self_at, &pose, player.devil ? dt * 1.1f : dt);
+                { int k; for (k = 0; k < cmp_vpact_count; ++k) if (cmp_vpact[k][0] == frames) new_vergil_force(&main_vp, &player, cmp_vpact[k][1]); }
+                if (!credits_fight_frozen()) new_vergil_update(&main_vp, &player, &input, self_at, &pose, player.devil ? dt * 1.1f : dt);
                 player.gun_stance = 0;
             } else if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */
             style_update(dt * 60.0f);   /* the style meter's drain and repeat windows (style.c) */
@@ -6652,7 +6659,7 @@ int main(int argc, char *argv[]) {
         skin_start = sceKernelGetSystemTimeLow();
         if (motions_loaded > 0) {
             anim_battle_weapon = dummy_ready && enemy_alive_count() > 0 ? player.melee_weapon : -1;
-            anim_vergil = vergil_mode;   /* Vergil mode: his own motions for the base moves */
+            anim_vergil = vergil_mode ? 2 : 0;   /* Vergil mode: his own motions for the base moves (nv0-NN) */
             anim_update(&anim, &player, dt);
             anim_vergil = 0;
             {   /* Footsteps of his walk and run (their motions' 0x33 events, gen_sfx.py) on the floor's material. */
@@ -6677,7 +6684,7 @@ int main(int argc, char *argv[]) {
                 player.x += c * anim.idle_root_step[0] + s * anim.idle_root_step[1];
                 player.z += -s * anim.idle_root_step[0] + c * anim.idle_root_step[1];
             }
-            if (vergil_mode) vergil_player_pose(&main_vp, &anim, &player, &pose, time);
+            if (vergil_mode) new_vergil_pose(&main_vp, &anim, &player, &pose, time);
             else anim_pose(&anim, &player, &combat, &pose, time);
             combat_set_bones((const float (*)[3])pose.world_pos, (const float (*)[3][3])pose.world_rot, 32);   /* his attack caps */
         } else {

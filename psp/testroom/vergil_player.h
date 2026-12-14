@@ -31,6 +31,8 @@ typedef struct {
     float place_frame;
     unsigned int rng;
     int devil;                    /* in Devil Trigger (+0x28a0: the DT pack's body, FUN_00322ea0) */
+    int weapon, dt_form;          /* Vergil mode (new_vergil.c): his weapon (0-2); his costume's DT moves (+0x28b2) */
+    float hold_tri;               /* Triangle held, frames (the charge commands) */
 } VergilPlayer;
 
 /* Where Yamato and its scabbard are (VpPlace, by the current placement state): bones, places, turns. */

@@ -173,12 +173,16 @@ static int battle_idle_motion(void);
 
 /* Mission 19's partner (CPlVergil): the base code's own requests (bank 0's script n plays motion file 0's n, Dante's
  * 2-NN) play his file 0 instead (vp0-NN), where he has one (tools/prepare_vergil_player.py). */
-int anim_vergil;
+int anim_vergil;   /* 1: the partner (vp0-NN); 2: Vergil mode's CPlNewVergil (nv0-NN, NVERGIL.BIN) */
+int anim_vergil_weapon;   /* Vergil mode: his weapon (0 Yamato, 1 Beowulf, 2 Force Edge): its ready idle nv(3+w)-00 */
 static int mapm(int m) {
-    static short map[2048];
-    static int ready;
+    static short maps[2][2048];
+    static int readies[2];
+    short *map;
     if (!anim_vergil || m < 0) return m;
-    if (!ready) {
+    map = maps[anim_vergil == 2];
+    if (!readies[anim_vergil == 2]) {
+        int *ready = &readies[anim_vergil == 2];
         int i, n = motion_count() < 2048 ? motion_count() : 2048;
         for (i = 0; i < n; ++i) {
             const char *name = motion_get(i)->name;
@@ -186,12 +190,12 @@ static int mapm(int m) {
             map[i] = (short)i;
             if (name && name[0] == '2' && name[1] == '-') {
                 int j;
-                snprintf(own, sizeof(own), "vp0-%s", name + 2);
+                snprintf(own, sizeof(own), anim_vergil == 2 ? "nv0-%s" : "vp0-%s", name + 2);
                 j = motion_find(own);
                 if (j >= 0) map[i] = (short)j;
             }
         }
-        ready = 1;
+        *ready = 1;
     }
     return m < 2048 ? map[m] : m;
 }
@@ -332,6 +336,12 @@ static int battle_idle_motion(void) {
     static int cached[5] = {-2, -2, -2, -2, -2}, yamato = -2;
     static const char *names[5] = {"rb-00", "s24-00", "s25-00", "s26-00", "s27-00"};
     if (anim_battle_weapon < 0 || anim_battle_weapon > 4) return -1;
+    if (anim_vergil == 2) {   /* CPlNewVergil: bank 3+w's 0 is file 3+w's 0 (pl019 chunk 5) */
+        static int nv[3] = {-2, -2, -2};
+        int w = anim_vergil_weapon >= 0 && anim_vergil_weapon < 3 ? anim_vergil_weapon : 0;
+        if (nv[w] == -2) { char name[12]; snprintf(name, sizeof name, "nv%d-00", 3 + w); nv[w] = motion_find(name); }
+        return nv[w];
+    }
     if (anim_vergil) {   /* his only weapon, Yamato: bank 3+w's 0 is file 31's 0 for every w (pl001 chunk 5) */
         if (yamato == -2) yamato = motion_find("vp31-00");
         return yamato;

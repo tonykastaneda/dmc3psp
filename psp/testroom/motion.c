@@ -1,5 +1,6 @@
 #include "motion.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,7 +16,9 @@
 #include "boss_vergilpl_motions.h"
 
 #define TOTAL_MOTIONS (DMC3_MOTION_COUNT + VANGUARD_MOTION_COUNT + CERBERUS_MOTION_COUNT + LEVIATHAN_MOTION_COUNT + VERGIL_MOTION_COUNT + NAUSIKA_MOTION_COUNT + GERYON_MOTION_COUNT + DOPPEL_MOTION_COUNT + ARKHAM_MOTION_COUNT + VERGILPL_MOTION_COUNT)
-static Motion motions[TOTAL_MOTIONS];
+#define EXTRA_MOTIONS 256   /* motions read from a file (motion_load_file: Vergil mode's NVERGIL.BIN) */
+static Motion motions[TOTAL_MOTIONS + EXTRA_MOTIONS];
+static int extra_count;
 
 static unsigned int rd16(const unsigned char *p) { return (unsigned int)p[0] | ((unsigned int)p[1] << 8); }
 static unsigned int rd32(const unsigned char *p) { return rd16(p) | (rd16(p + 2) << 16); }
@@ -141,17 +144,45 @@ int motion_init(void) {
     return TOTAL_MOTIONS;
 }
 
-int motion_count(void) { return TOTAL_MOTIONS; }
+int motion_count(void) { return TOTAL_MOTIONS + extra_count; }
+
+/* A file of named MOTs ('NVM1', count, {name[12], offset, size} each, then the data), appended after the built-in
+ * ones; the data stays in memory. Returns how many were added (0 if the file isn't there). */
+int motion_load_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    unsigned char *data;
+    long size;
+    unsigned int count, k, added = 0;
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END);
+    size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    data = size > 8 ? malloc((size_t)size) : 0;
+    if (!data || fread(data, 1, (size_t)size, f) != (size_t)size || memcmp(data, "NVM1", 4) != 0) { fclose(f); free(data); return 0; }
+    fclose(f);
+    count = rd32(data + 4);
+    for (k = 0; k < count && extra_count < EXTRA_MOTIONS && 8 + 20 * (k + 1) <= (unsigned long)size; ++k) {
+        const unsigned char *row = data + 8 + 20 * k;
+        Dmc3MotionBlob *blob = malloc(sizeof *blob);
+        unsigned int at = rd32(row + 12), len = rd32(row + 16);
+        if (!blob || at + len > (unsigned long)size) { free(blob); break; }
+        blob->name = (const char *)row;   /* 12 bytes, NUL-padded */
+        blob->data = data + at;
+        blob->size = len;
+        if (parse(blob, &motions[TOTAL_MOTIONS + extra_count])) { ++extra_count; ++added; }
+    }
+    return (int)added;
+}
 
 int motion_find(const char *name) {
     int i;
-    for (i = 0; i < TOTAL_MOTIONS; ++i)
+    for (i = 0; i < TOTAL_MOTIONS + extra_count; ++i)
         if (strcmp(motions[i].name, name) == 0) return i;
     return -1;
 }
 
 const Motion *motion_get(int index) {
-    if (index < 0 || index >= TOTAL_MOTIONS) return 0;
+    if (index < 0 || index >= TOTAL_MOTIONS + extra_count) return 0;
     return &motions[index];
 }
 
