@@ -139,6 +139,7 @@ int menu_load(const char *path) {
     }
     snprintf(menu_path, sizeof menu_path, "%s", path);
     sceKernelDcacheWritebackRange(blob, size - gap_len);
+    if (gap_len && !image) image = memalign(16, IMAGE_BYTES);   /* the streamed pictures' buffer, held from the start */
     header = (const Header *)blob;
     return 1;
 }
@@ -419,7 +420,7 @@ static int row_open(int r) {
  * its unlock bit (Dante's 14-19 for rows 1-6, Vergil's 20-23 for rows 1-4; row 0 always), and the costume each row
  * gives (0x5db320). L1 / R1 step through the open ones; the screen shows the row's picture (IMG_COSTUME_k, 0x5db360). */
 static unsigned int ranking_unlocks;   /* (menu_set_ranking) */
-int menu_result_pack;   /* the costume's pack (main.c costume_pack), for the results' picture */
+int menu_result_pack, menu_result_vergil = -1;   /* the costume's pack (main.c costume_pack), for the results' picture */
 static const signed char costume_of_row[2][7] = {{0, 1, 3, 4, 6, 5, 7}, {0, 1, 2, 3, 4, -1, -1}};
 static int costume_row;
 static int costume_open(const MenuChoice *c, int r) {
@@ -1099,7 +1100,8 @@ static void result_draw(float fade) {
     sceGuClearColor(0xff000000);
     sceGuClear(GU_COLOR_BUFFER_BIT);
     begin_2d();
-    draw_image(menu_result_pack >= 1 && menu_result_pack <= 5 ? IMG_RESULT_1 + menu_result_pack - 1 : IMG_RESULT);   /* by costume pack (FUN_003620d0) */
+    if (menu_result_vergil >= 0) draw_image(IMG_RESULT_V0 + (menu_result_vergil < 5 ? menu_result_vergil : 0));   /* Vergil: by costume */
+    else draw_image(menu_result_pack >= 1 && menu_result_pack <= 5 ? IMG_RESULT_1 + menu_result_pack - 1 : IMG_RESULT);   /* by costume pack (FUN_003620d0) */
     layout_spread = 1.0f;
     for (m = 0; m < RM_MODELS; ++m) {
         const Group *g = (const Group *)at(header->group_table) + GROUP_RESULT_0 + m;

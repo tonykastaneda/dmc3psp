@@ -37,13 +37,15 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
-- **Vergil mode** (`main.c` vergil_mode; GAME_FLOW.md "Vergil mode"): the choice, the skipped scenes, his grading and
-  pictures are the game's. Stand-in: his moveset is the Mission 19 partner's (`CPlVergil`, 8 KB) rather than the SE's
-  playable `CPlNewVergil` (0x525870-0x540000, about 100 KB: Beowulf and Force Edge, Dark Slayer's tricks, Rapid Slash,
-  Judgement Cut and the rest aren't ported); the teleport's ring is about himself; he wears his costume's own pack (8, 9 or 10, as Dante's
-  costumes are worn) with the partner's Yamato and scabbard, and the partner's Devil Trigger body (pl014); the shop, the HUD's weapons and the results' picture are
-  Dante's; his missions' progress is shared with Dante's; his reactions to blows aren't played; a Vergil boss fight
-  hides him (the boss's buffers are the same).
+- **Vergil mode** (`new_vergil.c`, docs/VERGIL_MODE.md): CPlNewVergil's own data and moves: his 56 commands, the 40
+  melee handlers as their script chains (Rapid Slash's dash, the launcher, Judgement Cut), Dark Slayer's three
+  tricks, the summoned swords' cooldown, his costumes' packs, Beowulf and Force Edge on him, his results picture and
+  grading. Left as the port's: the handlers' finer per-step logic beyond their chains (their effects, the flags'
+  extra branches, the charge holds' repeats); the Devil Trigger form's moves (70-96) run as plain chains; the summoned
+  swords fly straight at 60 a frame and land 30 (the sword object, FUN_00546790, isn't decoded), and 53-56 (the
+  circling swords) aren't ported; Judgement Cut's cut is a blow at the target, not its own area; Dark Slayer's use
+  counts per jump aren't kept; the shop, the HUD's weapons and his missions' progress are Dante's; his reactions to
+  blows aren't played; a Vergil boss fight hides him (the boss's buffers are the same).
 - **Costumes** (`main.c` costume_use_pack, `coat.c` coat_use; GAME_FLOW.md "Costumes"): each costume's own body,
   textures, coat and cloth from its pack, the select, the pictures, the unlocks and the Super costumes' Devil Trigger.
   Left as the port's: the motions and bones are Dante's own (each pack's body is skinned against its own rest pose);

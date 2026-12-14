@@ -27,7 +27,7 @@ int menu_loaded(void);
  * cleared, the unlock bits (0x1d0de20 word 0), Vergil's background. */
 void menu_set_ranking(const signed char ranks[6][20], unsigned int secret_missions, unsigned int unlock_bits, int vergil);
 extern void (*menu_movie_hook)(const char *path);   /* main.c: plays a .MOV (the Gallery's videos) */
-extern int menu_result_pack;                       /* the costume's pack: the results' picture */
+extern int menu_result_pack, menu_result_vergil;                       /* the costume's pack: the results' picture */
 extern unsigned int menu_unlock_more[3];            /* the unlock bits 32-127 (the Gallery's pictures) */
 void menu_set_mission_masks(const unsigned int masks[6], int open_modes);   /* by mode; open_modes bit k: row k open */
 

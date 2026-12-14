@@ -84,12 +84,10 @@ quads 3 Dante and 2 Vergil), kept as 0x1d0d741 = 3 and in the save. In his mode 
 `FUN_00204210(3)` (`FUN_0023c2c0` / `00239b60`: `CPlNewVergil`, vtable 0x615e70), plays none of the story's scenes
 (`FUN_0020be20`: an event's op 5 skipped for character 3) but 220 and 329 (`FUN_0020a210`), grades by his own table
 (0x599730 + 0x3910, `FUN_003620d0` / `002311c0`) and shows his costumes (Mission Select's second row set,
-"Costumes" above). The port: the player runs on Vergil's moveset (`vergil_player.c`, the Mission 19 partner's
-`CPlVergil` commands and actions on the pad: the Yamato combos, R1 moves, the air slash, the teleport, Devil Trigger,
-the taunt), his motions (`anim_vergil`), his costume's own pack (8 / 9 / 10: body, coat; Yamato and the scabbard from
-`vergil_boss_draw_partner`, his Devil Trigger body pl014 there too);
-scenes but 220 / 329 aren't queued; the results grade by his table. Stills `analysis/testroom/vflow_sheet.png`,
-`vflow_sheet2.png`, `vm_sheet.png`.
+"Costumes" above). The port: the player is CPlNewVergil (`new_vergil.c`, docs/VERGIL_MODE.md): his commands, his melee
+handlers, Dark Slayer's tricks, the summoned swords, Yamato / Beowulf / Force Edge on L1, his costumes' packs; scenes
+but 220 / 329 aren't queued; the results show his picture and grade by his table. Stills
+`analysis/testroom/nv_sheet.png`, `nvw_sheet.png`, `vflow_sheet.png`.
 
 ## Demo Digest
 

@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (7 of 9, 1 not needed)
+## Overlooked (2026-12-13) (8 of 9, 1 not needed)
 
 Whole features of the game the port never started.
 
@@ -109,10 +109,9 @@ Whole features of the game the port never started.
 - [x] 7. Costumes (docs/GAME_FLOW.md "Costumes"): L1 / R1 on Mission Select through the open ones with their
   pictures, each costume's pack (COSTUME_<pack>.BIN: body, textures, coat, cloth) on Dante, the results' picture by
   pack, the unlock bits 14-23, the Super costumes' Devil Trigger that doesn't run down (FUN_0021eae0).
-- [ ] 8. Vergil as a playable character (Vergil mode): selectable, with his missions' flow, styles, weapons and shop.
-  In so far (GAME_FLOW.md "Vergil mode"): New Game's choice, the scenes skipped as his mode does, his grading table,
-  his Mission Select pictures, the player on the partner's CPlVergil moveset, his costumes' own packs worn. Left:
-  CPlNewVergil's own moveset (Beowulf, Force Edge, Dark Slayer), his shop (StandIns.md).
+- [x] 8. Vergil mode (docs/VERGIL_MODE.md, GAME_FLOW.md "Vergil mode"): New Game's choice, the scenes skipped as
+  his mode does, CPlNewVergil's commands and 40 melee handlers, Dark Slayer's tricks, the summoned swords, his three
+  weapons, his costumes' packs, his results picture and grading (what's left as the port's: StandIns.md).
 - [x] 9. Smaller ones: the cutscene cloth's wind (demo .clt Wind / WindLocal / WindParent, FUN_0022f270's step;
   fourteen demos re-baked; CUTSCENES.md "Cloth"); the Queen's charge now ends when it strikes (+0xcac's +8 & 0x30000
   are a collider's connected bits, not the stage's; CHESS_ROYALS_SPEC.md); Geryon's missile record kind 2 (a

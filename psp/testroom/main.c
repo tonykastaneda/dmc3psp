@@ -5391,6 +5391,7 @@ static void costume_wear(int character, int costume) {
     player_costume = costume;
     player_character = character;
     menu_result_pack = costume_pack(character, costume);
+    menu_result_vergil = character == 3 ? costume : -1;
 }
 
 static void start_mission(const MenuChoice *choice, Player *player, FollowCamera *camera) {

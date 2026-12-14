@@ -98,6 +98,12 @@ IMAGES = [
     ("IMG_RESULT_3", [(1685, 1, False, EXTEND, {})]),
     ("IMG_RESULT_4", [(1686, 1, False, EXTEND, {})]),
     ("IMG_RESULT_5", [(1687, 1, False, EXTEND, {})]),
+    # Vergil's by his costume (FUN_003620d0's other branch: 0x113, 0x117, 0x112, 0x123, 0x122 for costumes 0-4).
+    ("IMG_RESULT_V0", [(1694, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_V1", [(1698, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_V2", [(1693, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_V3", [(1706, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_V4", [(1705, 1, False, EXTEND, {})]),
 ]
 # The Divinity Statue's shop: the game's Customize screens (build/hdref/shop/shop_ui.md). Each is a PAC of flat
 # MODs, each followed by its texture set, and a "# Msg" block of its English text.
