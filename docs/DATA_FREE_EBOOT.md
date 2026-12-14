@@ -136,3 +136,4 @@ only Python.
 | `nevan_runtime.h` | DP_NEVAN.BIN, 18 KB | the street with Nevan equipped: drawn |
 | `beowulf_runtime.h` | DP_BEOWULF.BIN, 55 KB | the street with Beowulf equipped: drawn |
 | `ebony_runtime.h` | DP_EBONY.BIN, 26 KB | the street: Ebony drawn |
+| `ivory_runtime.h` | DP_IVORY.BIN, 26 KB | the street: Ivory drawn |
