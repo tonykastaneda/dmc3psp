@@ -137,3 +137,4 @@ only Python.
 | `beowulf_runtime.h` | DP_BEOWULF.BIN, 55 KB | the street with Beowulf equipped: drawn |
 | `ebony_runtime.h` | DP_EBONY.BIN, 26 KB | the street: Ebony drawn |
 | `ivory_runtime.h` | DP_IVORY.BIN, 26 KB | the street: Ivory drawn |
+| `shotgun_runtime.h` | DP_SHOTGUN.BIN, 32 KB | the street with the shotgun equipped: drawn |
