@@ -170,6 +170,8 @@ void music_room(int mission, int room) {
     }
 }
 
+int music_wanted(int k) { return k >= 0 && k < 2 && ready ? channels[k].want : -1; }   /* tests: each channel's track */
+
 void music_mute(int on) {
     int k;
     muted = on;
