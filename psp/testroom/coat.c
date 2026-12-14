@@ -42,14 +42,22 @@ typedef struct { float m[3][3]; } M3;
 static int c_vertex_count = DMC3_COAT_VERTEX_COUNT, c_index_count = DMC3_COAT_INDEX_COUNT, c_object_count = DMC3_COAT_OBJECT_COUNT;
 static int c_bone_count = DMC3_COAT_BONE_COUNT, c_strand_count = DMC3_COAT_STRAND_COUNT, c_width = DMC3_COAT_STRAND_MAX;
 static float c_gravity = DMC3_COAT_GRAVITY, c_spring = DMC3_COAT_SPRING, c_max_speed = DMC3_COAT_MAX_SPEED, c_stiffness = DMC3_COAT_STIFFNESS;
-static const signed char *c_parent = dmc3_coat_bone_parent;
-static const Dmc3Vec3 *c_rest = dmc3_coat_bone_rest;
-static const signed char *c_strands = &dmc3_coat_strands[0][0];
-static const Dmc3Vec3 *c_positions = dmc3_coat_positions, *c_normals = dmc3_coat_normals;
-static const Dmc3Uv *c_uvs = dmc3_coat_uvs;
-static const unsigned char (*c_bones)[3] = dmc3_coat_bones, (*c_weights)[3] = dmc3_coat_weights;
-static const unsigned short *c_indices = dmc3_coat_indices;
-static const Dmc3ModelObject *c_objects = dmc3_coat_objects;
+static const signed char *c_parent;   /* coat_defaults: Dante's own (coat_runtime.h's tables, DP_COAT.BIN) */
+static const Dmc3Vec3 *c_rest;
+static const signed char *c_strands;
+static const Dmc3Vec3 *c_positions, *c_normals;
+static const Dmc3Uv *c_uvs;
+static const unsigned char (*c_bones)[3], (*c_weights)[3];
+static const unsigned short *c_indices;
+static const Dmc3ModelObject *c_objects;
+static void coat_defaults(void) {
+    c_vertex_count = DMC3_COAT_VERTEX_COUNT; c_index_count = DMC3_COAT_INDEX_COUNT; c_object_count = DMC3_COAT_OBJECT_COUNT;
+    c_bone_count = DMC3_COAT_BONE_COUNT; c_strand_count = DMC3_COAT_STRAND_COUNT; c_width = DMC3_COAT_STRAND_MAX;
+    c_gravity = DMC3_COAT_GRAVITY; c_spring = DMC3_COAT_SPRING; c_max_speed = DMC3_COAT_MAX_SPEED; c_stiffness = DMC3_COAT_STIFFNESS;
+    c_parent = dmc3_coat_bone_parent; c_rest = dmc3_coat_bone_rest; c_strands = &dmc3_coat_strands[0][0];
+    c_positions = dmc3_coat_positions; c_normals = dmc3_coat_normals; c_uvs = dmc3_coat_uvs;
+    c_bones = dmc3_coat_bones; c_weights = dmc3_coat_weights; c_indices = dmc3_coat_indices; c_objects = dmc3_coat_objects;
+}
 #define STRAND(s, i) c_strands[(s) * c_width + (i)]
 
 static CoatVertex *vertices;
@@ -119,6 +127,7 @@ static void normalize(float v[3]) {
 
 int coat_init(void) {
     int s, i;
+    if (!c_positions) coat_defaults();
     free(vertices);
     free(indices);
     vertices = memalign(16, sizeof(CoatVertex) * c_vertex_count);
@@ -151,12 +160,7 @@ void coat_reset(void) { initialised = 0; }
 /* A costume's coat (costume.c): its arrays and its cloth script's values; 0 puts Dante's own back. */
 int coat_use(const CoatData *d) {
     if (!d) {
-        c_vertex_count = DMC3_COAT_VERTEX_COUNT; c_index_count = DMC3_COAT_INDEX_COUNT; c_object_count = DMC3_COAT_OBJECT_COUNT;
-        c_bone_count = DMC3_COAT_BONE_COUNT; c_strand_count = DMC3_COAT_STRAND_COUNT; c_width = DMC3_COAT_STRAND_MAX;
-        c_gravity = DMC3_COAT_GRAVITY; c_spring = DMC3_COAT_SPRING; c_max_speed = DMC3_COAT_MAX_SPEED; c_stiffness = DMC3_COAT_STIFFNESS;
-        c_parent = dmc3_coat_bone_parent; c_rest = dmc3_coat_bone_rest; c_strands = &dmc3_coat_strands[0][0];
-        c_positions = dmc3_coat_positions; c_normals = dmc3_coat_normals; c_uvs = dmc3_coat_uvs;
-        c_bones = dmc3_coat_bones; c_weights = dmc3_coat_weights; c_indices = dmc3_coat_indices; c_objects = dmc3_coat_objects;
+        coat_defaults();
         return coat_init();
     }
     if (d->bone_count > BONES_MAX || d->strand_count > STRANDS_MAX || d->width > WIDTH_MAX) return 0;

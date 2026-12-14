@@ -157,12 +157,19 @@ static void *model_textures[BODY_TEXTURES_MAX];
 /* The body in use: Dante's own (model_runtime.h) or a costume's pack (costume_apply: COSTUME_<pack>.BIN). */
 static int body_vertex_count = DMC3_MODEL_VERTEX_COUNT, body_index_count = DMC3_MODEL_INDEX_COUNT;
 static int body_object_count = DMC3_MODEL_OBJECT_COUNT, body_texture_count = DMC3_MODEL_TEXTURE_COUNT;
-static const Dmc3Vec3 *body_positions = dmc3_model_positions, *body_normals = dmc3_model_normals, *body_rest = dmc3_bone_rest;
-static const Dmc3Uv *body_uvs = dmc3_model_uvs;
-static const unsigned char (*body_bones)[3] = dmc3_model_bones, (*body_weights)[3] = dmc3_model_weights;
-static const unsigned short *body_indices = dmc3_model_indices;
-static const Dmc3ModelObject *body_objects = dmc3_model_objects;
-static const Dmc3Texture *body_textures = dmc3_model_textures;
+static const Dmc3Vec3 *body_positions, *body_normals, *body_rest;   /* body_defaults: the tables (DP_MODEL.BIN) */
+static const Dmc3Uv *body_uvs;
+static const unsigned char (*body_bones)[3], (*body_weights)[3];
+static const unsigned short *body_indices;
+static const Dmc3ModelObject *body_objects;
+static const Dmc3Texture *body_textures;
+static void body_defaults(void) {   /* Dante's own body (model_runtime.h's tables) */
+    body_vertex_count = DMC3_MODEL_VERTEX_COUNT; body_index_count = DMC3_MODEL_INDEX_COUNT;
+    body_object_count = DMC3_MODEL_OBJECT_COUNT; body_texture_count = DMC3_MODEL_TEXTURE_COUNT;
+    body_positions = dmc3_model_positions; body_normals = dmc3_model_normals; body_rest = dmc3_bone_rest;
+    body_uvs = dmc3_model_uvs; body_bones = dmc3_model_bones; body_weights = dmc3_model_weights;
+    body_indices = dmc3_model_indices; body_objects = dmc3_model_objects; body_textures = dmc3_model_textures;
+}
 static unsigned int __attribute__((aligned(16))) font_texture[FONT_TEX_SIZE * FONT_TEX_SIZE];
 static unsigned int *capture_buffer;
 
@@ -317,6 +324,7 @@ static void save_bmp(const char *name, const unsigned int *pixels) {
 
 static int init_model(void) {
     int i;
+    if (!body_positions) body_defaults();
     free(model_vertices);
     free(model_indices);
     model_vertices = memalign(16, sizeof(ModelVertex) * body_vertex_count);
@@ -412,13 +420,7 @@ static void costume_use_pack(int pack) {
         coat.weights = (const unsigned char (*)[3])cst_take(&at, 3 * n[4]);
         coat.indices = (const unsigned short *)cst_take(&at, 2 * n[5]);
         coat.objects = (const unsigned int (*)[4])cst_take(&at, 16 * n[6]);
-    } else {
-        body_vertex_count = DMC3_MODEL_VERTEX_COUNT; body_index_count = DMC3_MODEL_INDEX_COUNT;
-        body_object_count = DMC3_MODEL_OBJECT_COUNT; body_texture_count = DMC3_MODEL_TEXTURE_COUNT;
-        body_positions = dmc3_model_positions; body_normals = dmc3_model_normals; body_rest = dmc3_bone_rest;
-        body_uvs = dmc3_model_uvs; body_bones = dmc3_model_bones; body_weights = dmc3_model_weights;
-        body_indices = dmc3_model_indices; body_objects = dmc3_model_objects; body_textures = dmc3_model_textures;
-    }
+    } else body_defaults();
     sceGuSync(0, 0);   /* nothing still drawing from the old arrays */
     init_model();
     coat_use(pack ? &coat : 0);
@@ -541,20 +543,21 @@ typedef struct {
     float frame;
 } GunModel;
 
-#define GUN_MODEL(n, N, prefix) {dmc3_##n##_positions, dmc3_##n##_normals, dmc3_##n##_uvs, dmc3_##n##_indices, dmc3_##n##_texture, \
+#define GUN_MODEL(n, N, prefix) (GunModel){dmc3_##n##_positions, dmc3_##n##_normals, dmc3_##n##_uvs, dmc3_##n##_indices, dmc3_##n##_texture, \
                           DMC3_##N##_VERTEX_COUNT, DMC3_##N##_INDEX_COUNT, DMC3_##N##_TEXTURE_WIDTH, DMC3_##N##_TEXTURE_HEIGHT, 0, 0, 0, \
                           prefix, dmc3_##n##_groups, DMC3_##N##_GROUP_COUNT, DMC3_##N##_BONE_COUNT, dmc3_##n##_parents, dmc3_##n##_rest, 0, -1, 0.0f}
 enum { GUN_REBELLION, GUN_CERBERUS, GUN_AGNI, GUN_NEVAN, GUN_BEOWULF,
        GUN_EBONY, GUN_SHOTGUN, GUN_ARTEMIS, GUN_SPIRAL, GUN_KALINA, GUN_IVORY, GUN_MODEL_COUNT };
-static GunModel gun_models[GUN_MODEL_COUNT] = {
-    GUN_MODEL(rebellion, REBELLION, "w0-"), GUN_MODEL(cerberus, CERBERUS, "w1-"), GUN_MODEL(agni, AGNI, "w2-"),
-    GUN_MODEL(nevan, NEVAN, "w3-"), GUN_MODEL(beowulf, BEOWULF, NULL),
-    GUN_MODEL(ebony, EBONY, NULL), GUN_MODEL(shotgun, SHOTGUN, "w6-"), GUN_MODEL(artemis, ARTEMIS, "w7-"),
-    GUN_MODEL(spiral, SPIRAL, NULL), GUN_MODEL(kalina, KALINA, NULL), GUN_MODEL(ivory, IVORY, NULL),
-};
+static GunModel gun_models[GUN_MODEL_COUNT];   /* init_guns: from the weapons' tables (their packs) */
 
 static int init_guns(void) {
     int g, i;
+    gun_models[GUN_REBELLION] = GUN_MODEL(rebellion, REBELLION, "w0-"); gun_models[GUN_CERBERUS] = GUN_MODEL(cerberus, CERBERUS, "w1-");
+    gun_models[GUN_AGNI] = GUN_MODEL(agni, AGNI, "w2-"); gun_models[GUN_NEVAN] = GUN_MODEL(nevan, NEVAN, "w3-");
+    gun_models[GUN_BEOWULF] = GUN_MODEL(beowulf, BEOWULF, NULL); gun_models[GUN_EBONY] = GUN_MODEL(ebony, EBONY, NULL);
+    gun_models[GUN_SHOTGUN] = GUN_MODEL(shotgun, SHOTGUN, "w6-"); gun_models[GUN_ARTEMIS] = GUN_MODEL(artemis, ARTEMIS, "w7-");
+    gun_models[GUN_SPIRAL] = GUN_MODEL(spiral, SPIRAL, NULL); gun_models[GUN_KALINA] = GUN_MODEL(kalina, KALINA, NULL);
+    gun_models[GUN_IVORY] = GUN_MODEL(ivory, IVORY, NULL);
     for (g = 0; g < GUN_MODEL_COUNT; ++g) {
         GunModel *m = &gun_models[g];
         m->vertices = memalign(16, sizeof(ModelVertex) * m->vertex_count);
