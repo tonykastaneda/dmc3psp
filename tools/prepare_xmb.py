@@ -6,7 +6,9 @@ ICON0 uses the optional local Portable logo, falling back to the player's disc l
 on black. PIC1 is
 a picture of the player's own choosing (--background, by default .tools/xmb/PIC1_source.jpg, which isn't in the
 repo), cropped to the PSP's shape around a point that keeps its subject in frame, and shrunk. The optional
-Portable logo is composited in its open left side, without changing the background crop.
+Portable logo is composited in its open left side, without changing the background crop. With --disc-background, when
+the background picture isn't there, PIC1 is made from the player's disc instead (the title screen's Dante and Vergil,
+GDATA slot 2820 chunks 1, 12 and 9): the installer's fallback when it carries no art of its own.
 """
 import argparse
 from pathlib import Path
@@ -31,6 +33,16 @@ def logo(iso):
     art = M.bake(slots, [(M.TITLE, 15, False, M.CENTRE, {1: None, 2: None, 3: None})])
     box = art.convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
     return art.crop(box) if box else art
+
+
+def disc_background(iso):
+    """The title screen's art without its logo (chunks 1, 12 and 9: the backdrop, Vergil and Dante), 480x272."""
+    with Iso9660(iso) as image:
+        afs = AfsArchive(image, "GDATA.AFS")
+        e = afs.entries[M.TITLE]
+        slots = {M.TITLE: image.read_file("GDATA.AFS", e["offset"], e["size"])}
+    art = M.bake(slots, [(M.TITLE, 1, False, M.EXTEND, {}), (M.TITLE, 12, False, M.CENTRE, {}), (M.TITLE, 9, False, M.CENTRE, {})])
+    return art.convert("RGB").resize((PIC_W, PIC_H), Image.Resampling.LANCZOS) if art.size != (PIC_W, PIC_H) else art.convert("RGB")
 
 
 def icon(art):
@@ -62,6 +74,7 @@ def main():
     ap.add_argument("--focus", type=float, default=0.5, help="how far across the picture its subject is, 0-1")
     ap.add_argument("--top", type=float, default=0.0, help="where the crop starts down the picture, 0-1")
     ap.add_argument("--logo", type=Path, default=DEFAULT_LOGO, help="optional local transparent Portable logo")
+    ap.add_argument("--disc-background", action="store_true", help="without --background's picture, PIC1 from the disc's title art")
     args = ap.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     portable = load_logo(args.logo)
@@ -74,6 +87,9 @@ def main():
             picture.alpha_composite(piece, (12, (PIC_H - piece.height) // 2))
         picture.convert("RGB").save(args.output / "PIC1.PNG", optimize=True)
         print(f"PIC1.PNG: {PIC_W}x{PIC_H} from {args.background.name}")
+    elif args.disc_background:
+        disc_background(args.iso).save(args.output / "PIC1.PNG", optimize=True)
+        print(f"PIC1.PNG: {PIC_W}x{PIC_H} from the disc's title art (no {args.background.name})")
     else:
         print(f"no {args.background}: no PIC1.PNG")
 
