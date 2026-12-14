@@ -199,3 +199,4 @@ only Python.
 | `enemy_ai_runtime.h` | DP_ENEMY_AI.BIN, 35 KB | Missions 2 and 5: identical stills |
 | `enemy_shadow_runtime.h` | DP_ENEMY_SHADOW.BIN, 60 KB | Missions 2 and 5: identical stills |
 | `enemy_runtime.h` | DP_ENEMY.BIN, 3.0 MB | the street with every enemy kind spawned (lineup): identical stills; Mission 2 identical; Mission 5's start runs apart between builds (see above) |
+| `gigapede_runtime.h` | DP_GIGAPEDE.BIN, 380 KB | the enemy lineup and Mission 2: identical stills; the boss's data byte-checked |
