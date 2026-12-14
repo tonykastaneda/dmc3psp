@@ -176,3 +176,4 @@ only Python.
 | `boss_nausika_runtime.h` | DP_BOSS_NAUSIKA.BIN, 887 KB | Missions 8 and 13: identical stills |
 | `boss_nausika_motions.h` | DP_BOSS_NAUSIKA_MOTIONS.BIN, 27 KB | Missions 8 and 13: identical stills |
 | `mission8_runtime.h` | DP_MISSION8.BIN, 0.9 MB | Missions 8 and 13: identical stills |
+| `mission13_runtime.h` | DP_MISSION13.BIN, 400 KB | Missions 8 and 13: identical stills |
