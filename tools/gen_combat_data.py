@@ -402,11 +402,18 @@ def main():
     # player config (archive chunk 9 at player+0x283c).
     cfg = moves_cfg   # chunk 9 (+0x283c), read from the disc above
     h = {k: struct.unpack_from("<f", cfg, off)[0] for k, off in ((5, 0x2F8), (6, 0x2FC), (7, 0x114), (11, 0x32C))}
-    L += ["/* Extra check -> minimum height above the floor (cm), or <0 = not a height check. */",
-          "static float command_min_height(int check) {",
-          "    switch (check) {"]
-    L += [f"    case {k}: return {v:.1f}f;" for k, v in h.items()]
-    L += ["    default: return -1.0f;", "    }", "}", "", "#endif", ""]
+    L += ["/* Extra check -> minimum height above the floor (cm), or <0 = not a height check (combat.c's command_min_height). */",
+          "static const float command_min_heights[12] = {" + ", ".join(f"{h.get(k, -1.0):.1f}f" for k in range(12)) + "};", ""]
+    # The generated phases' velocities, from the weapons' config (chunk 11): applied to the moves at start-up
+    # (combat.c's combat_apply_air), so combat_moves_table.h holds only our own phase notes.
+    L += ["typedef struct { short move, flag; float v[4]; } GenMoveAir;   /* move: MOVE_G_n's n; flag: 0 air_v, 1 flag_v */",
+          "static const GenMoveAir gen_move_air[] = {"]
+    for i, m in enumerate(gen_moves):
+        for flag, spec in ((0, m["p"].air), (1, m["p"].flag_air)):
+            v = air_values(spec, weapon_cfg)
+            if v:
+                L.append(f"    {{{i}, {flag}, {{{', '.join(f'{float(x):.4f}f' for x in v)}}}}},")
+    L += ["};", "", "#endif", ""]
     a.out.write_text("\n".join(L), encoding="ascii")
 
     # Generated phases: combat_moves.h is the id list (combat.h), combat_moves_table.h
@@ -468,9 +475,9 @@ def main():
         if p.tiers:
             f.append(".tiers = {" + ", ".join(ref(t) for t in m["tiers"]) + "}")
         if air:
-            f.append(".air = 1, .air_v = {" + ", ".join(fl(v) for v in air) + "}")
+            f.append(".air = 1")        # the velocities: gen_move_air in combat_data.h
         if flag_air:
-            f.append(".flag_air = 1, .flag_v = {" + ", ".join(fl(v) for v in flag_air) + "}")
+            f.append(".flag_air = 1")
         T.append(f"    [MOVE_G_{i}] = {{{', '.join(f)}}},")
     T += ["#else", "static MoveId gen_action_move(int action) {", "    switch (action) {"]
     T += [f"    case {act}: return MOVE_G_{first};" for act, first in sorted(gen_first.items())]

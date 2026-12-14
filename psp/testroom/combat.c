@@ -7,6 +7,9 @@
 #include <string.h>
 
 #include "combat_data.h"
+#ifndef DP_COUNT_gen_move_air
+#define DP_COUNT_gen_move_air ((int)(sizeof gen_move_air / sizeof gen_move_air[0]))
+#endif
 #include "motion.h"
 #include "enemy.h"
 #include "leviathan_boss.h"
@@ -111,7 +114,8 @@ typedef struct {
 
 #define S(key) key, NULL
 #define H(mot) NULL, mot
-static const MoveDef moves[MOVE_COUNT] = {
+/* Not const: the generated phases' velocities come from the data pack at start-up (combat_init). */
+static MoveDef moves[MOVE_COUNT] = {
     [MOVE_COMBO1_1] = {S("3:3"), "COMBO I", MOVE_NONE, 0, 0, 0, 230, HIT_LIGHT},
     [MOVE_COMBO1_2] = {S("3:4"), "COMBO I", MOVE_NONE, 0, 0, 0, 230, HIT_LIGHT},
     [MOVE_COMBO1_3] = {S("3:5"), "COMBO I", MOVE_NONE, 0, 0, 0, 240, HIT_HEAVY},
@@ -266,8 +270,18 @@ static int motion_of[MOVE_COUNT];
 static int script_of[MOVE_COUNT];
 static int idle_motion = -1;
 
+/* Extra check -> minimum height above the floor (cm), or <0 = not a height check (FUN_0024b510; the heights are
+ * the player config's, in the data pack). */
+static float command_min_height(int check) {
+    return check >= 0 && check < 12 ? command_min_heights[check] : -1.0f;
+}
+
 int combat_init(void) {
     int m, s, g, r;
+    for (m = 0; m < DP_COUNT_gen_move_air; ++m) {
+        const GenMoveAir *a = &gen_move_air[m];
+        memcpy(a->flag ? moves[MOVE_G_0 + a->move].flag_v : moves[MOVE_G_0 + a->move].air_v, a->v, sizeof(a->v));
+    }
     for (m = 0; m < MOVE_COUNT; ++m) {
         const char *name = moves[m].motion;
         script_of[m] = -1;
