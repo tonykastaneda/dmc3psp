@@ -11,6 +11,17 @@
 typedef struct { float u, v; float nx, ny, nz; float x, y, z; } CoatVertex;
 
 int coat_init(void);  /* allocates buffers; 0 on failure */
+/* A costume's coat (costume.c): its counts, arrays and cloth values; coat_use(0) puts Dante's own back. */
+typedef struct {
+    int vertex_count, index_count, object_count, bone_count, strand_count, width;
+    float gravity, spring, max_speed, stiffness;
+    const signed char *parent, *strands;
+    const float (*rest)[3], (*positions)[3], (*normals)[3], (*uvs)[2];
+    const unsigned char (*bones)[3], (*weights)[3];
+    const unsigned short *indices;
+    const unsigned int (*objects)[4];
+} CoatData;
+int coat_use(const CoatData *d);   /* 0 on failure */
 void coat_reset(void);
 /* Steps the cloth (fixed 60 Hz substeps) against the current pose. */
 void coat_update(const Pose *pose, const Player *player, float dt);

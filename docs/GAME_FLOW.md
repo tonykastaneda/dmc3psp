@@ -7,7 +7,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 | `CSceneBoot` | Saving-icon notice, needs OK | The notice in the game's dialog style (its text centred over a 0x404040 box, `FUN_00231d30`), OK to go on, then Dolby.sfd (`FUN_002317d0`), then the opening. The PS2's own lines are its memory-card checks (slot 228); the PSP's line is the port's |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
-| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; SELECT is the port's Debug Room. Demo Digest and Gallery (below) are in ("Difficulties and unlocks" below) |
+| `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; L1 / R1 choose the costume ("Costumes" below); SELECT is the port's Debug Room. Demo Digest and Gallery (below) are in ("Difficulties and unlocks" below) |
 | `CSceneMisStart` | Banner, Mission Start, Customize | Banner, Mission Start, Customize (the Divinity Statue's screens, docs/SHOP.md) |
 | `CSceneGameMain` | The mission | The mission, see below |
 | `CSceneResult` | Mission Clear with ranks and results | The game's own results: the five rows graded, the Devil Hunter Rank, the bonuses, Save / Mission Select / Next ("Mission Clear" below) |
@@ -58,6 +58,24 @@ Choosing a mode sets the difficulty byte 0x1d0d73c and the Heaven or Hell byte 0
   2800 HP in 8 blows, Normal 6300 in 9, Dante Must Die and Heaven or Hell emptied it; on Dante Must Die all five
   enemies triggered; every mission at S on Normal opened Easy, Hard, Gallery, Bloody Palace, bit 12, costumes 1 and 2
   (unlock 0x0300da03, conditions 0x1004); Mission Select shows the six rows.
+
+## Costumes
+
+Mission Select keeps a row of costumes (`FUN_004a1090` / `FUN_004a2800`): Dante's seven, Vergil's five, row 0 always
+open and the others by unlock bits 14-19 (Dante's rows 1-6) and 20-23 (Vergil's rows 1-4), which the unlock table
+sets after the clears (above). L1 / R1 step through the open ones; each row gives a costume (0x5db320: Dante's rows
+0, 1, 3, 4, 6, 5, 7, Vergil's 0-4), kept in 0x1d0d7c6 and the save, and the screen shows the row's picture over the
+background (`FUN_004a2ec0`, table 0x5db360: GDATA 3191, 3196, 3201, 3206, 3211, 3216, 3273; Vergil's 3221-3223, 3270,
+3274), shown in the port once more than the first costume is open (with only the first, the background alone, as
+asked before). The player's pack is by costume (`FUN_00203640` through `FUN_001af690`, table 0x58e510): Dante's
+costume c is GDATA c for 0-5, 6 uses 2's and 7 uses 5's; Vergil's 8, 9 (costume 1) or 10 (3 and 4). Each pack has
+pl000's layout (textures [0], body [1], the coat's MOD [12] on its own rig, its cloth [13]):
+`tools/prepare_costumes.py` writes them as COSTUME_<pack>.BIN, which the port swaps in for Dante's body and coat
+(`main.c` costume_use_pack, `coat.c` coat_use). The results' picture is by pack (`FUN_003620d0`: ids 0xf5, 0xf6,
+0xf0, 0xf7, 0xf8, 0xf9 = GDATA 1683, 1684, 1682, 1685, 1686, 1687). The Super costumes' Devil Trigger doesn't run
+down (`FUN_0021eae0`, by its caller's kind: 0 Devil Trigger, 2 Quicksilver and Doppelganger): Dante's costume 6 for
+Devil Trigger, his 7 for both; Vergil's 2 for both, his 4 for all. Stills `analysis/testroom/cos_sheet.png`,
+`cs_models.png`.
 
 ## Demo Digest
 

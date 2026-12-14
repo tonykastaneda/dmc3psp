@@ -145,6 +145,14 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $GalleryHeader) -or -not (Test-
     $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
     Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_gallery.py"), $Iso.FullName, "--output", (Join-Path $Build "GALLERY.BIN"), "--header", $GalleryHeader)
 }
+# The costumes' packs (COSTUME_<pack>.BIN beside the EBOOT: body, textures, coat; tools/prepare_costumes.py).
+$CostumeProbe = Join-Path $Build "COSTUME_10.BIN"
+if ($Regenerate -or -not (Test-Path -LiteralPath $CostumeProbe) -or
+    (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_costumes.py")).LastWriteTime -gt (Get-Item -LiteralPath $CostumeProbe).LastWriteTime) {
+    $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
+    Push-Location (Join-Path $Root "tools")
+    try { Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_costumes.py"), $Iso.FullName, "--output", $Build) } finally { Pop-Location }
+}
 
 # The crystals' and combo statues' models and effects (tools/prepare_set_models.py).
 $SetModelsHeader = Join-Path $Generated "set_models_runtime.h"

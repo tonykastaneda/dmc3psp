@@ -407,13 +407,41 @@ static int row_open(int r) {
     if (r == ROW_LOAD) return menu_load_hook != 0;
     return 0;
 }
+/* The costumes (FUN_004a1090 / 004a2800): Mission Select's rows of them, Dante's seven or Vergil's five, each open by
+ * its unlock bit (Dante's 14-19 for rows 1-6, Vergil's 20-23 for rows 1-4; row 0 always), and the costume each row
+ * gives (0x5db320). L1 / R1 step through the open ones; the screen shows the row's picture (IMG_COSTUME_k, 0x5db360). */
+static unsigned int ranking_unlocks;   /* (menu_set_ranking) */
+int menu_result_pack;   /* the costume's pack (main.c costume_pack), for the results' picture */
+static const signed char costume_of_row[2][7] = {{0, 1, 3, 4, 6, 5, 7}, {0, 1, 2, 3, 4, -1, -1}};
+static int costume_row;
+static int costume_open(const MenuChoice *c, int r) {
+    int vergil = c->character == 3, rows = vergil ? 5 : 7;
+    if (r <= 0) return r == 0;
+    if (r >= rows) return 0;
+    return ranking_unlocks >> ((vergil ? 19 : 13) + r) & 1;
+}
+static int costume_rows_open(const MenuChoice *c) { int r, n = 0; for (r = 0; r < 7; ++r) n += costume_open(c, r); return n; }
+static void costume_sync(MenuChoice *c) {
+    int r, vergil = c->character == 3;
+    costume_row = 0;
+    for (r = 0; r < 7; ++r) if (costume_open(c, r) && costume_of_row[vergil][r] == c->costume) costume_row = r;
+    c->costume = costume_of_row[vergil][costume_row];
+}
+static void costume_step(MenuChoice *c, int step) {
+    int n = 7;
+    do costume_row = (costume_row + step + 7) % 7; while (!costume_open(c, costume_row) && --n);
+    if (!costume_open(c, costume_row)) costume_row = 0;
+    c->costume = costume_of_row[c->character == 3][costume_row];
+}
+
 static void draw_missions(const MenuChoice *c, int row) {
     static const signed char bars[SELECT_ROWS] = {0, 1, 2, 8, 3, 4, 9, 10, 5, 6, 7, 7};
     static const signed char labels[SELECT_ROWS] = {LABEL_EASY, LABEL_NORMAL, 2, 13, 3, 4, 14, 15, 5, 6, 7, 8};
     static const signed char arrows[MENU_MODES] = {0, 2, 4, 14, 6, 8};
     const float row_height = 26.7f, block_middle = -106.5f;   /* the containers' middle, in screen units */
     int i;
-    draw_image(IMG_MISSION);
+    /* With more than the one costume open, its picture (with only the first, the background alone, as asked before) */
+    draw_image(costume_rows_open(c) > 1 ? IMG_COSTUME_0 + costume_row + (c->character == 3 ? 7 : 0) : IMG_MISSION);
     /* One block, as on the HD Collection: where the containers' middle would spread to. */
     layout_spread = 1.0f;
     layout_dx = block_middle * (SPREAD - 1.0f);
@@ -817,6 +845,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
     Screen next = screen;
     if (!mission_available(c->mission, row)) c->mission = 1;
     sync_mission_rows(c);
+    costume_sync(c);
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
     while (screen != SCREEN_DONE) {
@@ -855,6 +884,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                         leaving = 1;
                     } else if (!menu_load_hook || menu_load_hook(c)) {
                         sync_mission_rows(c);
+                        costume_sync(c);
                         row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                         next = SCREEN_MISSIONS;
                         leaving = 1;
@@ -882,6 +912,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     MenuSaveHook hook = row == ROW_SAVE ? menu_save_hook : menu_load_hook;
                     if (hook && hook(c) && row == ROW_LOAD) {
                         sync_mission_rows(c);
+                        costume_sync(c);
                         row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                     }
                     held = 0xffffffffu;
@@ -899,6 +930,8 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 if (row < MENU_MODES && (pressed & PSP_CTRL_LEFT)) row_mission[row] = next_mission(row_mission[row], -1, row);
                 if (row < MENU_MODES && (pressed & PSP_CTRL_RIGHT)) row_mission[row] = next_mission(row_mission[row], 1, row);
                 if (pressed & PSP_CTRL_SQUARE) c->turbo = !c->turbo;
+                if (pressed & PSP_CTRL_LTRIGGER) costume_step(c, -1);   /* FUN_004a2800: L1 / R1 */
+                if (pressed & PSP_CTRL_RTRIGGER) costume_step(c, 1);
                 if ((pressed & PSP_CTRL_CROSS) && row < MENU_MODES) { c->difficulty = row; c->mission = row_mission[row]; next = SCREEN_BRIEFING; leaving = 1; }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }
                 break;
@@ -1035,7 +1068,7 @@ static void result_draw(float fade) {
     sceGuClearColor(0xff000000);
     sceGuClear(GU_COLOR_BUFFER_BIT);
     begin_2d();
-    draw_image(IMG_RESULT);
+    draw_image(menu_result_pack >= 1 && menu_result_pack <= 5 ? IMG_RESULT_1 + menu_result_pack - 1 : IMG_RESULT);   /* by costume pack (FUN_003620d0) */
     layout_spread = 1.0f;
     for (m = 0; m < RM_MODELS; ++m) {
         const Group *g = (const Group *)at(header->group_table) + GROUP_RESULT_0 + m;

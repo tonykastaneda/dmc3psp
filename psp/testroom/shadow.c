@@ -60,7 +60,7 @@ int dante_shadow_draw(const Player *player, const Pose *pose, const float (*rest
         float coat_r[3][3], coat_t[3];
         const float (*r)[3], *t;
         int b = hull->bone;
-        if (coat) { coat_bone_matrix(b, coat_r, coat_t); r = coat_r; t = coat_t; }
+        if (coat) { if (b >= coat_joint_count()) b = 0; coat_bone_matrix(b, coat_r, coat_t); r = coat_r; t = coat_t; }   /* a costume's coat has its own bones */
         else { if (b >= 32) b = 0; r = pose->world_rot[b].m; t = pose->world_pos[b]; }
         for (i = hull->first; i < hull->first + hull->count; ++i) {
             const float *p = dante_hull_points[i];

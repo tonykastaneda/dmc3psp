@@ -15,6 +15,8 @@ typedef struct {
     int difficulty;   /* the mode: 0 Easy, 1 Normal, 2 Hard, 3 Very Hard, 4 Dante Must Die, 5 Heaven or Hell (unlocks.h) */
     int turbo;
     int gold_orb;     /* New Game's choice (CSceneStartMenu, 0x1d0d740): 0 Yellow Orb mode, 1 Gold Orb mode */
+    int costume;      /* the costume (0x1d0d7c6), chosen on Mission Select with L / R (FUN_004a2800) */
+    int character;    /* 0 Dante, 3 Vergil (0x1d0d741) */
 } MenuChoice;
 
 typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA, PAUSE_USE_ITEM } PauseAction;
@@ -25,6 +27,7 @@ int menu_loaded(void);
  * cleared, the unlock bits (0x1d0de20 word 0), Vergil's background. */
 void menu_set_ranking(const signed char ranks[6][20], unsigned int secret_missions, unsigned int unlock_bits, int vergil);
 extern void (*menu_movie_hook)(const char *path);   /* main.c: plays a .MOV (the Gallery's videos) */
+extern int menu_result_pack;                       /* the costume's pack: the results' picture */
 extern unsigned int menu_unlock_more[3];            /* the unlock bits 32-127 (the Gallery's pictures) */
 void menu_set_mission_masks(const unsigned int masks[6], int open_modes);   /* by mode; open_modes bit k: row k open */
 

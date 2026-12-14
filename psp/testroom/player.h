@@ -211,4 +211,7 @@ const char *player_style_name(Style style);
 const char *player_action_name(Action action);
 const char *player_weapon_name(int weapon);
 
+extern int player_costume, player_character;   /* the session's (0x1d0d7c6 / 0x1d0d741) */
+int player_dt_free(int kind);                   /* the Super costumes: that Devil Trigger use doesn't drain */
+
 #endif

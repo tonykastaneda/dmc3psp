@@ -582,6 +582,15 @@ void player_settle(Player *player, int walls) {
     }
 }
 
+/* The Super costumes' Devil Trigger that doesn't run down (FUN_0021eae0, its caller's kind: 0 Devil Trigger, 1 [not
+ * found], 2 Quicksilver and Doppelganger): Dante's costume 6 (Super Dante) for 0 and 1, his 7 for all three; Vergil's
+ * 2 and 4 the same way (2 for 0 and 2, 4 for all). */
+int player_costume, player_character;
+int player_dt_free(int kind) {
+    if (player_character == 3) return player_costume == 4 || (player_costume == 2 && kind != 1);
+    return player_costume == 7 || (player_costume == 6 && kind != 2);
+}
+
 void player_update(Player *player, FollowCamera *camera, const PlayerInput *input, float dt) {
     float magnitude;
     int wants_flip;
@@ -600,7 +609,7 @@ void player_update(Player *player, FollowCamera *camera, const PlayerInput *inpu
         set_action(player, ACTION_STYLE_SWITCH);
     }
     if (input->devil && (player->devil || player->dt_energy >= 3.0f)) player->devil = !player->devil;
-    if (player->devil || player->quicksilver || player->doppelganger) {
+    if ((player->devil && !player_dt_free(0)) || ((player->quicksilver || player->doppelganger) && !player_dt_free(2))) {
         player->dt_energy -= dt; /* one rune per second; tuning shared by all DT consumers */
         if (player->dt_energy <= 0.0f) {
             player->dt_energy = 0.0f;

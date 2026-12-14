@@ -55,6 +55,20 @@ IMAGES = [
     # port has art of its own: the logo and the band behind the options stay.
     ("IMG_TITLE", [(TITLE, 15, False, CENTRE, {1: SPAN, 2: None, 3: None})]),
     ("IMG_MISSION", [(MISSION, 0, True, EXTEND, {})]),
+    # Mission Select with each costume's picture over it (FUN_004a2ec0 loads it by the costume's row, table 0x5db360:
+    # Dante's seven, then Vergil's five; each a MOD followed by its texture set).
+    ("IMG_COSTUME_0", [(MISSION, 0, True, EXTEND, {}), (3191, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_1", [(MISSION, 0, True, EXTEND, {}), (3196, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_2", [(MISSION, 0, True, EXTEND, {}), (3201, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_3", [(MISSION, 0, True, EXTEND, {}), (3206, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_4", [(MISSION, 0, True, EXTEND, {}), (3211, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_5", [(MISSION, 0, True, EXTEND, {}), (3216, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_6", [(MISSION, 0, True, EXTEND, {}), (3273, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_7", [(MISSION, 0, True, EXTEND, {}), (3221, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_8", [(MISSION, 0, True, EXTEND, {}), (3222, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_9", [(MISSION, 0, True, EXTEND, {}), (3223, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_10", [(MISSION, 0, True, EXTEND, {}), (3270, 0, True, EXTEND, {})]),
+    ("IMG_COSTUME_11", [(MISSION, 0, True, EXTEND, {}), (3274, 0, True, EXTEND, {})]),
     ("IMG_BANNER_1", [(BANNER_BASE, 1, False, ZOOM, {})]),
     ("IMG_BANNER_2", [(BANNER_BASE + ENGLISH_BANNER_STEP, 1, False, ZOOM, {})]),
     ("IMG_BANNER_3", [(BANNER_BASE + ENGLISH_BANNER_STEP * 2, 1, False, ZOOM, {})]),
@@ -78,6 +92,12 @@ IMAGES = [
     # The Mission Clear results (CUIDResult): Dante's picture behind them (id 0xf5 for his first costume, through
     # FUN_004392b0: GDATA 1683), the screen's own pieces drawn over it at run time (GROUP_RESULT_*).
     ("IMG_RESULT", [(RESULT_PORTRAIT, 1, False, EXTEND, {})]),
+    # The other costume packs' pictures (FUN_003620d0: pack 1 id 0xf6, 2 0xf0, 3 0xf7, 4 0xf8, 5 0xf9; English slots).
+    ("IMG_RESULT_1", [(1684, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_2", [(1682, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_3", [(1685, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_4", [(1686, 1, False, EXTEND, {})]),
+    ("IMG_RESULT_5", [(1687, 1, False, EXTEND, {})]),
 ]
 # The Divinity Statue's shop: the game's Customize screens (build/hdref/shop/shop_ui.md). Each is a PAC of flat
 # MODs, each followed by its texture set, and a "# Msg" block of its English text.
@@ -444,7 +464,7 @@ def place(canvas, source, box, x0, y0, x1, y1):
 WHITE_IMAGES = {"IMG_TITLE"}
 # Lettering painted into a background, covered with the plain band beside it (PSP pixels, and how far right the
 # cover comes from). The font draws the heading over it.
-HEADING_PATCHES = [("IMG_MISSION", (30, 8, 200, 42), 190)]
+HEADING_PATCHES = [("IMG_MISSION", (30, 8, 200, 42), 190)] + [(f"IMG_COSTUME_{k}", (30, 8, 200, 42), 190) for k in range(12)]
 
 
 def bake(slots, layers, background=(0, 0, 0, 255)):

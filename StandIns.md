@@ -37,6 +37,13 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Costumes** (`main.c` costume_use_pack, `coat.c` coat_use; GAME_FLOW.md "Costumes"): each costume's own body,
+  textures, coat and cloth from its pack, the select, the pictures, the unlocks and the Super costumes' Devil Trigger.
+  Left as the port's: the motions and bones are Dante's own (each pack's body is skinned against its own rest pose);
+  Devil Trigger keeps pl000's devil bodies (the packs' own, pl010 / pl014 / pl017 / pl025 in GDATA 11-19, aren't
+  exported); the costume-dependent effects (`+0x28b1`: V0x26b / V0x8f / V0x215, the 0x161 / 0xdd / 0x3bb sparks) and
+  the weapons' other variants (`FUN_001af990` with 1 or 2 for costumes 2-5 and 7) stay the default's; the picture
+  changes at once (the game fades it, `FUN_004a2ec0` 2 a frame); the shadow's hulls are Dante's.
 - **Boot notice** (`menu.c` menu_boot_notice; GAME_FLOW.md's scene table): the game's dialog style (centred text over
   a 0x404040 box) and order (then Dolby.sfd). Its wording is the port's: the PS2 checks its memory cards here (slot
   228's messages), with nothing for a Memory Stick. The PS2's system-data autoload isn't done (the port's save is one

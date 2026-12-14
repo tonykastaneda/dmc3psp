@@ -150,7 +150,17 @@ static ModelVertex *model_vertices;   /* skinned every frame */
 static unsigned short *model_indices;
 static int t8_load(void **out, const unsigned char *source, int width, int height);
 static void t8_bind(int width, int height, const void *texture);
-static void *model_textures[DMC3_MODEL_TEXTURE_COUNT];
+#define BODY_TEXTURES_MAX 8
+static void *model_textures[BODY_TEXTURES_MAX];
+/* The body in use: Dante's own (model_runtime.h) or a costume's pack (costume_apply: COSTUME_<pack>.BIN). */
+static int body_vertex_count = DMC3_MODEL_VERTEX_COUNT, body_index_count = DMC3_MODEL_INDEX_COUNT;
+static int body_object_count = DMC3_MODEL_OBJECT_COUNT, body_texture_count = DMC3_MODEL_TEXTURE_COUNT;
+static const Dmc3Vec3 *body_positions = dmc3_model_positions, *body_normals = dmc3_model_normals, *body_rest = dmc3_bone_rest;
+static const Dmc3Uv *body_uvs = dmc3_model_uvs;
+static const unsigned char (*body_bones)[3] = dmc3_model_bones, (*body_weights)[3] = dmc3_model_weights;
+static const unsigned short *body_indices = dmc3_model_indices;
+static const Dmc3ModelObject *body_objects = dmc3_model_objects;
+static const Dmc3Texture *body_textures = dmc3_model_textures;
 static unsigned int __attribute__((aligned(16))) font_texture[FONT_TEX_SIZE * FONT_TEX_SIZE];
 static unsigned int *capture_buffer;
 
@@ -301,19 +311,114 @@ static void save_bmp(const char *name, const unsigned int *pixels) {
 
 static int init_model(void) {
     int i;
-    model_vertices = memalign(16, sizeof(ModelVertex) * DMC3_MODEL_VERTEX_COUNT);
-    model_indices = memalign(16, sizeof(unsigned short) * DMC3_MODEL_INDEX_COUNT);
+    free(model_vertices);
+    free(model_indices);
+    model_vertices = memalign(16, sizeof(ModelVertex) * body_vertex_count);
+    model_indices = memalign(16, sizeof(unsigned short) * body_index_count);
     if (!model_vertices || !model_indices) return 0;
-    for (i = 0; i < DMC3_MODEL_VERTEX_COUNT; ++i) {
-        model_vertices[i].u = dmc3_model_uvs[i].u;
-        model_vertices[i].v = dmc3_model_uvs[i].v;
+    for (i = 0; i < body_vertex_count; ++i) {
+        model_vertices[i].u = body_uvs[i].u;
+        model_vertices[i].v = body_uvs[i].v;
     }
-    memcpy(model_indices, dmc3_model_indices, sizeof(unsigned short) * DMC3_MODEL_INDEX_COUNT);
-    for (i = 0; i < DMC3_MODEL_TEXTURE_COUNT; ++i) {
-        const Dmc3Texture *t = &dmc3_model_textures[i];
+    memcpy(model_indices, body_indices, sizeof(unsigned short) * body_index_count);
+    sceKernelDcacheWritebackRange(model_indices, sizeof(unsigned short) * body_index_count);
+    for (i = 0; i < BODY_TEXTURES_MAX; ++i) { free(model_textures[i]); model_textures[i] = 0; }
+    for (i = 0; i < body_texture_count; ++i) {
+        const Dmc3Texture *t = &body_textures[i];
         if (!t8_load(&model_textures[i], t->rgba, t->width, t->height)) return 0;
     }
     return 1;
+}
+
+/* The player's costume (the game's FUN_00203640 / FUN_001af690, table 0x58e510): Dante's costume c loads pack c for
+ * 0-5, 6 shares 2's and 7 shares 5's; Vergil's (character 3) 8 for 0, 9 for 1, 10 for 3 and 4. Pack 0 is the
+ * EBOOT's model; the others are tools/prepare_costumes.py's COSTUME_<pack>.BIN (body, textures, coat, cloth). */
+static int body_pack;
+static void *costume_blob;
+static Dmc3Texture costume_textures[BODY_TEXTURES_MAX];
+int costume_pack(int character, int costume) {
+    if (character == 3) return costume == 1 ? 9 : costume == 3 || costume == 4 ? 10 : 8;
+    if (costume == 6) return 2;
+    if (costume == 7) return 5;
+    return costume >= 0 && costume <= 5 ? costume : 0;
+}
+static const unsigned char *cst_take(const unsigned char **at, size_t bytes) {
+    const unsigned char *p = *at;
+    *at += (bytes + 15) & ~(size_t)15;
+    return p;
+}
+static void costume_use_pack(int pack) {
+    static CoatData coat;
+    char path[320], name[32];
+    unsigned int n[10];
+    float cloth[4];
+    const unsigned char *at;
+    void *blob = 0;
+    int fd, size, i, ok = 0;
+    if (pack == body_pack) return;
+    if (pack != 0) {
+        snprintf(name, sizeof(name), "COSTUME_%d.BIN", pack);
+        path_in_game_dir(path, sizeof(path), name);
+        fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+        if (fd >= 0) {
+            size = (int)sceIoLseek(fd, 0, PSP_SEEK_END);
+            sceIoLseek(fd, 0, PSP_SEEK_SET);
+            blob = size > 64 ? memalign(16, (size_t)size) : 0;
+            ok = blob && sceIoRead(fd, blob, size) == size && memcmp(blob, "CST1", 4) == 0;
+            sceIoClose(fd);
+        }
+        if (ok) {
+            at = (const unsigned char *)blob + 4;
+            memcpy(n, at, sizeof(n));
+            memcpy(cloth, at + sizeof(n), sizeof(cloth));
+            at = (const unsigned char *)blob + 64;
+            ok = n[3] <= BODY_TEXTURES_MAX;
+        }
+        if (!ok) { free(blob); return; }   /* no file: the costume's body stays Dante's own */
+        body_vertex_count = (int)n[0]; body_index_count = (int)n[1]; body_object_count = (int)n[2]; body_texture_count = (int)n[3];
+        body_rest = (const Dmc3Vec3 *)cst_take(&at, 12 * DMC3_BONE_COUNT);
+        body_positions = (const Dmc3Vec3 *)cst_take(&at, 12 * n[0]);
+        body_normals = (const Dmc3Vec3 *)cst_take(&at, 12 * n[0]);
+        body_uvs = (const Dmc3Uv *)cst_take(&at, 8 * n[0]);
+        body_bones = (const unsigned char (*)[3])cst_take(&at, 3 * n[0]);
+        body_weights = (const unsigned char (*)[3])cst_take(&at, 3 * n[0]);
+        body_indices = (const unsigned short *)cst_take(&at, 2 * n[1]);
+        body_objects = (const Dmc3ModelObject *)cst_take(&at, 16 * n[2]);
+        for (i = 0; i < (int)n[3]; ++i) {
+            unsigned short wh[2];
+            memcpy(wh, at, 4);
+            costume_textures[i].width = wh[0];
+            costume_textures[i].height = wh[1];
+            costume_textures[i].rgba = at + 4;
+            cst_take(&at, 4 + 1024 + (size_t)wh[0] * wh[1]);
+        }
+        body_textures = costume_textures;
+        coat.vertex_count = (int)n[4]; coat.index_count = (int)n[5]; coat.object_count = (int)n[6];
+        coat.bone_count = (int)n[7]; coat.strand_count = (int)n[8]; coat.width = (int)n[9];
+        coat.gravity = cloth[0]; coat.spring = cloth[1]; coat.max_speed = cloth[2]; coat.stiffness = cloth[3];
+        coat.parent = (const signed char *)cst_take(&at, n[7]);
+        coat.rest = (const float (*)[3])cst_take(&at, 12 * n[7]);
+        coat.strands = (const signed char *)cst_take(&at, n[8] * n[9]);
+        coat.positions = (const float (*)[3])cst_take(&at, 12 * n[4]);
+        coat.normals = (const float (*)[3])cst_take(&at, 12 * n[4]);
+        coat.uvs = (const float (*)[2])cst_take(&at, 8 * n[4]);
+        coat.bones = (const unsigned char (*)[3])cst_take(&at, 3 * n[4]);
+        coat.weights = (const unsigned char (*)[3])cst_take(&at, 3 * n[4]);
+        coat.indices = (const unsigned short *)cst_take(&at, 2 * n[5]);
+        coat.objects = (const unsigned int (*)[4])cst_take(&at, 16 * n[6]);
+    } else {
+        body_vertex_count = DMC3_MODEL_VERTEX_COUNT; body_index_count = DMC3_MODEL_INDEX_COUNT;
+        body_object_count = DMC3_MODEL_OBJECT_COUNT; body_texture_count = DMC3_MODEL_TEXTURE_COUNT;
+        body_positions = dmc3_model_positions; body_normals = dmc3_model_normals; body_rest = dmc3_bone_rest;
+        body_uvs = dmc3_model_uvs; body_bones = dmc3_model_bones; body_weights = dmc3_model_weights;
+        body_indices = dmc3_model_indices; body_objects = dmc3_model_objects; body_textures = dmc3_model_textures;
+    }
+    sceGuSync(0, 0);   /* nothing still drawing from the old arrays */
+    init_model();
+    coat_use(pack ? &coat : 0);
+    free(costume_blob);
+    costume_blob = blob;
+    body_pack = pack;
 }
 
 /* Linear blend skinning: v' = sum_k w_k * (R_k (v - rest_k) + P_k). The rest
@@ -368,8 +473,7 @@ static void skin_mesh(const Pose *p, const Dmc3Vec3 *positions, const Dmc3Vec3 *
 }
 
 static void skin_model(const Pose *p) {
-    skin_mesh(p, dmc3_model_positions, dmc3_model_normals, dmc3_bone_rest, dmc3_model_bones, dmc3_model_weights,
-              DMC3_MODEL_VERTEX_COUNT, model_vertices);
+    skin_mesh(p, body_positions, body_normals, body_rest, body_bones, body_weights, body_vertex_count, model_vertices);
 }
 
 /* Devil Trigger bodies, set up the first time each is used. */
@@ -400,10 +504,10 @@ static unsigned int rest_pose_error_um(void) {
     pose_identity(&pose);
     pose_evaluate(&pose);
     skin_model(&pose);
-    for (i = 0; i < DMC3_MODEL_VERTEX_COUNT; ++i) {
-        float dx = model_vertices[i].x - dmc3_model_positions[i].x;
-        float dy = model_vertices[i].y - dmc3_model_positions[i].y;
-        float dz = model_vertices[i].z - dmc3_model_positions[i].z;
+    for (i = 0; i < body_vertex_count; ++i) {
+        float dx = model_vertices[i].x - body_positions[i].x;
+        float dy = model_vertices[i].y - body_positions[i].y;
+        float dz = model_vertices[i].z - body_positions[i].z;
         float d = sqrtf(dx * dx + dy * dy + dz * dz);
         if (d > worst) worst = d;
     }
@@ -1822,11 +1926,11 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
             if (player_near) near_clip_draw(r->vertices, r->indices + object->index_start, (int)object->index_count, MODEL_VTYPE & ~GU_INDEX_16BIT);
         }
     } else {
-    int near_model = player_near && near_clip_prepare(model_vertices, DMC3_MODEL_VERTEX_COUNT);
-    for (i = 0; i < DMC3_MODEL_OBJECT_COUNT; ++i) {
-        const Dmc3ModelObject *object = &dmc3_model_objects[i];
+    int near_model = player_near && near_clip_prepare(model_vertices, body_vertex_count);
+    for (i = 0; i < body_object_count; ++i) {
+        const Dmc3ModelObject *object = &body_objects[i];
         if ((int)object->texture != bound_texture) {
-            const Dmc3Texture *t = &dmc3_model_textures[object->texture];
+            const Dmc3Texture *t = &body_textures[object->texture];
             bound_texture = (int)object->texture;
             t8_bind(t->width, t->height, model_textures[bound_texture]);
             sceGuTexFlush();
@@ -1843,7 +1947,7 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
             unsigned int start, count, texture;
             coat_object(i, &start, &count, &texture);
             if ((int)texture != bound_texture) {
-                const Dmc3Texture *t = &dmc3_model_textures[texture];
+                const Dmc3Texture *t = &body_textures[texture];
                 bound_texture = (int)texture;
                 t8_bind(t->width, t->height, model_textures[bound_texture]);
                 sceGuTexFlush();
@@ -1867,9 +1971,9 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0x90909090u, 0x70707070u);
         sceGuColor(0xff301818u);
         sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
-        t8_bind(dmc3_model_textures[0].width, dmc3_model_textures[0].height, model_textures[0]);
+        t8_bind(body_textures[0].width, body_textures[0].height, model_textures[0]);
         sceGuTexFlush();
-        sceGumDrawArray(GU_TRIANGLES, MODEL_VTYPE, DMC3_MODEL_INDEX_COUNT, model_indices, model_vertices);
+        sceGumDrawArray(GU_TRIANGLES, MODEL_VTYPE, body_index_count, model_indices, model_vertices);
         sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
         sceGuDisable(GU_BLEND);
         sceGuEnable(GU_LIGHTING);
@@ -2824,6 +2928,8 @@ static int cmp_melee = -1, cmp_gun = -1, cmp_lineup, cmp_ownall, cmp_m6_got;
 static int cmp_debug_at = -1;   /* "debugat N" */
 static int cmp_all_cleared = -1;   /* "allcleared R" */
 static int cmp_boot_notice;   /* "bootnotice 1" */
+static int cmp_costume = -1;   /* "costume C" */
+static void costume_wear(int character, int costume);
 static int cmp_gold_orbs = -2;   /* "goldorb N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
 /* "mkey button frame" and "mshot frame" drive and picture the menus, for tests. */
@@ -3050,6 +3156,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
         else if (strncmp(line, "goldorb ", 8) == 0) cmp_gold_orbs = atoi(line + 8);   /* tests: Gold Orb mode with N Gold Orbs (-1 Yellow) */
+        else if (strncmp(line, "costume ", 8) == 0) cmp_costume = atoi(line + 8);   /* tests: the costume (0x1d0d7c6) */
         else if (strncmp(line, "bootnotice ", 11) == 0) cmp_boot_notice = atoi(line + 11);   /* tests: the boot's notice and Dolby */
         else if (strncmp(line, "devilgauge ", 11) == 0) { extern float enemy_devil_test; enemy_devil_test = (float)atof(line + 11); }   /* tests: every gauge set to N at a spawn */
         else if (strncmp(line, "glowall ", 8) == 0) demo_glow_all = atoi(line + 8);   /* tests: SGA / BGA on every pixel */
@@ -5136,6 +5243,7 @@ static void start_debug_room(const MenuChoice *choice, Player *player, FollowCam
     camera_auto_follow = 1;
     camera_room("ROOM_001.BIN", 0);   /* STAGE.BIN is st001 */
     combat_reset(&combat);
+    if (cmp_costume >= 0) costume_wear(0, cmp_costume);   /* tests: "costume C" */
     player_reset(player, camera);
     enemy_set_mortal(0);
     enemy_set_attacks(dummy_attacks);
@@ -5215,6 +5323,7 @@ static int load_hook(MenuChoice *c) {
     c->mission = savegame.last_mission >= 1 && savegame.last_mission <= SAVEGAME_STORY_MISSIONS ? savegame.last_mission : 1;
     if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
     c->turbo = savegame.turbo;
+    c->costume = savegame.costume;
     bp_set_best(savegame.bp_best);
     menu_gold_orb = savegame.gold_orb;
     sync_mission_unlocks();
@@ -5241,6 +5350,14 @@ static int new_hook(MenuChoice *c) {
     return 1;
 }
 
+/* The session's costume on the player (FUN_00203640's pack, the Super costumes' Devil Trigger, the results' picture). */
+static void costume_wear(int character, int costume) {
+    costume_use_pack(costume_pack(character, costume));
+    player_costume = costume;
+    player_character = character;
+    menu_result_pack = costume_pack(character, costume);
+}
+
 static void start_mission(const MenuChoice *choice, Player *player, FollowCamera *camera) {
     if (choice->mission == MENU_DEMO_DIGEST) {   /* not a mission: Demo Digest's list (digest_next) */
         digest_count = menu_digest_list(digest_ids);
@@ -5252,6 +5369,9 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
         }
         return;
     }
+    if (cmp_costume >= 0) ((MenuChoice *)choice)->costume = cmp_costume;
+    savegame.costume = (unsigned char)choice->costume;
+    costume_wear(0, choice->costume);
     gameover_reset();
     result_mission_start();   /* the results' counters from zero */
     holy_water_clock = 0.0f; holy_water_fx = 0;
@@ -6346,7 +6466,7 @@ int main(int argc, char *argv[]) {
             PROF_END(3);
             {
                 float drained = enemy_take_dt_drain() / 1000.0f;   /* runes [1000 a rune inferred] */
-                if (drained > 0.0f && !player.devil) { player.dt_energy -= drained; if (player.dt_energy < 0.0f) player.dt_energy = 0.0f; }
+                if (drained > 0.0f && !player.devil && !player_dt_free(0)) { player.dt_energy -= drained; if (player.dt_energy < 0.0f) player.dt_energy = 0.0f; }
             }
             {
                 /* A hold on Dante (Nevan's kiss): taken, his health drained, his struggle, let go or thrown. */
@@ -6581,6 +6701,7 @@ int main(int argc, char *argv[]) {
         } else {
             skin_model(&pose);
         }
+        if (cmp_costume >= 0 && player_costume != cmp_costume) { costume_wear(0, cmp_costume); coat_reset(); }   /* tests: "costume C" */
         coat_update(&pose, &player, dt);
         {
             float chest[3] = {player.x, player.y + 110.0f, player.z};
