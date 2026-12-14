@@ -137,6 +137,7 @@ GROUPS = [
     ("GROUP_TITLE_OPTIONS", TITLE, 3, False),
     ("GROUP_TITLE_TUTORIAL", TITLE, 5, False),
     ("GROUP_TITLE_DIFFICULTY", TITLE, 7, False),
+    ("GROUP_TITLE_CHARACTER", TITLE, 15, False),   # quads 2 / 3: the Vergil / Dante bars for choosing a character
     ("GROUP_MISSION_ARROWS", MISSION, 2, True),
     ("GROUP_MISSION_ROWS", MISSION, 4, True),
     ("GROUP_MISSION_LABELS", MISSION, 6, True),
@@ -656,14 +657,15 @@ def main():
     # s, under them; orbs and style over; damage and items under), the overall average's four, the bonus by overall rank
     # S..D, and the boss bonus with its flag (the mission row's first byte).
     lines.append("typedef struct { int row[5][4]; float average[4]; int bonus[5], boss_bonus; } ResultGrade;")
-    grade = lambda m, d: RESULT_GRADES + m * 0x298 + d * 0x84
+    grade = lambda m, d, v=0: RESULT_GRADES + m * 0x298 + d * 0x84 + v * 0x3910   # v: Vergil's (FUN_003620d0, 0x1d0d741 == 3)
     import struct as _s
     fbits = lambda a: _s.unpack("<f", _s.pack("<I", elf.word(a)))[0]
     sword = lambda a: elf.word(a) - (1 << 32) if elf.word(a) >= 1 << 31 else elf.word(a)
     cells = []
-    for m in range(1, 21):
+    for v in range(2):
+     for m in range(1, 21):
         for d in range(5):
-            g = grade(m, d)
+            g = grade(m, d, v)
             rows = ",".join("{" + ",".join(str(sword(g + 0x10 + 16 * r + 4 * k)) for k in range(4)) + "}" for r in range(5))
             avg = ",".join(f"{fbits(g + 0x60 + 4 * k):.4f}f" for k in range(4))
             bonus = ",".join(str(sword(g + 0x70 + 4 * k)) for k in range(5))
@@ -677,8 +679,8 @@ def main():
     lines.append("static const unsigned char digest_need[66] = {" + ",".join(str(elf.word(0x5e5510 + 2 * k & ~3) >> (8 * ((2 * k) & 3)) & 0xFF) for k in range(66)) + "};")
     lines.append("static const unsigned short digest_demo[66] = {" + ",".join(str(elf.word(0x5e5400 + 4 * k)) for k in range(66)) + "};")
     lines.append("static const char *const digest_title[66] = {" + ",".join('"%s"' % titles.get(20000 + k, "").replace('"', "'") for k in range(66)) + "};")
-    lines.append("static const ResultGrade result_grades[20][5] = {" + ",".join(
-        "{" + ",".join(cells[m * 5:m * 5 + 5]) + "}" for m in range(20)) + "};")
+    lines.append("static const ResultGrade result_grades[2][20][5] = {" + ",".join("{" + ",".join(
+        "{" + ",".join(cells[v * 100 + m * 5:v * 100 + m * 5 + 5]) + "}" for m in range(20)) + "}" for v in range(2)) + "};   /* [Vergil][mission][difficulty] */")
     lines.append("static const unsigned char result_boss_flag[20] = {" + ",".join(str(elf.byte(grade(m, 0))) for m in range(1, 21)) + "};")
     lines.append("static const float result_digit_uv[10][2] = {" + ",".join(
         f"{{{fbits(RESULT_DIGIT_UV + 8 * k):.5f}f,{fbits(RESULT_DIGIT_UV + 8 * k + 4):.5f}f}}" for k in range(10)) + "};")

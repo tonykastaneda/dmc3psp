@@ -216,6 +216,10 @@ static AnimState partner_anim;
 static Pose partner_pose;
 static PlayerInput partner_input;   /* Dante's input a frame back */
 static VergilPlayer partner_vp;     /* his own moveset (CPlVergil, vergil_player.c) */
+/* Vergil mode (the session's character 3, 0x1d0d741): the player is Vergil, on CPlVergil's moveset (vergil_player.c),
+ * his motions (anim_vergil) and his model (vergil_boss_draw_partner). */
+static int vergil_mode;
+static VergilPlayer main_vp;
 static Combat combat;
 
 /* Rebellion is drawn in Dante's right hand (data bone 9: the -X side, which
@@ -1910,7 +1914,9 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuDisable(GU_LIGHTING);
         sceGuColor(0xff282830u);
     }
-    if (player->devil && player->melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player->melee_weapon)) {
+    if (vergil_mode) {
+        /* Vergil mode: his model, after the enemies (below) */
+    } else if (player->devil && player->melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player->melee_weapon)) {
         const DevilModel *m = &dmc3_devils[player->melee_weapon];
         const DevilRuntime *r = devil_ready(player->melee_weapon);
         if (player_near) player_near = near_clip_prepare(r->vertices, m->vertex_count);
@@ -1958,7 +1964,7 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
     }
     }
     bound_texture = -1;
-    if (player->doppelganger && !player->devil) {
+    if (player->doppelganger && !player->devil && !vergil_mode) {
         /* His shadow: the same skinned body half a second behind him, dark and see-through.
          * It costs no CPU; it doesn't play its own delayed moves as the real one does. */
         ScePspFVector3 at = {doppel_trail[doppel_head][0], doppel_trail[doppel_head][1], doppel_trail[doppel_head][2]};
@@ -1980,13 +1986,19 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuColor(0xffffffffu);
         sceGumPopMatrix();
     }
-    draw_weapons(player);
+    if (!vergil_mode) draw_weapons(player);
     bound_texture = -1;
     if (player->quicksilver) {
         sceGuEnable(GU_LIGHTING);
         sceGuColor(0xffffffffu);
     } else {
         enemy_draw();
+    }
+    if (vergil_mode && !vergil_player_hidden(&main_vp)) {
+        VergilSwordPlace sword;
+        vergil_player_sword(&main_vp, &sword);
+        vergil_boss_draw_partner((const float (*)[3][3])pose.world_rot, (const float (*)[3])pose.world_pos,
+                                 player->x, player->y, player->z, player->yaw + MODEL_YAW_OFFSET, &sword);
     }
     if (partner_on && !vergil_player_hidden(&partner_vp)) {
         VergilSwordPlace sword;
@@ -2929,6 +2941,7 @@ static int cmp_debug_at = -1;   /* "debugat N" */
 static int cmp_all_cleared = -1;   /* "allcleared R" */
 static int cmp_boot_notice;   /* "bootnotice 1" */
 static int cmp_costume = -1;   /* "costume C" */
+static int cmp_character = -1;   /* "character 3" */
 static void costume_wear(int character, int costume);
 static int cmp_gold_orbs = -2;   /* "goldorb N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
@@ -3156,6 +3169,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
         else if (strncmp(line, "goldorb ", 8) == 0) cmp_gold_orbs = atoi(line + 8);   /* tests: Gold Orb mode with N Gold Orbs (-1 Yellow) */
+        else if (strncmp(line, "character ", 10) == 0) cmp_character = atoi(line + 10);   /* tests: 3 Vergil mode */
         else if (strncmp(line, "costume ", 8) == 0) cmp_costume = atoi(line + 8);   /* tests: the costume (0x1d0d7c6) */
         else if (strncmp(line, "bootnotice ", 11) == 0) cmp_boot_notice = atoi(line + 11);   /* tests: the boot's notice and Dolby */
         else if (strncmp(line, "devilgauge ", 11) == 0) { extern float enemy_devil_test; enemy_devil_test = (float)atof(line + 11); }   /* tests: every gauge set to N at a spawn */
@@ -5157,7 +5171,8 @@ static int room_entrance_waiting(void) {
     return 0;
 }
 /* "nodemo": a test skips the cutscenes (cmp_no_demo) */
-static void queue_demo(int id) { if (!cmp_no_demo && demo_queue_len < 8) demo_queue[demo_queue_len++] = id; }
+/* Vergil mode plays none of the story's scenes but 220 and 329 (FUN_0020be20: op 5 skipped for character 3; FUN_0020a210). */
+static void queue_demo(int id) { if (!cmp_no_demo && demo_queue_len < 8 && (!vergil_mode || id == 220 || id == 329)) demo_queue[demo_queue_len++] = id; }
 
 /* Demo Digest's list (menu.c), played one at a time through the queue (then 3), a movie (318 on: the demo record's
  * 0xffff, MDATA2.AFS entry id - 318) played as it comes up. */
@@ -5276,7 +5291,7 @@ static void sync_mission_unlocks(void) {
         for (k = 0; k < MODE_COUNT; ++k) for (m = 0; m < 20; ++m) {
             ranks[k][m] = (signed char)savegame_best_rank(m + 1, k);   /* a clear from before saves kept ranks: none */
         }
-        menu_set_ranking(ranks, sm_cleared(), campaign_progression ? savegame.unlock[0] : 0xffffffffu, savegame.character != 0);
+        menu_set_ranking(ranks, sm_cleared(), campaign_progression ? savegame.unlock[0] : 0xffffffffu, mission_choice.character == 3);
     }
     menu_set_mission_masks(masks, open);
 }
@@ -5324,6 +5339,7 @@ static int load_hook(MenuChoice *c) {
     if (campaign_progression && !(savegame_available_missions(c->difficulty) & (1u << (c->mission - 1)))) c->mission = 1;
     c->turbo = savegame.turbo;
     c->costume = savegame.costume;
+    c->character = savegame.character == 3 ? 3 : 0;
     bp_set_best(savegame.bp_best);
     menu_gold_orb = savegame.gold_orb;
     sync_mission_unlocks();
@@ -5333,6 +5349,7 @@ static int new_hook(MenuChoice *c) {
     int i;
     savegame_clear();
     savegame.gold_orb = (unsigned char)(c->gold_orb != 0);   /* New Game's orb mode (0x1d0d740) */
+    savegame.character = (unsigned char)(c->character == 3 ? 3 : 0);   /* New Game's character (0x1d0d741) */
     if (focus_cmp && cmp_all_cleared >= 0) {   /* tests: "allcleared R" on Normal and Hard, for the menus */
         int m;
         for (m = 1; m <= SAVEGAME_STORY_MISSIONS; ++m) { savegame_record_clear(m, 1, 0); savegame_record_rank(m, 1, cmp_all_cleared); savegame_record_rank(m, 2, (m * 7) % 6); }
@@ -5352,7 +5369,10 @@ static int new_hook(MenuChoice *c) {
 
 /* The session's costume on the player (FUN_00203640's pack, the Super costumes' Devil Trigger, the results' picture). */
 static void costume_wear(int character, int costume) {
-    costume_use_pack(costume_pack(character, costume));
+    vergil_mode = character == 3;
+    result_vergil = vergil_mode;
+    if (vergil_mode) vergil_player_reset(&main_vp);
+    costume_use_pack(vergil_mode ? 0 : costume_pack(character, costume));   /* Vergil mode draws his own model */
     player_costume = costume;
     player_character = character;
     menu_result_pack = costume_pack(character, costume);
@@ -5370,8 +5390,9 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
         return;
     }
     if (cmp_costume >= 0) ((MenuChoice *)choice)->costume = cmp_costume;
+    if (cmp_character >= 0) ((MenuChoice *)choice)->character = cmp_character;
     savegame.costume = (unsigned char)choice->costume;
-    costume_wear(0, choice->costume);
+    costume_wear(choice->character == 3 ? 3 : 0, choice->costume);
     gameover_reset();
     result_mission_start();   /* the results' counters from zero */
     holy_water_clock = 0.0f; holy_water_fx = 0;
@@ -6332,7 +6353,12 @@ int main(int argc, char *argv[]) {
             /* Devil Trigger runs him 1.1x as fast (HD Collection traces). */
             PROF_MARK();
             { int k; for (k = 0; k < cmp_dact_count; ++k) if (cmp_dact[k][0] == frames) combat_force_action(&combat, cmp_dact[k][1]); }
-            if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */
+            if (vergil_mode) {   /* Vergil mode: CPlVergil's commands and actions on the player (the teleport's ring about himself) */
+                float self_at[4] = {player.x, player.y, player.z, player.yaw};
+                { int k; for (k = 0; k < cmp_vpact_count; ++k) if (cmp_vpact[k][0] == frames) vergil_player_force(&main_vp, &player, cmp_vpact[k][1]); }
+                if (!credits_fight_frozen()) vergil_player_update(&main_vp, &player, &input, self_at, &pose, player.devil ? dt * 1.1f : dt);
+                player.gun_stance = 0;
+            } else if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */
             style_update(dt * 60.0f);   /* the style meter's drain and repeat windows (style.c) */
             hud_update(dt * 60.0f);     /* its display: the rank's motion, flash and fade (hud.c) */
             if (cmp_style_at && frames >= cmp_style_at && frames < cmp_style_at + 2) style_test_set(cmp_style_rank);
@@ -6620,7 +6646,9 @@ int main(int argc, char *argv[]) {
         skin_start = sceKernelGetSystemTimeLow();
         if (motions_loaded > 0) {
             anim_battle_weapon = dummy_ready && enemy_alive_count() > 0 ? player.melee_weapon : -1;
+            anim_vergil = vergil_mode;   /* Vergil mode: his own motions for the base moves */
             anim_update(&anim, &player, dt);
+            anim_vergil = 0;
             {   /* Footsteps of his walk and run (their motions' 0x33 events, gen_sfx.py) on the floor's material. */
                 static int loco_m = -1;
                 static float loco_f;
@@ -6643,7 +6671,8 @@ int main(int argc, char *argv[]) {
                 player.x += c * anim.idle_root_step[0] + s * anim.idle_root_step[1];
                 player.z += -s * anim.idle_root_step[0] + c * anim.idle_root_step[1];
             }
-            anim_pose(&anim, &player, &combat, &pose, time);
+            if (vergil_mode) vergil_player_pose(&main_vp, &anim, &player, &pose, time);
+            else anim_pose(&anim, &player, &combat, &pose, time);
             combat_set_bones((const float (*)[3])pose.world_pos, (const float (*)[3][3])pose.world_rot, 32);   /* his attack caps */
         } else {
             pose_procedural(&pose, &player, time);
@@ -6701,7 +6730,10 @@ int main(int argc, char *argv[]) {
         } else {
             skin_model(&pose);
         }
-        if (cmp_costume >= 0 && player_costume != cmp_costume) { costume_wear(0, cmp_costume); coat_reset(); }   /* tests: "costume C" */
+        if ((cmp_costume >= 0 && player_costume != cmp_costume) || (cmp_character == 3 && !vergil_mode)) {   /* tests: "costume C", "character 3" */
+            costume_wear(cmp_character == 3 ? 3 : 0, cmp_costume >= 0 ? cmp_costume : 0);
+            coat_reset();
+        }
         coat_update(&pose, &player, dt);
         {
             float chest[3] = {player.x, player.y + 110.0f, player.z};

@@ -326,7 +326,7 @@ static void fade_overlay(float amount) {
     sceGuEnable(GU_TEXTURE_2D);
 }
 
-typedef enum { SCREEN_TITLE, SCREEN_ORB_MODE, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_DONE } Screen;
+typedef enum { SCREEN_TITLE, SCREEN_ORB_MODE, SCREEN_CHARACTER, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_DONE } Screen;
 ShopState *menu_shop;   /* the briefing's Customize: set by main */
 /* The menus' sounds, as the game's menu code plays them from the system bank (00415290): 2 as the cursor moves, 3
  * on a choice, 4 going back. */
@@ -361,6 +361,14 @@ static void draw_orb_mode(int gold) {
                lit ? BRIGHT : DIM);
         x += w + gap * UNIT;
     }
+}
+
+/* New Game's character (the title's chunk 15, quads 3 Dante and 2 Vergil, 0x1d0d741), once Vergil is open (unlock bit 12
+ * [inferred]). */
+static void draw_character(int vergil) {
+    draw_image(IMG_TITLE);
+    draw_quad(GROUP_TITLE_CHARACTER, 3, vergil ? DIM : BRIGHT);
+    draw_quad(GROUP_TITLE_CHARACTER, 2, vergil ? BRIGHT : DIM);
 }
 
 static void draw_title(int cursor) {
@@ -894,13 +902,32 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 break;
             case SCREEN_ORB_MODE:
                 if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) c->gold_orb = !c->gold_orb;
+                if ((pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) && (ranking_unlocks >> 12 & 1)) {   /* Vergil open: his choice next */
+                    c->character = 0;
+                    next = SCREEN_CHARACTER;
+                    leaving = 1;
+                    break;
+                }
                 if (pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
+                    c->character = 0;
                     if (menu_new_hook) menu_new_hook(c);   /* a new save, in the mode chosen */
                     row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
                     next = SCREEN_MISSIONS;
                     leaving = 1;
                 }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_TITLE; leaving = 1; }
+                break;
+            case SCREEN_CHARACTER:
+                if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) c->character = c->character == 3 ? 0 : 3;
+                if (pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
+                    if (menu_new_hook) menu_new_hook(c);
+                    c->costume = 0;
+                    costume_sync(c);
+                    row = c->difficulty >= 0 && c->difficulty < MENU_MODES ? c->difficulty : 1;
+                    next = SCREEN_MISSIONS;
+                    leaving = 1;
+                }
+                if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_ORB_MODE; leaving = 1; }
                 break;
             case SCREEN_MISSIONS:
                 {
@@ -961,6 +988,7 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
         switch (screen) {
         case SCREEN_TITLE: draw_title(title_cursor); break;
         case SCREEN_ORB_MODE: draw_orb_mode(c->gold_orb); break;
+        case SCREEN_CHARACTER: draw_character(c->character == 3); break;
         case SCREEN_MISSIONS: draw_missions(c, row); break;
         case SCREEN_BRIEFING: draw_briefing(c, briefing_cursor); break;
         default: break;

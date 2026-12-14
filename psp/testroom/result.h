@@ -36,4 +36,6 @@ typedef struct ResultSheet {
 } ResultSheet;
 void result_grade(int mission, int difficulty, ResultSheet *out);
 
+extern int result_vergil;   /* Vergil mode: his grading table */
+
 #endif

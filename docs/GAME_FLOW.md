@@ -77,6 +77,19 @@ down (`FUN_0021eae0`, by its caller's kind: 0 Devil Trigger, 2 Quicksilver and D
 Devil Trigger, his 7 for both; Vergil's 2 for both, his 4 for all. Stills `analysis/testroom/cos_sheet.png`,
 `cs_models.png`.
 
+## Vergil mode
+
+With Vergil open (unlock bit 12 [inferred]) New Game asks for the character after the orb mode (the title's chunk 15,
+quads 3 Dante and 2 Vergil), kept as 0x1d0d741 = 3 and in the save. In his mode the game makes the player with
+`FUN_00204210(3)` (`FUN_0023c2c0` / `00239b60`: `CPlNewVergil`, vtable 0x615e70), plays none of the story's scenes
+(`FUN_0020be20`: an event's op 5 skipped for character 3) but 220 and 329 (`FUN_0020a210`), grades by his own table
+(0x599730 + 0x3910, `FUN_003620d0` / `002311c0`) and shows his costumes (Mission Select's second row set,
+"Costumes" above). The port: the player runs on Vergil's moveset (`vergil_player.c`, the Mission 19 partner's
+`CPlVergil` commands and actions on the pad: the Yamato combos, R1 moves, the air slash, the teleport, Devil Trigger,
+the taunt), his motions (`anim_vergil`) and his model (`vergil_boss_draw_partner`: body, coat, scabbard, Yamato);
+scenes but 220 / 329 aren't queued; the results grade by his table. Stills `analysis/testroom/vflow_sheet.png`,
+`vflow_sheet2.png`, `vm_sheet.png`.
+
 ## Demo Digest
 
 Mission Select's row 7 opens `CUIDDemoDigest` (vtable 0x6164f0; made by `FUN_00540ea0`, its art id 0x139c: GDATA 3225 in

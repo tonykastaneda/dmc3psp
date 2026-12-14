@@ -37,6 +37,13 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   triggers aren't wired; Heaven or Hell's kill on the bosses' pistol hits goes through the same blow (their own
   handlers aren't each read); a death's bonus to the others' gauges is taken to come at the death (the call into
   FUN_0032bc90 isn't traced).
+- **Vergil mode** (`main.c` vergil_mode; GAME_FLOW.md "Vergil mode"): the choice, the skipped scenes, his grading and
+  pictures are the game's. Stand-in: his moveset is the Mission 19 partner's (`CPlVergil`, 8 KB) rather than the SE's
+  playable `CPlNewVergil` (0x525870-0x540000, about 100 KB: Beowulf and Force Edge, Dark Slayer's tricks, Rapid Slash,
+  Judgement Cut and the rest aren't ported); the teleport's ring is about himself; his model is pl001 (the partner's),
+  so his costumes' packs (8-10, exported) aren't worn; the shop, the HUD's weapons and the results' picture are
+  Dante's; his missions' progress is shared with Dante's; his reactions to blows aren't played; a Vergil boss fight
+  hides him (the boss's buffers are the same).
 - **Costumes** (`main.c` costume_use_pack, `coat.c` coat_use; GAME_FLOW.md "Costumes"): each costume's own body,
   textures, coat and cloth from its pack, the select, the pictures, the unlocks and the Super costumes' Devil Trigger.
   Left as the port's: the motions and bones are Dante's own (each pack's body is skinned against its own rest pose);

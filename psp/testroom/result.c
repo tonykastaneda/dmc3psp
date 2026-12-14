@@ -62,6 +62,7 @@ static int row_rank(int row, int value, const int t[4]) {
     return 0;
 }
 
+int result_vergil;   /* Vergil mode (main.c) */
 void result_grade(int mission, int difficulty, ResultSheet *out) {
     const ResultGrade *g;
     float average = 0.0f;
@@ -69,7 +70,7 @@ void result_grade(int mission, int difficulty, ResultSheet *out) {
     memset(out, 0, sizeof *out);
     if (mission < 1 || mission > 20) mission = 1;
     if (difficulty < 0 || difficulty > 4) difficulty = 0;
-    g = &result_grades[mission - 1][difficulty];
+    g = &result_grades[result_vergil != 0][mission - 1][difficulty];   /* Vergil mode: his table (+0x3910) */
     out->value[RESULT_TIME] = clock_value(result_stats.frames);
     out->value[RESULT_ORBS] = result_stats.orbs;
     out->value[RESULT_STYLE] = result_stats.style_weight != 0.0f ? (int)(result_stats.style_sum / result_stats.style_weight * 100.0f) : 0;

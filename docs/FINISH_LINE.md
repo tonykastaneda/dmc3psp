@@ -110,6 +110,9 @@ Whole features of the game the port never started.
   pictures, each costume's pack (COSTUME_<pack>.BIN: body, textures, coat, cloth) on Dante, the results' picture by
   pack, the unlock bits 14-23, the Super costumes' Devil Trigger that doesn't run down (FUN_0021eae0).
 - [ ] 8. Vergil as a playable character (Vergil mode): selectable, with his missions' flow, styles, weapons and shop.
+  In so far (GAME_FLOW.md "Vergil mode"): New Game's choice, the scenes skipped as his mode does, his grading table,
+  his Mission Select pictures, the player on the partner's CPlVergil moveset and model. Left: CPlNewVergil's own
+  moveset (Beowulf, Force Edge, Dark Slayer), his packs worn, his shop (StandIns.md).
 - [ ] 9. Smaller ones: the cutscene cloth's wind (PortJobs.md's last box); the Queen's charge ending on the wall's
   0x30000 flag; GERYON_SPEC.md and geryon_boss.c's missile record kind (2, not 0); the File page's entries' own pages.
 
