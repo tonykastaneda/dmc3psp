@@ -212,3 +212,4 @@ only Python.
 | `vanguard_motions.h` | DP_VANGUARD_MOTIONS.BIN, 1.1 MB | the enemy lineup and Mission 2: identical stills |
 | `vanguard_fx_runtime.h` | DP_VANGUARD_FX.BIN, 80 KB | the enemy lineup and Mission 2: identical stills |
 | `rooms_runtime.h` | DP_ROOMS.BIN, 350 KB | the street, Mission 13 and the chessboard: identical stills |
+| `camera_runtime.h` | DP_CAMERA.BIN, 267 KB | the street, Mission 13 and the chessboard: identical stills |
