@@ -133,6 +133,9 @@ readout), and the test report's lines. Tests now run the real-time parts (the en
 cutscenes) on a fixed clock (`game_clock.h`) so a build's speed in the emulator doesn't move them. One limit remains:
 Mission 2's enemies can arrive a few frames apart between builds that change its loading (the sound pack does), so
 there the check is the report (sounds played, none missing) and the pack's byte-for-byte match with psp-gcc.
+A mission whose start runs an event (Mission 5's) can also start its enemies a few frames apart between builds (the
+AI's first random draw comes at a different frame: its timing follows the sound threads). For the enemies' own data the
+check is the street with every kind lined up (`lineup 1`), which is identical.
 
 How a header moves out: `tools/header2bin.py` reads it (its typedefs, #defines and tables; the types from every
 header in the folder), lays the tables out as psp-gcc would and writes `DP_<NAME>.BIN` (the data, with a list of the
@@ -195,3 +198,4 @@ only Python.
 | `map_runtime.h` | DP_MAP.BIN, 13 KB | the menus and the pause menu: identical stills |
 | `enemy_ai_runtime.h` | DP_ENEMY_AI.BIN, 35 KB | Missions 2 and 5: identical stills |
 | `enemy_shadow_runtime.h` | DP_ENEMY_SHADOW.BIN, 60 KB | Missions 2 and 5: identical stills |
+| `enemy_runtime.h` | DP_ENEMY.BIN, 3.0 MB | the street with every enemy kind spawned (lineup): identical stills; Mission 2 identical; Mission 5's start runs apart between builds (see above) |
