@@ -179,3 +179,4 @@ only Python.
 | `mission13_runtime.h` | DP_MISSION13.BIN, 400 KB | Missions 8 and 13: identical stills |
 | `menu_runtime.h` | DP_MENU.BIN, 24 KB | the title, Mission Select, the Gallery and the pause menu's File: identical stills |
 | `gallery_runtime.h` | DP_GALLERY.BIN, under 1 KB | the Gallery's list and a picture: identical stills |
+| `file_runtime.h` | DP_FILE.BIN, 18 KB | the pause menu's File section and an entry's page: identical stills |
