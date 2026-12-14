@@ -217,3 +217,4 @@ only Python.
 | `set_models_runtime.h` | DP_SET_MODELS.BIN, 705 KB | identical stills |
 | `blocks_runtime.h` | DP_BLOCKS.BIN, 30 KB | identical stills; the data byte-checked |
 | `hourglass_runtime.h` | DP_HOURGLASS.BIN, 30 KB | identical stills; the data byte-checked |
+| `crystal_runtime.h` | DP_CRYSTAL.BIN, under 1 KB | identical stills (Mission 13); the data byte-checked |
