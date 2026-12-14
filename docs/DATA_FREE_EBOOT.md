@@ -116,6 +116,12 @@ Boot is MEMORY.TXT's `boot_ms` on PPSSPP 2.0 (the street, `ppsspp_scene.py --str
 
 ## Progress
 
+How each move is tested: stills of the scenes it touches against a build without it (identical below the CPU / GE
+readout), and the test report's lines. Tests now run the real-time parts (the enemies' animation, the HUD's fades, the
+cutscenes) on a fixed clock (`game_clock.h`) so a build's speed in the emulator doesn't move them. One limit remains:
+Mission 2's enemies can arrive a few frames apart between builds that change its loading (the sound pack does), so
+there the check is the report (sounds played, none missing) and the pack's byte-for-byte match with psp-gcc.
+
 How a header moves out: `tools/header2bin.py` reads it (its typedefs, #defines and tables; the types from every
 header in the folder), lays the tables out as psp-gcc would and writes `DP_<NAME>.BIN` (the data, with a list of the
 words that are pointers into it), a stub header with no data (the typedefs, the counts, and each table as a pointer)
@@ -144,3 +150,4 @@ only Python.
 | `trail_runtime.h` | DP_TRAIL.BIN, 4 KB | Rebellion's combo in the street: the sword trail's stills identical with and without the pack |
 | `dante_shadow_runtime.h` | DP_DANTE_SHADOW.BIN, 6 KB | the street and Mission 2: identical stills (his shadow drawn) |
 | `dante_caps_runtime.h` | DP_DANTE_CAPS.BIN, 12 KB | Rebellion's combo and Mission 2: identical stills with and without the pack |
+| `sfx_runtime.h` | DP_SFX.BIN, 29 KB | Mission 2: enemy and Dante sounds play, none missing; the pack matches psp-gcc's layout byte for byte (the scene's enemies arrive a few frames apart between builds, see above) |

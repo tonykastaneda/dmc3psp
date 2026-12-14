@@ -7,6 +7,10 @@
 #include "options.h"
 #include "motion.h"
 #include "sfx_runtime.h"
+#ifndef DP_COUNT_sfx_enemy_events   /* compiled in (not a pack): the arrays' own lengths */
+#define DP_COUNT_sfx_enemy_events (sizeof sfx_enemy_events / sizeof *sfx_enemy_events)
+#define DP_COUNT_sfx_enemy_clips (sizeof sfx_enemy_clips / sizeof *sfx_enemy_clips)
+#endif
 
 #include <malloc.h>
 #include <math.h>
@@ -346,13 +350,13 @@ void sfx_enemy(int bank, int id) {
 }
 
 static void enemy_events_between(unsigned key, float from, float to) {
-    unsigned lo = 0, hi = sizeof sfx_enemy_events / sizeof *sfx_enemy_events;
+    unsigned lo = 0, hi = DP_COUNT_sfx_enemy_events;
     while (lo < hi) {
         unsigned mid = lo + (hi - lo) / 2;
         if (sfx_enemy_events[mid].key < key) lo = mid + 1;
         else hi = mid;
     }
-    for (; lo < sizeof sfx_enemy_events / sizeof *sfx_enemy_events; ++lo) {
+    for (; lo < DP_COUNT_sfx_enemy_events; ++lo) {
         const SfxEnemyEvent *ev = &sfx_enemy_events[lo];
         if (ev->key != key || ev->frame > to) break;
         if (ev->frame > from) sfx_enemy(ev->bank, ev->id);
@@ -365,7 +369,7 @@ void sfx_enemy_motion(int track, int motion, float from, float to) {
 }
 
 void sfx_enemy_clip(const Motion *clip, float from, float to) {
-    unsigned lo = 0, hi = sizeof sfx_enemy_clips / sizeof *sfx_enemy_clips;
+    unsigned lo = 0, hi = DP_COUNT_sfx_enemy_clips;
     if (!ready || !clip) return;
     while (lo < hi) {
         unsigned mid = lo + (hi - lo) / 2;

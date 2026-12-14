@@ -9,6 +9,10 @@
 #include "shadow.h"
 #include "coat.h"
 #include "dante_shadow_runtime.h"
+#ifndef DP_COUNT_dante_hull_points   /* compiled in (not a pack): the arrays' own lengths */
+#define DP_COUNT_dante_hull_points (sizeof dante_hull_points / sizeof dante_hull_points[0])
+#define DP_COUNT_dante_hull_tris (sizeof dante_hull_tris / sizeof dante_hull_tris[0])
+#endif
 
 typedef struct { unsigned int color; float x, y, z; } HullVertex;
 

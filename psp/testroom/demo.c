@@ -3,6 +3,7 @@
  * eye = channels 6-8 + 0-2, target = 9-11 + 0-2, field of view = 12), the cast (each model slot's MOD, its motion
  * clips as raw MOT, its CnsPos parent bone) and their textures; DSTG_nnn.BIN the demo's stage built as a room.
  * The demo's demo_clock runs at 60 frames a second. Not yet: hide tracks, effects, messages, fades and sound. */
+#include "game_clock.h"
 #include "demo.h"
 #include "options.h"
 #include "demo_cloth.h"
@@ -534,7 +535,7 @@ static void demo_effects(float dt) {
 
 int demo_update(float dt, FollowCamera *camera) {
     const DemoCamera *cams, *c;
-    unsigned int f, now = sceKernelGetSystemTimeLow();
+    unsigned int f, now = game_clock_us();
     if (!playing) return 0;
     /* Cutscenes always run at normal speed: their clock is the PSP's real time (60 demo frames a second), not the
      * game's dt (Turbo scales that; tests fix it), at most a 15th of a second a frame. */

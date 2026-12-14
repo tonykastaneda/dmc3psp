@@ -1,3 +1,4 @@
+#include "game_clock.h"
 #include "unlocks.h"
 #include "enemy.h"
 #include "menu.h"
@@ -3484,7 +3485,7 @@ void enemy_draw(void) {
     if (ai_only) return;
     /* Real time: the speed setting and pauses change how far the motions move, not how often
      * the PSP can afford to pose them. */
-    unsigned int now = sceKernelGetSystemTimeLow();
+    unsigned int now = game_clock_us();   /* the PSP's clock (a test's fixed one: game_clock.h) */
     float elapsed = (float)(now - anim_last_time) / 1000000.0f;
     anim_last_time = now;
     for (i = 0; i < ENEMY_MAX; ++i) {

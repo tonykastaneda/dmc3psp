@@ -48,6 +48,9 @@ int testroom_frame;
 #include "vergil_boss.h"
 #include "new_vergil.h"
 #include "dpack.h"
+#include "game_clock.h"
+int game_clock_fixed;
+unsigned int game_clock_us_now;
 #include "geryon_boss.h"
 #include "mission12.h"
 #include "mission15.h"
@@ -5839,6 +5842,7 @@ int main(int argc, char *argv[]) {
                 dt = (float)(frame_start - last_time) / 1000000.0f;
                 if (dt > 1.0f / 15.0f) dt = 1.0f / 15.0f;
             }
+            if (!cmp_realdt) { game_clock_fixed = 1; game_clock_us_now += (unsigned int)(dt * 1000000.0f); }   /* game_clock.h */
             cmp_px = player.x; cmp_pz = player.z; cmp_cam_yaw = camera.yaw;
             focus_pad(frames, &input);
         } else if (autotest) {

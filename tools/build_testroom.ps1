@@ -431,7 +431,7 @@ if ($Regenerate -or -not (Test-Path -LiteralPath $ChessHeader) -or
 }
 # The data packs (docs/DATA_FREE_EBOOT.md): each listed header's tables go to DP_<NAME>.BIN beside the EBOOT, and the
 # code sees a stub with no data (tools/header2bin.py, checked against psp-gcc's own layout here).
-$DataPacks = @("unlock_runtime", "music_runtime", "model_runtime", "coat_runtime", "rebellion_runtime", "cerberus_runtime", "agni_runtime", "nevan_runtime", "beowulf_runtime", "ebony_runtime", "ivory_runtime", "shotgun_runtime", "artemis_runtime", "spiral_runtime", "kalina_runtime", "trail_runtime", "dante_shadow_runtime", "dante_caps_runtime")
+$DataPacks = @("unlock_runtime", "music_runtime", "model_runtime", "coat_runtime", "rebellion_runtime", "cerberus_runtime", "agni_runtime", "nevan_runtime", "beowulf_runtime", "ebony_runtime", "ivory_runtime", "shotgun_runtime", "artemis_runtime", "spiral_runtime", "kalina_runtime", "trail_runtime", "dante_shadow_runtime", "dante_caps_runtime", "sfx_runtime")
 $GeneratedStub = Join-Path $Build "generated_stub"
 New-Item -ItemType Directory -Force -Path $GeneratedStub | Out-Null
 Get-ChildItem -LiteralPath $GeneratedStub -File | Where-Object {   # a stub not on the list would shadow its header

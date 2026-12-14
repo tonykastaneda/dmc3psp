@@ -1,3 +1,4 @@
+#include "game_clock.h"
 #include "hud.h"
 #include "menu.h"
 #include <string.h>
@@ -357,7 +358,7 @@ void hud_draw(const Player *player) {
     static float melee_time, gun_time;
     static DamageTrail trail = {1,1,0};
     static unsigned int last_us;
-    unsigned int now = sceKernelGetSystemTimeLow();
+    unsigned int now = game_clock_us();
     float dt = (float)(now - last_us) / 1000000.0f, health = fraction(player->health, player->health_max), width = BAR_WIDTH * player->health_max / PLAYER_HEALTH_MAX, tail;
     last_us = now;
     if (dt > 0.1f) dt = 0.1f;
@@ -435,7 +436,7 @@ void hud_draw_boss(const char *name, float health, float maximum) {
     static char last_name[64];
     static DamageTrail trail;
     static unsigned int last_us;
-    unsigned int now=sceKernelGetSystemTimeLow();
+    unsigned int now=game_clock_us();
     float dt=(float)(now-last_us)/1000000.0f, hp=fraction(health,maximum), tail;
     last_us=now;
     if(!name || health<=0 || maximum<=0) { last_name[0]=0; return; }
