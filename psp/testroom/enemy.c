@@ -1288,12 +1288,16 @@ static int se_motion_map[SE_MOTIONS];
 #define AN_MOTION_IDS 312   /* the Arachne's script motion ids, g * 100 + n */
 static int an_motion_map[AN_MOTION_IDS];
 static const ScriptBank *script_bank(void) {
-    static const ScriptBank knight = {cn_ops,cn_starts,14,cn_caps,8,cn_attacks,2,cn_motion_map,4};
-    static const ScriptBank agni = {ar_ops_0, ar_starts_0, AR_SCRIPTS, ar_caps, AR_CAPS, ar_attacks, 22, ar_motion_map, AR_SCRIPTS};
-    static const ScriptBank rudra = {ar_ops_1, ar_starts_1, AR_SCRIPTS, ar_caps, AR_CAPS, ar_attacks, 22, ar_motion_map, AR_SCRIPTS};
-    static const ScriptBank beowulf = {bw_ops, bw_starts, BW_SCRIPTS, bw_caps, BW_CAPS, bw_attacks, BW_ATTACKS, bw_motion_map, BW_MOTIONS};
-    static const ScriptBank soul = {se_ops, se_starts, SE_SCRIPTS, se_caps, SE_CAPS, se_attacks, SE_ATTACKS, se_motion_map, SE_MOTIONS};
-    static const ScriptBank arachne = {an_ops, an_starts, AN_SCRIPTS, an_caps, AN_CAPS, an_attacks, AN_ATTACKS, an_motion_map, AN_MOTION_IDS};
+    /* bound once: the scripts' tables are their packs' (DP_*.BIN) */
+    static ScriptBank knight, agni, rudra, beowulf, soul, arachne;
+    if (!knight.ops) {
+        knight = (ScriptBank){cn_ops,cn_starts,14,cn_caps,8,cn_attacks,2,cn_motion_map,4};
+        agni = (ScriptBank){ar_ops_0, ar_starts_0, AR_SCRIPTS, ar_caps, AR_CAPS, ar_attacks, 22, ar_motion_map, AR_SCRIPTS};
+        rudra = (ScriptBank){ar_ops_1, ar_starts_1, AR_SCRIPTS, ar_caps, AR_CAPS, ar_attacks, 22, ar_motion_map, AR_SCRIPTS};
+        beowulf = (ScriptBank){bw_ops, bw_starts, BW_SCRIPTS, bw_caps, BW_CAPS, bw_attacks, BW_ATTACKS, bw_motion_map, BW_MOTIONS};
+        soul = (ScriptBank){se_ops, se_starts, SE_SCRIPTS, se_caps, SE_CAPS, se_attacks, SE_ATTACKS, se_motion_map, SE_MOTIONS};
+        arachne = (ScriptBank){an_ops, an_starts, AN_SCRIPTS, an_caps, AN_CAPS, an_attacks, AN_ATTACKS, an_motion_map, AN_MOTION_IDS};
+    }
     return e->kind == ENEMY_KNIGHT ? &knight : e->kind == ENEMY_AGNI ? &agni : e->kind == ENEMY_RUDRA ? &rudra : e->kind == ENEMY_BEOWULF ? &beowulf :
            e->kind == ENEMY_SOUL ? &soul : e->kind == ENEMY_ARACHNE ? &arachne : 0;
 }
