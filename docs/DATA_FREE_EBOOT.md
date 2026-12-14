@@ -131,3 +131,4 @@ only Python.
 | `model_runtime.h` | DP_MODEL.BIN, 230 KB | the street: Dante drawn as before |
 | `coat_runtime.h` | DP_COAT.BIN, 36 KB | the street: the same frame, coat and all |
 | `rebellion_runtime.h` | DP_REBELLION.BIN, 16 KB | the street: Rebellion on his back |
+| `cerberus_runtime.h` | DP_CERBERUS.BIN, 29 KB | the street with Cerberus equipped: drawn |
