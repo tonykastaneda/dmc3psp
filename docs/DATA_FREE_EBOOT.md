@@ -156,3 +156,4 @@ only Python.
 | `boss_cerberus_scripts.h` | DP_BOSS_CERBERUS_SCRIPTS.BIN, 6 KB | Cerberus in his arena (Mission 3, start room 6, placed at 2500, 2200): identical stills at frames 260 and 500 with and without the pack |
 | `boss_cerberus_runtime.h` | DP_BOSS_CERBERUS.BIN, 595 KB | Cerberus in his arena: identical stills at frames 260 and 500 |
 | `boss_cerberus_motions.h` | DP_BOSS_CERBERUS_MOTIONS.BIN, 860 KB | Cerberus in his arena: identical stills at frames 260 and 500 |
+| `boss_arkham_attacks.h` | DP_BOSS_ARKHAM_ATTACKS.BIN, under 1 KB | Arkham's room (Mission 19, 421): identical stills; the boss's data byte-checked |
