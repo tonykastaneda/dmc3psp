@@ -130,3 +130,4 @@ only Python.
 | `music_runtime.h` | DP_MUSIC.BIN (2 KB) | Mission 2: the same room tracks with and without it (-1, 104: the report's new "music track" line) |
 | `model_runtime.h` | DP_MODEL.BIN, 230 KB | the street: Dante drawn as before |
 | `coat_runtime.h` | DP_COAT.BIN, 36 KB | the street: the same frame, coat and all |
+| `rebellion_runtime.h` | DP_REBELLION.BIN, 16 KB | the street: Rebellion on his back |
