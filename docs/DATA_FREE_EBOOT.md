@@ -139,3 +139,4 @@ only Python.
 | `ivory_runtime.h` | DP_IVORY.BIN, 26 KB | the street: Ivory drawn |
 | `shotgun_runtime.h` | DP_SHOTGUN.BIN, 32 KB | the street with the shotgun equipped: drawn |
 | `artemis_runtime.h` | DP_ARTEMIS.BIN, 34 KB | the street with Artemis equipped: drawn |
+| `spiral_runtime.h` | DP_SPIRAL.BIN, 32 KB | the street with Spiral equipped: the same pixels as without the pack |
