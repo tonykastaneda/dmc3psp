@@ -24,6 +24,7 @@ import re
 import struct
 from pathlib import Path
 
+ATTR = r"__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)"
 BASE = {"char": (1, "b"), "signed char": (1, "b"), "unsigned char": (1, "B"), "short": (2, "h"),
         "signed short": (2, "h"), "unsigned short": (2, "H"), "int": (4, "i"), "signed int": (4, "i"),
         "unsigned int": (4, "I"), "unsigned": (4, "I"), "long": (4, "i"), "unsigned long": (4, "I"),
@@ -47,6 +48,7 @@ def strip_comments(text):
 class Types:
     def __init__(self):
         self.named, self.consts, self.waiting = {}, {}, []
+        self.text, self.order, self.define_text = {}, [], {}   # for the verify prelude: each typedef's source, in order
 
     def resolve(self):
         """The structs whose fields' types are known now, until none more resolve."""
@@ -56,6 +58,8 @@ class Types:
             for name, body in self.waiting:
                 try:
                     self.named[name] = self.struct(body)
+                    self.text[name] = "typedef struct {%s} %s;" % (body, name)
+                    self.order.append(name)
                     progress = True
                 except (KeyError, NameError, SyntaxError, TypeError):
                     left.append((name, body))
@@ -71,24 +75,40 @@ class Types:
             return self.named[name]
         raise KeyError(f"type {spec!r}")
 
+    sizeof = None   # Pack sets it: sizeof(table) / sizeof(Type)
+
     def value(self, expr):
         expr = expr.strip()
+        if "sizeof" in expr:
+            def size(m):
+                name = m.group(1).strip()
+                if self.sizeof and name in self.sizeof:
+                    return str(self.sizeof[name])
+                return str(self.base(name).size)
+            expr = re.sub(r"sizeof\s*\(\s*([^()]+?)\s*\)", size, expr)
         e = re.sub(r"\b([0-9]+(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?)[fFuUlL]+\b", r"\1", expr)
         e = re.sub(r"\b(0[xX][0-9a-fA-F]+)[uUlL]+\b", r"\1", e)
         e = re.sub(r"\(\s*(?:unsigned|signed|int|short|char|float|long|const|\s)+\)", "", e)   # casts to numbers
         e = e.replace("&&", " and ").replace("||", " or ")
+        tern = re.match(r"^\s*\(?(.+?)\?(.+?):(.+?)\)?\s*$", e)
+        if tern:   # a ? b : c
+            e = f"(({tern.group(2)}) if ({tern.group(1)}) else ({tern.group(3)}))"
         e = re.sub(r"(?<![<>=!])!(?!=)", " not ", e)
         return eval(e, {"__builtins__": {}}, self.consts)
 
     def declarators(self, decl):
         """'const char *key, *motion' / 'float m[3][3]' -> (spec, [(name, ptr depth, dims)])."""
-        decl = re.sub(r"__attribute__\s*\(\(.*?\)\)", " ", decl).strip()
+        decl = re.sub(ATTR, " ", decl).strip()
         m = re.match(r"((?:(?:const|volatile|unsigned|signed|struct|enum)\s+)*[A-Za-z_]\w*(?:\s+(?:int|char|short|long))?)\s*(.*)$", decl, re.S)
         spec, rest = m.group(1), m.group(2)
         out = []
         for part in split_top(rest, ","):
             part = part.strip()
             if not part:
+                continue
+            pa = re.match(r"\(\s*\*+\s*(?:const\s+)?([A-Za-z_]\w*)\s*\)\s*\[", part)
+            if pa:   # (*name)[N]: one pointer to arrays
+                out.append((pa.group(1), 1, []))
                 continue
             depth = part.count("*")
             part = part.replace("*", " ").replace("const", " ").strip()
@@ -123,6 +143,7 @@ class Types:
         for m in re.finditer(r"#define\s+(\w+)\s+([^\n]+)", text):
             try:
                 self.consts[m.group(1)] = self.value(m.group(2))
+                self.define_text.setdefault(m.group(1), m.group(0))
             except Exception:
                 pass
         for m in re.finditer(r"typedef\s+enum\s*\w*\s*\{(.*?)\}\s*(\w+)\s*;", text, re.S):
@@ -137,6 +158,8 @@ class Types:
                     k, v = item, v + 1
                 self.consts[k.strip()] = v
             self.named[m.group(2)] = T("base", 4, 4, fmt="i")
+            self.text[m.group(2)] = m.group(0)
+            self.order.append(m.group(2))
         self.waiting += [(m.group(2), m.group(1)) for m in re.finditer(r"typedef\s+struct\s*\w*\s*\{(.*?)\}\s*(\w+)\s*;", text, re.S)]
         self.resolve()
         for m in re.finditer(r"typedef\s+([^{};()]+?)\s+(\w+)\s*;", text):
@@ -206,8 +229,11 @@ def c_string(lit):
 
 
 def parse_init(text):
-    """A C initializer as nested lists of token strings."""
+    """A C initializer as nested lists of token strings ([k] = v as a (k, v) tuple)."""
     text = text.strip()
+    m = re.match(r"^\[\s*([^\]]+?)\s*\]\s*=\s*(.*)$", text, re.S)
+    if m:
+        return (m.group(1), parse_init(m.group(2)))
     if not text.startswith("{"):
         return text
     inner = text[1:text.rindex("}")]
@@ -226,6 +252,15 @@ class Pack:
     def put(self, t, init, at):
         if t.kind == "array":
             items = init if isinstance(init, list) else None
+            if items is not None and any(isinstance(it, tuple) for it in items):   # [k] = value
+                k = 0
+                for it in items:
+                    if isinstance(it, tuple):
+                        k = self.types.value(it[0])
+                        it = it[1]
+                    self.put(t.elem, it, at + k * t.elem.size)
+                    k += 1
+                return
             if items is None:   # a string literal for a char array
                 b = c_string(init)
                 self.data[at:at + len(b)] = b[:t.size or len(b)]
@@ -266,12 +301,21 @@ class Pack:
 
     def add(self, name, t, init):
         if t.kind == "array" and t.n is None:   # its length from the initializer
-            n = len(init) if isinstance(init, list) else len(c_string(init))
+            if isinstance(init, list) and any(isinstance(it, tuple) for it in init):
+                n, k = 0, 0
+                for it in init:
+                    k = self.types.value(it[0]) if isinstance(it, tuple) else k
+                    n = max(n, k + 1)
+                    k += 1
+            else:
+                n = len(init) if isinstance(init, list) else len(c_string(init))
             t = T("array", t.elem.size * n, t.elem.align, elem=t.elem, n=n)
         self.align(16)
         at = len(self.data)
         self.data += bytes(t.size)
         self.syms.append((name, at, t))
+        self.types.sizeof = self.types.sizeof or {}
+        self.types.sizeof[name] = t.size
         self.put(t, init, at)
         return t
 
@@ -293,7 +337,7 @@ class Pack:
         self.align(16)
 
 
-DECL = re.compile(r"static\s+const\s+(?P<spec>[^=;{}]*?)\s*(?P<ptr>\*\s*const\s+|\*\s*)?(?P<name>[A-Za-z_]\w*)\s*(?P<dims>(?:\[[^\]]*\])*)\s*=\s*", re.S)
+DECL = re.compile(r"static\s+const\s+(?P<spec>[^=;{}]*?)\s*(?P<ptr>\*\s*const\s+|\*\s*)?(?P<name>[A-Za-z_]\w*)\s*(?P<dims>(?:\[[^\]]*\])*)\s*(?:__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)\s*)?=\s*", re.S)
 
 
 def convert(header, types, out_dir, stub_dir):
@@ -323,7 +367,7 @@ def convert(header, types, out_dir, stub_dir):
                 break
             i += 1
         init_text = text[m.end():i]
-        spec = re.sub(r"__attribute__\s*\(\(.*?\)\)", " ", m.group("spec")).strip()
+        spec = re.sub(ATTR, " ", m.group("spec")).strip()
         ptr = m.group("ptr")
         dims = re.findall(r"\[([^\]]*)\]", m.group("dims"))
         if not dims and not init_text.strip().startswith("{") and not ptr:   # a scalar constant: stays a constant
@@ -373,13 +417,14 @@ def convert(header, types, out_dir, stub_dir):
          "    const unsigned int *offsets;",
          f'    if (!dp_read("DP_{tag}.BIN", {len(entries)}, &base, &offsets)) return 0;'] + sets + ["    return 1;", "}", ""]
     (stub_dir / f"dp_{name}.c").write_text("\n".join(c), encoding="ascii")
-    return len(entries), len(pack.data), len(pack.relocs)
+    return len(entries), len(pack.data), len(pack.relocs), [e[0] for e in entries]
 
 
-def verify(header, bin_path, bindir):
+def verify(header, bin_path, bindir, prelude="", names=()):
     """Our builds only: compile the original header with psp-gcc and compare each table's bytes with the pack's
     (the pointer words aside). Returns the tables that differ."""
-    import subprocess, tempfile
+    import os, subprocess, tempfile
+    env = dict(os.environ, PATH=str(Path(bindir).resolve()) + os.pathsep + os.environ.get("PATH", ""))   # cc1's DLLs
     gcc, nm, objcopy = (str(Path(bindir) / f"psp-{t}.exe") for t in ("gcc", "nm", "objcopy"))
     blob = bin_path.read_bytes()
     nsym, nrel, size = struct.unpack_from("<III", blob, 4)
@@ -388,21 +433,27 @@ def verify(header, bin_path, bindir):
     data = blob[(16 + 4 * (nsym + nrel) + 15) & ~15:]
     with tempfile.TemporaryDirectory() as tmp:
         c = Path(tmp) / "v.c"
-        c.write_text(f'#include "{header.resolve().as_posix()}"\n', encoding="ascii")
+        c.write_text(prelude + f'\n#include "{header.resolve().as_posix()}"\n', encoding="ascii")
         o = Path(tmp) / "v.o"
-        subprocess.run([gcc, "-O0", "-G0", "-fkeep-static-consts", "-fno-merge-constants", "-fno-toplevel-reorder", "-c", str(c), "-o", str(o)], check=True)
+        r = subprocess.run([gcc, "-O0", "-G0", "-fkeep-static-consts", "-fno-merge-constants", "-fno-toplevel-reorder", "-c", str(c), "-o", str(o)],
+                           capture_output=True, text=True, env=env)
+        if r.returncode:
+            raise SystemExit(f"{header.name}: psp-gcc: " + "\n".join(r.stderr.splitlines()[:6]))
         syms = {}
-        for line in subprocess.run([nm, "-S", "-n", str(o)], capture_output=True, text=True, check=True).stdout.splitlines():
+        for line in subprocess.run([nm, "-S", "-n", str(o)], capture_output=True, text=True, check=True, env=env).stdout.splitlines():
             parts = line.split()
             if len(parts) == 4 and parts[2].lower() in "rd":
                 syms[parts[3]] = (int(parts[0], 16), int(parts[1], 16))
         ro = Path(tmp) / "ro.bin"
-        subprocess.run([objcopy, "-O", "binary", "-j", ".rodata", str(o), str(ro)], check=True)
+        subprocess.run([objcopy, "-O", "binary", "-j", ".rodata", str(o), str(ro)], check=True, env=env)
         rodata = ro.read_bytes()
     bad = []
-    names = [m.group("name") for m in DECL.finditer(strip_comments(header.read_text(encoding="latin1")))]
-    names = [n for n in names if n in syms]
-    for k, name in enumerate(names[:nsym]):
+    for k, name in enumerate(names):
+        if name not in syms:
+            if offsets[k] == (offsets[k + 1] if k + 1 < nsym else len(data)) or not any(data[offsets[k]:offsets[k + 1] if k + 1 < nsym else len(data)]):
+                continue   # an empty table ({}): the compiler keeps no symbol for it
+            bad.append(name + " (not in the compiler's object)")
+            continue
         addr, n = syms[name]
         ours = bytearray(data[offsets[k]:offsets[k] + n])
         theirs = bytearray(rodata[addr:addr + n])
@@ -419,6 +470,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("headers", type=Path, nargs="+")
     ap.add_argument("--types", type=Path, required=True, help="the folder whose headers give the typedefs")
+    ap.add_argument("--more-types", type=Path, action="append", default=[], help="another folder of typedefs (the sources')")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--stub", type=Path, required=True)
     ap.add_argument("--verify", type=Path, help="our builds: psp-gcc's folder, to check the packs against the compiler")
@@ -426,15 +478,34 @@ def main():
     a.stub.mkdir(parents=True, exist_ok=True)
     for header in a.headers:
         types = Types()
-        for h in sorted(a.types.glob("*.h")):
-            if h.name != header.name:
-                types.scan(h.read_text(encoding="latin1"))
+        for folder in [a.types] + a.more_types:
+            for h in sorted(folder.glob("*.h")):
+                if h.name != header.name:
+                    types.scan(h.read_text(encoding="latin1"))
+        others = set(types.order)
+        own = Types()
+        own_text = strip_comments(header.read_text(encoding="latin1"))
+        own.named = {n: None for n in re.findall(r"typedef\s+(?:struct|enum)\s*\w*\s*\{.*?\}\s*(\w+)\s*;", own_text, re.S)}
+        own.consts = {n: None for n in re.findall(r"#define\s+(\w+)", own_text)}
+        # the prelude for --verify: the other files' typedefs and macros this header uses, with what they use
+        words = set(re.findall(r"[A-Za-z_]\w*", strip_comments(header.read_text(encoding="latin1"))))
+        need, todo = set(), [w for w in words if (w in types.text or w in types.define_text) and w not in own.named and w not in own.consts]
+        while todo:
+            w = todo.pop()
+            if w in need:
+                continue
+            need.add(w)
+            body = types.text.get(w, types.define_text.get(w, ""))
+            todo += [x for x in re.findall(r"[A-Za-z_]\w*", body) if (x in types.text or x in types.define_text) and x != w
+                     and x not in own.named and x not in own.consts]
+        prelude = "\n".join(types.define_text[k] for k in types.define_text if k in need) + "\n" + \
+                  "\n".join(types.text[k] for k in types.order if k in need)
         types.scan(header.read_text(encoding="latin1"))
-        n, size, relocs = convert(header, types, a.out, a.stub)
+        n, size, relocs, names = convert(header, types, a.out, a.stub)
         print(f"{header.name}: {n} tables, {size:,} bytes, {relocs} pointers -> DP_*.BIN, stub")
         if a.verify:
             tag = re.sub(r"_runtime$", "", header.stem).upper()
-            bad = verify(header, a.out / f"DP_{tag}.BIN", a.verify)
+            bad = verify(header, a.out / f"DP_{tag}.BIN", a.verify, prelude, names)
             if bad:
                 raise SystemExit(f"{header.name}: the pack differs from the compiler's layout in {bad[:8]}")
             print(f"{header.name}: verified against psp-gcc")

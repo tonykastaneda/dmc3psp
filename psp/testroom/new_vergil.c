@@ -19,7 +19,6 @@
 
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-function"
-typedef enum { EV_ACTIVE, EV_HIT, EV_GATE, EV_FLAG, EV_PLACE, EV_CAP, EV_ATTACK } NvEventKind;
 #include "new_vergil_data.h"
 
 #define PI 3.14159265f
