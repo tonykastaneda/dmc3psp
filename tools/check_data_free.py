@@ -12,6 +12,13 @@
     python tools/check_data_free.py --build build/testroom --elf build/testroom/testroom_strip.elf --sources psp/testroom \
         --packs tools/build_testroom.ps1
 Exits 1 with what it found.
+
+The installer (docs/INSTALLER.md) is checked with --scan instead: every file of its unpacked bundle is looked through
+for the packs' data and the disc's file signatures (checks 3), and none may be a pack or a generated header. The
+owner's own art (--owner-art: the Portable logo and the XMB background, the owner's work, not the disc's) is left out.
+
+    python tools/check_data_free.py --build build/testroom --packs tools/build_testroom.ps1 \
+        --scan build/installer/unpacked --owner-art dmc3_portable.png --owner-art PIC1_source.jpg
 """
 import argparse
 import re
@@ -24,6 +31,7 @@ WINDOWS_PER_PACK = 24
 # rows from tools/moveset_phases.py, our reading of his handlers; their velocities, the game's, are in DP_COMBAT_DATA).
 OWN_HEADERS = {"combat_moves", "combat_moves_table"}
 SIGNATURES = (b"TIM2\x04\x00", b"PNST", b"\x00\x00\x00\x00MOT ", b"MOT \x00\x00")
+SOURCE_TEXT = {".py", ".pyc", ".h", ".txt", ".json"}   # --scan: our sources (and their bytecode) name the formats
 
 
 def pack_list(build_script):
@@ -60,10 +68,16 @@ def pack_windows(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", type=Path, required=True)
-    ap.add_argument("--elf", type=Path, required=True)
-    ap.add_argument("--sources", type=Path, required=True)
+    ap.add_argument("--elf", type=Path)
+    ap.add_argument("--sources", type=Path)
     ap.add_argument("--packs", type=Path, required=True, help="the build script with $DataPacks")
+    ap.add_argument("--scan", type=Path, action="append", default=[], help="a file or folder to look through (the installer)")
+    ap.add_argument("--owner-art", action="append", default=[], help="a file name of the owner's own art, not scanned")
     a = ap.parse_args()
+    if a.scan:
+        return scan(a)
+    if not a.elf or not a.sources:
+        ap.error("--elf and --sources (or --scan)")
     problems = []
 
     packs = set(pack_list(a.packs))
@@ -106,6 +120,47 @@ def main():
             print("  " + p)
         return 1
     print(f"check_data_free: ok ({len(packs)} packs checked against {a.elf.name}; {len(OWN_HEADERS)} headers of our own compiled in)")
+    return 0
+
+
+def scan(a):
+    """--scan: no pack's data, no disc signature, no pack file or generated header in any file given."""
+    packs = pack_list(a.packs)
+    pack_files = [a.build / ("DP_" + re.sub(r"_runtime$", "", p).upper() + ".BIN") for p in sorted(packs)]
+    windows = [(p.name, at, chunk) for p in pack_files if p.exists() for at, chunk in pack_windows(p)]
+    if len(windows) < 100:
+        print("check_data_free: the build's packs are missing (build first)")
+        return 1
+    generated = {h.name for h in (a.build / "generated").glob("*.h")}
+    own = {h + ".h" for h in OWN_HEADERS}
+    files = []
+    for root in a.scan:
+        files += [root] if root.is_file() else sorted(f for f in root.rglob("*") if f.is_file())
+    problems, skipped, total = [], [], 0
+    for f in files:
+        if f.name in a.owner_art:
+            skipped.append(f.name)
+            continue
+        if re.match(r"DP_.*\.BIN$", f.name) or (f.name in generated and f.name not in own):
+            problems.append(f"{f}: a pack or generated header")
+            continue
+        blob = f.read_bytes()
+        total += len(blob)
+        for sig in SIGNATURES if f.suffix.lower() not in SOURCE_TEXT else ():   # sources name the formats they read
+            at = blob.find(sig)
+            if at >= 0:
+                problems.append(f"{f}: the disc's file signature {sig!r} at {at:#x}")
+        for name, at, chunk in windows:
+            if blob.find(chunk) >= 0:
+                problems.append(f"{f}: holds {name}'s data (offset {at:#x})")
+                break
+    if problems:
+        print("check_data_free: game data in the scanned files:")
+        for p in problems:
+            print("  " + p)
+        return 1
+    print(f"check_data_free: ok ({len(files) - len(skipped)} files, {total:,} bytes scanned against {len(windows)} "
+          f"windows of {len(pack_files)} packs; the owner's art left out: {', '.join(skipped) or 'none'})")
     return 0
 
 

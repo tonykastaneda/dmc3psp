@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -82,7 +83,10 @@ def main():
         shutil.copy2(a.ffmpeg, payload / "ffmpeg.exe")
     modules, external = closure(generators())
     tools_files = [TOOLS / f"{m}.py" for m in modules]
-    headers = sorted((ROOT / "psp" / "testroom").glob("*.h"))
+    # The hand-written headers (header2bin's --more-types): only those in Git, so nothing local slips in.
+    tracked = set(subprocess.run(["git", "ls-files", "psp/testroom"], cwd=ROOT, capture_output=True, text=True,
+                                 check=True).stdout.split())
+    headers = sorted(f for f in (ROOT / "psp" / "testroom").glob("*.h") if f"psp/testroom/{f.name}" in tracked)
     data = [(str(f), "tools") for f in tools_files]
     data += [(str(f), "psp/testroom") for f in headers]
     data += [(str(ROOT / s), d) for s, d in FONTS + OWNER_ART if (ROOT / s).exists()]
