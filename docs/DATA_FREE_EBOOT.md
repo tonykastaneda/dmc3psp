@@ -227,3 +227,4 @@ only Python.
 | `native_fx_runtime.h` | DP_NATIVE_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
 | `fx_runtime.h` | DP_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
 | `motion_runtime.h` | DP_MOTION.BIN | the street, Dante's attacks and Mission 2: identical stills |
+| `combat_data.h` | DP_COMBAT_DATA.BIN | the street, Dante's attacks and the enemy lineup: identical stills; the data byte-checked; Mission 2's start runs apart between builds (see above) |
