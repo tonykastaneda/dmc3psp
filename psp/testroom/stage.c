@@ -50,6 +50,8 @@ typedef struct { unsigned int offset, walls, floors, wall_grid, floor_grid, mate
 
 static unsigned char *blob;
 static const Header *header;
+static char loaded_path[256];   /* the file in blob, for stage_restore */
+static int lent;
 static const HitsHeader *hits;
 static unsigned char group_hidden[256];   /* by breakable number */
 void stage_hide_group(int number) { if (number > 0 && number < 256) group_hidden[number] = 1; }
@@ -176,6 +178,8 @@ int stage_load(const char *path) {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     int size, got;
     if (fd < 0) return 0;
+    snprintf(loaded_path, sizeof loaded_path, "%s", path);
+    lent = 0;
     /* Replacing a stage: nothing draws during this. */
     header = 0;
     chunk_total = 0;
@@ -241,6 +245,30 @@ void *stage_spare(unsigned int *size) {
     used = (stage_loaded_size + 63u) & ~63u;
     *size = blob_capacity > used ? blob_capacity - used : 0;
     return *size ? blob + used : 0;
+}
+
+/* A movie's memory when the heap has none (main.c play_movie): the whole buffer, its stage read back after. */
+void *stage_borrow(unsigned int *size) {
+    if (!blob || !header || lent) { *size = 0; return 0; }
+    lent = 1;
+    header = 0;   /* not drawn, not touched, until it's back */
+    *size = blob_capacity;
+    return blob;
+}
+
+int stage_restore(void) {
+    SceUID fd;
+    int got;
+    if (!lent) return 1;
+    lent = 0;
+    fd = sceIoOpen(loaded_path, PSP_O_RDONLY, 0);
+    if (fd < 0) return 0;
+    got = sceIoRead(fd, blob, stage_loaded_size);
+    sceIoClose(fd);
+    if (got != (int)stage_loaded_size) return 0;
+    header = (const Header *)blob;   /* the same bytes at the same place: everything that pointed into it holds */
+    sceKernelDcacheWritebackAll();   /* the GE reads the textures from memory */
+    return 1;
 }
 
 /* Frees the stage (a cutscene loads its own in its place). */

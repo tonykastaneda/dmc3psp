@@ -3010,6 +3010,7 @@ static int cmp_fallen_fall_at, cmp_holy_water_at;   /* "holywater frame": tests,
 static int cmp_demo = -1;   /* tests: a demo to play at frame 2 */
 static int pending_room_demo = -1;   /* a demo a mission's own code asks for (12's bridge, 33), played as play goes on */
 static int cmp_force_clear;   /* tests: "forceclear n", the mission cleared at frame n */
+static int cmp_all_movies;    /* tests: "allmovies n", every movie in MOVIES/ played at frame n, mid-mission */
 static int cmp_no_demo;   /* "nodemo": a test skips the cutscenes */
 static float cmp_ai_value = -1.0f;   /* "aivalue v": tests, the dynamic difficulty (CDifficult) from the mission's start */
 static int cmp_item[8][2], cmp_item_count, cmp_trim_at, cmp_trim_keep, cmp_force_at, cmp_force_state;      /* "item id state": for a test, a key item starts got (1) or used (2) */
@@ -3113,7 +3114,8 @@ static void cmp_load(void) {
         else if (strncmp(line, "m6lit ", 6) == 0) cmp_m6_lit_at = atoi(line + 6);   /* "m6lit frame": 124's switches lit */
         else if (strncmp(line, "sandat ", 7) == 0) sscanf(line + 7, "%d %d", &cmp_sand_at, &cmp_sand_to);   /* "sandat frame n": 404's timer and sand on to n */
         else if (strncmp(line, "demo ", 5) == 0) cmp_demo = atoi(line + 5);
-        else if (strncmp(line, "forceclear ", 11) == 0) cmp_force_clear = atoi(line + 11);   /* "demo n": play demo n from the start (demo.c) */
+        else if (strncmp(line, "forceclear ", 11) == 0) cmp_force_clear = atoi(line + 11);
+        else if (strncmp(line, "allmovies ", 10) == 0) cmp_all_movies = atoi(line + 10);   /* "demo n": play demo n from the start (demo.c) */
         else if (strncmp(line, "nodemo", 6) == 0) cmp_no_demo = 1;
         else if (strncmp(line, "aivalue ", 8) == 0) cmp_ai_value = (float)atof(line + 8);
         else if (strncmp(line, "arforce ", 8) == 0) sscanf(line + 8, "%d %d", &cmp_force_at, &cmp_force_state);   /* "arforce frame state" */
@@ -3481,17 +3483,35 @@ static void movie_test_shot(int frame) {
 /* A cutscene, if it's been converted (tools/prepare_movies.py); tests cut them short with "movie n". */
 static void play_movie(const char *name) {
     char path[320];
-    int shown, late, decode_max;
+    int shown, late, decode_max, played;
     unsigned int elapsed_ms, audio_ms;
     FILE *report;
     if (cmp_menu && !cmp_movie) return;
     path_in_game_dir(path, sizeof(path), name);
     music_mute(1);
-    if (!movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL)) {
+    played = movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL);
+    if (!played && movie_last_error() == 0xa110c) {
+        /* No room on the heap: once a room has loaded, the stage buffer holds nearly all of it (stage.c takes it whole,
+         * so later rooms don't break it up). The movie plays in that buffer, and the stage is read back after. */
+        unsigned int lent_size;
+        void *lent = stage_borrow(&lent_size);
+        if (lent) {
+            movie_use_memory(lent, lent_size);
+            played = movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL);
+            stage_restore();
+        }
+    }
+    if (!played) {
         music_mute(0);
         path_in_game_dir(path, sizeof(path), "MOVIE_STATS.TXT");
         report = fopen(path, "a");
-        if (report) { fprintf(report, "%s failed error=%08x\n", name, (unsigned int)movie_last_error()); fclose(report); }
+        if (report) {
+            size_t free_bytes, largest;
+            heap_probe(&free_bytes, &largest);   /* 0xa110c is an allocation that failed: what the heap had */
+            fprintf(report, "%s failed error=%08x heap free_kb=%u largest_kb=%u\n", name, (unsigned int)movie_last_error(),
+                    (unsigned)(free_bytes / 1024u), (unsigned)(largest / 1024u));
+            fclose(report);
+        }
         return;
     }
     music_mute(0);
@@ -3500,6 +3520,27 @@ static void play_movie(const char *name) {
     path_in_game_dir(path, sizeof(path), "MOVIE_STATS.TXT");
     report = fopen(path, "a");
     if (report) { fprintf(report, "%s shown=%d late=%d decode_max_us=%d error=%08x elapsed=%ums audio=%ums\n", name, shown, late, decode_max, (unsigned int)movie_last_error(), elapsed_ms, audio_ms); fclose(report); }
+}
+
+/* Tests ("allmovies n"): every movie in MOVIES/ in turn, as the game opens them (play_movie), from where it stands. */
+static void play_every_movie(void) {
+    char dir[320];
+    SceIoDirent entry;
+    SceUID d;
+    path_in_game_dir(dir, sizeof dir, "MOVIES");
+    d = sceIoDopen(dir);
+    if (d < 0) return;
+    memset(&entry, 0, sizeof entry);
+    while (sceIoDread(d, &entry) > 0) {
+        size_t n = strlen(entry.d_name);
+        if (n > 4 && n < 24 && !strcmp(entry.d_name + n - 4, ".MOV")) {
+            char name[40];
+            snprintf(name, sizeof name, "MOVIES/%s", entry.d_name);
+            play_movie(name);
+        }
+        memset(&entry, 0, sizeof entry);
+    }
+    sceIoDclose(d);
 }
 
 /* ---- A room's gimmicks in a mission: its lift, the mission's goal item, doors held shut by the event
@@ -6179,6 +6220,13 @@ int main(int argc, char *argv[]) {
     if (cmp_holy_water_at && frames == cmp_holy_water_at) holy_water_clock = 40.0f;
     if (cmp_ger_missiles_at && frames == cmp_ger_missiles_at) geryon_boss_test_missiles();
             if (focus_cmp && cmp_clear_minions && frames%cmp_clear_minions==0) enemy_clear_minions();
+            if (focus_cmp && cmp_all_movies > 0 && frames >= cmp_all_movies) {
+                cmp_all_movies = 0;
+                menu_draw_buffer = draw_buffer;
+                play_every_movie();
+                draw_buffer = menu_draw_buffer;
+                last_time = sceKernelGetSystemTimeLow();
+            }
             if (focus_cmp && cmp_heap_leave > 0 && frames >= 2) { static void *volatile held; size_t t, lg; heap_probe(&t, &lg); while (t > (size_t)cmp_heap_leave * 1024u + 65536u && (held = malloc(65536)) != 0) t -= 65536; cmp_heap_leave = 0; }
             {
                 int g, k;

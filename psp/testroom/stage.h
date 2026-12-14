@@ -14,6 +14,11 @@ int stage_load(const char *path);   /* 1 on success */
 int stage_loaded(void);
 void stage_unload(void);           /* frees it (a cutscene's stage goes in its place) */
 void *stage_spare(unsigned int *size);   /* the stage buffer's unused tail, valid until the next load */
+/* The stage buffer lent whole (it holds nearly all the heap once a room has loaded: a movie's memory then). Nothing of
+ * the stage may be used until stage_restore reads its file back into the same buffer, so every pointer into it holds
+ * again and nothing else about the room (hidden groups, gimmicks, boxes) changes. 0 when no stage is loaded. */
+void *stage_borrow(unsigned int *size);
+int stage_restore(void);           /* 1 when the lent stage is back (or none was lent) */
 const StageInfo *stage_info(void);
 /* Native collision bounds, independent of the visible scenery's extent. */
 const StageInfo *stage_collision_info(void);

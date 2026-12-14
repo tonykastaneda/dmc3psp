@@ -29,6 +29,19 @@ typedef struct { unsigned int offset, adpcm, jpeg; } MovieIndex;
 #define AUDIO_RING (64 * 1024)        /* ADPCM bytes: over a second */
 
 static unsigned int __attribute__((aligned(16))) list[1024];
+static unsigned char *lent_memory;   /* movie_use_memory: the buffers from here, not the heap */
+static unsigned int lent_size, lent_used;
+
+void movie_use_memory(void *mem, unsigned int size) { lent_memory = mem; lent_size = size; lent_used = 0; }
+static void *take(unsigned int size) {
+    unsigned int at;
+    if (!lent_memory) return memalign(64, size);
+    at = (lent_used + 63u) & ~63u;
+    if (at + size > lent_size) return NULL;
+    lent_used = at + size;
+    return lent_memory + at;
+}
+static void give(void *p) { if (!lent_memory) free(p); }
 static int stat_shown, stat_late, stat_decode_max, stat_error, stat_audio_error;
 static unsigned int stat_elapsed_ms, stat_audio_ms;
 
@@ -138,18 +151,18 @@ int movie_play(const char *path, void **draw_buffer, int stop_after, MovieFrame 
     int played = 0;
     stat_shown = stat_late = stat_decode_max = stat_error = stat_audio_error = 0;
     memset(&h, 0, sizeof(h));
-    if (fd < 0) return 0;
+    if (fd < 0) { lent_memory = NULL; return 0; }
     if (sceIoRead(fd, &h, sizeof(h)) != (int)sizeof(h) || memcmp(h.magic, "DMV1", 4) != 0 || !h.frames) goto done;
-    index = malloc(sizeof(MovieIndex) * h.frames);
+    index = take(sizeof(MovieIndex) * h.frames);
     if (!index) { stat_error = 0xa110c; goto done; }
     sceIoLseek(fd, h.index_at, PSP_SEEK_SET);
     if (sceIoRead(fd, index, sizeof(MovieIndex) * h.frames) != (int)(sizeof(MovieIndex) * h.frames)) { stat_error = 0x1d0; goto done; }
     {   /* the read buffer as big as its biggest frame (a short film mid-mission, where the heap is tight), up to READ_MAX */
         unsigned int k, biggest = 0;
         for (k = 0; k < h.frames; ++k) if (index[k].adpcm + index[k].jpeg > biggest) biggest = index[k].adpcm + index[k].jpeg;
-        read_buffer = memalign(64, biggest < READ_MAX ? (biggest + 63) & ~63u : READ_MAX);
+        read_buffer = take(biggest < READ_MAX ? (biggest + 63) & ~63u : READ_MAX);
     }
-    pixels = memalign(64, OUT_STRIDE * OUT_ROWS * 4);
+    pixels = take(OUT_STRIDE * OUT_ROWS * 4);
     if (!read_buffer || !pixels) { stat_error = 0xa110c; goto done; }
     if (!decoder_ready(h.width, h.height)) { if (!stat_error) stat_error = 0xdec; goto done; }
     /* Sound comes out at the hardware's rate through the sample-rate converter. */
@@ -225,9 +238,10 @@ done:
     }
     if (played) sceJpegDeleteMJpeg();
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
-    free(index);
-    free(read_buffer);
-    free(pixels);
+    give(index);
+    give(read_buffer);
+    give(pixels);
+    lent_memory = NULL;   /* for this call only */
     sceIoClose(fd);
     return played;
 }

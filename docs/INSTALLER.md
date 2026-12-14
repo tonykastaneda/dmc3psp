@@ -24,9 +24,14 @@ inside it) and carries none of the game's data itself.
 - `tools/check_data_free.py --scan` passes over the unpacked installer: 797 files, 192 MB, against 1,383 windows of
   the 81 packs, the owner's art left out.
 
-Not the installer's (seen in the PPSSPP test, the same with the build's own movie files): on Dante's Mission 1 opening,
-the second movie fails to open (`MOVIES/M1_INTRO.MOV failed error=000a110c`, MOVIE_STATS.TXT); the mission starts
-anyway.
+A movie bug the test found, fixed (not the installer's): once a room had loaded, a movie could fail to open
+(`error=000a110c`: its buffers couldn't be allocated). Seen as Mission 1's movie failing when the mission was started
+again after its clear. The stage buffer takes nearly the whole heap at the first room (stage.c, so that later rooms
+don't break it up), leaving nothing for a movie's 660 KB. Now a movie that doesn't fit is played in the stage buffer
+itself (`stage_borrow`), and the stage's file is read back into the same place after (`stage_restore`), so the room
+is as it was. Tested in PPSSPP: Mission 1 cleared and started again (its movie plays both times), and every movie in
+MOVIES/ (130) played mid-mission in Mission 2's first room (test line `allmovies n`), each without an error, the room
+drawn the same before and after.
 
 ## Using it
 
