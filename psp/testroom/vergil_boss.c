@@ -19,6 +19,11 @@
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #include "model_runtime.h"
 #include "boss_vergil_runtime.h"
+#ifdef DP_COUNT_vergil_coat_cloth   /* a pack's (DP_BOSS_VERGIL.BIN): the scripts' lengths from the stub */
+#define VB_CLOTH_BYTES(t) (DP_COUNT_##t * sizeof(t[0]))
+#else
+#define VB_CLOTH_BYTES(t) sizeof(t)
+#endif
 #include "boss_vergil_scripts.h"
 
 /* CEm035, variant 0 (Mission 7), AI rank 0. Frames and distances keep the original 60 Hz / centimetre
@@ -820,7 +825,7 @@ static void run_cloth(int which, const VergilMesh *mesh, Transform *pose, const 
     memcpy(br, base->m, sizeof(br));
     demo_cloth_apply(DEMO_CLOTH_GAMEPLAY + which, bp, br, 0, 0, wp, wr, mesh->parents, local, n,
                      which ? vergil_cord_cloth : vergil_coat_cloth,
-                     which ? sizeof(vergil_cord_cloth) : sizeof(vergil_coat_cloth), floorf(vb.cloth_clock), caps, 6);
+                     which ? VB_CLOTH_BYTES(vergil_cord_cloth) : VB_CLOTH_BYTES(vergil_coat_cloth), floorf(vb.cloth_clock), caps, 6);
     for (i = 0; i < n; ++i) {
         memcpy(pose[i].p, wp + i * 3, sizeof(float) * 3);
         for (k = 0; k < 3; ++k) memcpy(pose[i].m[k], wr + i * 9 + k * 3, sizeof(float) * 3);
