@@ -223,3 +223,4 @@ only Python.
 | `seal_hand_runtime.h` | DP_SEAL_HAND.BIN, 34 KB | identical stills; the data byte-checked |
 | `messages_runtime.h` | DP_MESSAGES.BIN, 60 KB | identical stills |
 | `bloody_palace_runtime.h` | DP_BLOODY_PALACE.BIN, 25 KB | identical stills; the data byte-checked |
+| `hud_runtime.h` | DP_HUD.BIN | the street, Dante's attacks and Mission 2: identical stills |
