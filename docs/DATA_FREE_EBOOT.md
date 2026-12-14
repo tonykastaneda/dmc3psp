@@ -225,3 +225,4 @@ only Python.
 | `bloody_palace_runtime.h` | DP_BLOODY_PALACE.BIN, 25 KB | identical stills; the data byte-checked |
 | `hud_runtime.h` | DP_HUD.BIN | the street, Dante's attacks and Mission 2: identical stills |
 | `native_fx_runtime.h` | DP_NATIVE_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
+| `fx_runtime.h` | DP_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
