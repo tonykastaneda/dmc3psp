@@ -66,6 +66,12 @@ def pack_file(chunks) -> bytes:
         textures.append(psp_texture({"width": picture["width"], "height": picture["height"], "rgba": rgba}))
         offset += n * 0x800
     cskel, coat, cloth, strands = coat_parts(chunks[12], chunks[13])
+    # Some packs (1, 4, 9, 10) lay their coat's rig in the body's space, its root at bone 3's place (135 up); pl000's is
+    # at its own origin. The port hangs the root from bone 3, so a rig in the body's space moves to the root's origin.
+    root = list(cskel["world"][0])
+    if any(abs(v) > 1e-3 for v in root):
+        cskel["world"] = [[w[i] - root[i] for i in range(3)] for w in cskel["world"]]
+        coat["positions"] = [[q[i] - root[i] for i in range(3)] for q in coat["positions"]]
     width = max(len(c) for c in strands)
     blob = bytearray(b"CST1")
     blob += struct.pack("<10I", len(mesh["positions"]), len(mesh["indices"]), len(mesh["objects"]), len(textures),

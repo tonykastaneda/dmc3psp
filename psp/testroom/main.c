@@ -1914,9 +1914,9 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
         sceGuDisable(GU_LIGHTING);
         sceGuColor(0xff282830u);
     }
-    if (vergil_mode) {
-        /* Vergil mode: his model, after the enemies (below) */
-    } else if (player->devil && player->melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player->melee_weapon)) {
+    if (vergil_mode && (player->devil || vergil_player_hidden(&main_vp))) {
+        /* Vergil mode in Devil Trigger: the partner's DT body, after the enemies (below) */
+    } else if (player->devil && !vergil_mode && player->melee_weapon < DMC3_DEVIL_COUNT && devil_ready(player->melee_weapon)) {
         const DevilModel *m = &dmc3_devils[player->melee_weapon];
         const DevilRuntime *r = devil_ready(player->melee_weapon);
         if (player_near) player_near = near_clip_prepare(r->vertices, m->vertex_count);
@@ -1994,9 +1994,10 @@ static void render_scene(const Player *player, const FollowCamera *camera_state,
     } else {
         enemy_draw();
     }
-    if (vergil_mode && !vergil_player_hidden(&main_vp)) {
+    if (vergil_mode && !vergil_player_hidden(&main_vp)) {   /* his body above (his pack); Yamato and its scabbard here */
         VergilSwordPlace sword;
         vergil_player_sword(&main_vp, &sword);
+        vergil_partner_sword_only = !sword.devil;
         vergil_boss_draw_partner((const float (*)[3][3])pose.world_rot, (const float (*)[3])pose.world_pos,
                                  player->x, player->y, player->z, player->yaw + MODEL_YAW_OFFSET, &sword);
     }
@@ -5378,7 +5379,7 @@ static void costume_wear(int character, int costume) {
     vergil_mode = character == 3;
     result_vergil = vergil_mode;
     if (vergil_mode) vergil_player_reset(&main_vp);
-    costume_use_pack(vergil_mode ? 0 : costume_pack(character, costume));   /* Vergil mode draws his own model */
+    costume_use_pack(costume_pack(character, costume));   /* Vergil mode: his own pack (8-10, FUN_00203640) */
     player_costume = costume;
     player_character = character;
     menu_result_pack = costume_pack(character, costume);
@@ -5758,11 +5759,9 @@ int main(int argc, char *argv[]) {
                     mission_choice.mission = boot_mission;
                     mission_choice.difficulty = boot_difficulty >= 0 && boot_difficulty < MODE_COUNT ? boot_difficulty : 1;
                 } else {
-                    /* CSceneBoot: its notice until OK, then Dolby.sfd (FUN_002317d0); tests only with "bootnotice 1" */
-                    if (!focus || cmp_boot_notice) {
-                        menu_boot_notice(cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);
-                        play_movie("MOVIES/DOLBY.MOV");
-                    }
+                    /* CSceneBoot: Dolby.sfd (FUN_002317d0). Its saving-icon notice is left out by design: the PSP's own save
+                     * screens give their notices. Tests only with "bootnotice 1". */
+                    if (!focus || cmp_boot_notice) play_movie("MOVIES/DOLBY.MOV");
                     play_movie("MOVIES/OPENING.MOV");
                     music_menu(129);   /* Option.adx: the game's menus (0x81) */
                     menu_run(&mission_choice, cmp_menu ? menu_script_pad : NULL, cmp_menu ? menu_test_shot : NULL);

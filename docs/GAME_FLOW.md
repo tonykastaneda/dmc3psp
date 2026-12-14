@@ -4,7 +4,7 @@ The port follows the scenes named in the executable's RTTI. Only Easy and Normal
 
 | Scene | Real game | Port |
 | --- | --- | --- |
-| `CSceneBoot` | Saving-icon notice, needs OK | The notice in the game's dialog style (its text centred over a 0x404040 box, `FUN_00231d30`), OK to go on, then Dolby.sfd (`FUN_002317d0`), then the opening. The PS2's own lines are its memory-card checks (slot 228); the PSP's line is the port's |
+| `CSceneBoot` | Saving-icon notice, needs OK, then Dolby.sfd | Dolby.sfd (`FUN_002317d0`), then the opening. The notice is left out by design: the port saves through the PSP's own save screens, which give their own notices |
 | `CSceneOpening` | Warning, logos, opening movie, then the title. Left alone, the title goes back round after about 30 s | Opening movie, then the title |
 | `CSceneStartMenu` | New Game, Load Game, Options | All three. New Game asks Yellow Orb or Gold Orb mode first (the game's two labels), then Mission Select; Load Game (the PSP's save dialog) goes to Mission Select; Options is the port's retail-style Options screen |
 | `CSceneMisSelect` | A row per difficulty, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save, Load | The six modes' rows (Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell) as the game opens them, each mission 1-20 as it's unlocked by clearing the one before on that mode; Bloody Palace once opened; Total Ranking ("Total Ranking" below); Save and Load, in the game's row order. SQUARE toggles the Turbo tag; L1 / R1 choose the costume ("Costumes" below); SELECT is the port's Debug Room. Demo Digest and Gallery (below) are in ("Difficulties and unlocks" below) |
@@ -86,7 +86,8 @@ quads 3 Dante and 2 Vergil), kept as 0x1d0d741 = 3 and in the save. In his mode 
 (0x599730 + 0x3910, `FUN_003620d0` / `002311c0`) and shows his costumes (Mission Select's second row set,
 "Costumes" above). The port: the player runs on Vergil's moveset (`vergil_player.c`, the Mission 19 partner's
 `CPlVergil` commands and actions on the pad: the Yamato combos, R1 moves, the air slash, the teleport, Devil Trigger,
-the taunt), his motions (`anim_vergil`) and his model (`vergil_boss_draw_partner`: body, coat, scabbard, Yamato);
+the taunt), his motions (`anim_vergil`), his costume's own pack (8 / 9 / 10: body, coat; Yamato and the scabbard from
+`vergil_boss_draw_partner`, his Devil Trigger body pl014 there too);
 scenes but 220 / 329 aren't queued; the results grade by his table. Stills `analysis/testroom/vflow_sheet.png`,
 `vflow_sheet2.png`, `vm_sheet.png`.
 

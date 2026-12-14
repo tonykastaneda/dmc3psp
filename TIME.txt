@@ -2583,3 +2583,6 @@
 [2026-12-13 16:56:41.339 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,617,499 bytes)
 [2026-12-13 16:57:55.075 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,617,515 bytes)
 [2026-12-13 16:59:10.771 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,617,611 bytes)
+[2026-12-13 17:01:22.553 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,617,563 bytes)
+[2026-12-13 17:04:39.033 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,617,563 bytes)
+[2026-12-13 17:06:13.989 -08:00] Test room build completed: C:\Users\tonyk\Documents\GitHub\dmc3psp\build\testroom\EBOOT.PBP (34,616,491 bytes)

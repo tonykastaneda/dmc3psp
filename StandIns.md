@@ -40,8 +40,8 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
 - **Vergil mode** (`main.c` vergil_mode; GAME_FLOW.md "Vergil mode"): the choice, the skipped scenes, his grading and
   pictures are the game's. Stand-in: his moveset is the Mission 19 partner's (`CPlVergil`, 8 KB) rather than the SE's
   playable `CPlNewVergil` (0x525870-0x540000, about 100 KB: Beowulf and Force Edge, Dark Slayer's tricks, Rapid Slash,
-  Judgement Cut and the rest aren't ported); the teleport's ring is about himself; his model is pl001 (the partner's),
-  so his costumes' packs (8-10, exported) aren't worn; the shop, the HUD's weapons and the results' picture are
+  Judgement Cut and the rest aren't ported); the teleport's ring is about himself; he wears his costume's own pack (8, 9 or 10, as Dante's
+  costumes are worn) with the partner's Yamato and scabbard, and the partner's Devil Trigger body (pl014); the shop, the HUD's weapons and the results' picture are
   Dante's; his missions' progress is shared with Dante's; his reactions to blows aren't played; a Vergil boss fight
   hides him (the boss's buffers are the same).
 - **Costumes** (`main.c` costume_use_pack, `coat.c` coat_use; GAME_FLOW.md "Costumes"): each costume's own body,
@@ -51,10 +51,6 @@ one goes in, add it here as well as in the code. Collected 2026-11-17 from every
   exported); the costume-dependent effects (`+0x28b1`: V0x26b / V0x8f / V0x215, the 0x161 / 0xdd / 0x3bb sparks) and
   the weapons' other variants (`FUN_001af990` with 1 or 2 for costumes 2-5 and 7) stay the default's; the picture
   changes at once (the game fades it, `FUN_004a2ec0` 2 a frame); the shadow's hulls are Dante's.
-- **Boot notice** (`menu.c` menu_boot_notice; GAME_FLOW.md's scene table): the game's dialog style (centred text over
-  a 0x404040 box) and order (then Dolby.sfd). Its wording is the port's: the PS2 checks its memory cards here (slot
-  228's messages), with nothing for a Memory Stick. The PS2's system-data autoload isn't done (the port's save is one
-  file, loaded from the title).
 - **Gallery** (`menu.c` gallery_run; docs/GAME_FLOW.md "Gallery"): the game's categories, rules, art and pictures.
   Left as the port's: the heading's cursor bars (model 0's quads 1-3) aren't drawn (their places per row aren't read);
   the description and the viewer's lines are in the port's font, the L / R hints as letters (messages 0x3101 / 0x3102's

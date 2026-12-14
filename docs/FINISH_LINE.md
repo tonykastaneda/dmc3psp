@@ -81,7 +81,7 @@ Sorted 2026-12-10 from StandIns.md's 60 entries.
       10, the 30-frame fade on a drop (the change at once from SS / SSS), and the gauge as the game draws it: not the
       sword but a pulsing bar, gauge / 700 x 64 wide at (520, 47). PPSSPP rank_pop / rank_m2.
 
-## Overlooked (2026-12-13) (8 of 9)
+## Overlooked (2026-12-13) (7 of 9, 1 not needed)
 
 Whole features of the game the port never started.
 
@@ -104,15 +104,15 @@ Whole features of the game the port never started.
   its two modes, arrows and titles (GDATA 3225), each entry's cutscene or movie played through the real-time player.
 - [x] 5. Gallery (docs/GAME_FLOW.md "Gallery"): CUIDGallery's ten categories, their pictures (GALLERY.BIN from GDATA
   3805-3860 and the notice pictures) and videos (six MDATA1 movies), opened by the unlock bits the game sets.
-- [x] 6. The boot screen (CSceneBoot; GAME_FLOW.md's scene table): the notice in the game's dialog style (FUN_00231d30),
-  OK to go on, then Dolby.sfd as FUN_002317d0 plays it; the wording the port's (StandIns.md).
+- [-] 6. The boot screen's saving-icon notice: not needed, by design (the port saves through the PSP's own save
+  screens, which give their own notices; GAME_FLOW.md's scene table).
 - [x] 7. Costumes (docs/GAME_FLOW.md "Costumes"): L1 / R1 on Mission Select through the open ones with their
   pictures, each costume's pack (COSTUME_<pack>.BIN: body, textures, coat, cloth) on Dante, the results' picture by
   pack, the unlock bits 14-23, the Super costumes' Devil Trigger that doesn't run down (FUN_0021eae0).
 - [ ] 8. Vergil as a playable character (Vergil mode): selectable, with his missions' flow, styles, weapons and shop.
   In so far (GAME_FLOW.md "Vergil mode"): New Game's choice, the scenes skipped as his mode does, his grading table,
-  his Mission Select pictures, the player on the partner's CPlVergil moveset and model. Left: CPlNewVergil's own
-  moveset (Beowulf, Force Edge, Dark Slayer), his packs worn, his shop (StandIns.md).
+  his Mission Select pictures, the player on the partner's CPlVergil moveset, his costumes' own packs worn. Left:
+  CPlNewVergil's own moveset (Beowulf, Force Edge, Dark Slayer), his shop (StandIns.md).
 - [x] 9. Smaller ones: the cutscene cloth's wind (demo .clt Wind / WindLocal / WindParent, FUN_0022f270's step;
   fourteen demos re-baked; CUTSCENES.md "Cloth"); the Queen's charge now ends when it strikes (+0xcac's +8 & 0x30000
   are a collider's connected bits, not the stage's; CHESS_ROYALS_SPEC.md); Geryon's missile record kind 2 (a

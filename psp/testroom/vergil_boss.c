@@ -937,13 +937,15 @@ static int part_visible(int i){
 static int load_data(void);   /* the model's buffers, made at the first spawn (below) */
 static int partner_fresh = 1;
 void vergil_boss_partner_reset(void) { partner_fresh = 1; }
+int vergil_partner_sword_only;   /* Vergil mode: his body and coat are his own pack's (main.c's body), Yamato and its scabbard these */
 void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], float x, float y, float z, float yaw,
                               const VergilSwordPlace *sword) {
     static const int normal[] = {PART_BODY, PART_COAT, PART_SCABBARD, PART_YAMATO}, devil[] = {PART_PL_DT_BODY, PART_SCABBARD, PART_YAMATO};
-    const int *parts = sword->devil ? devil : normal;
+    static const int blades[] = {PART_SCABBARD, PART_YAMATO};
+    const int *parts = sword->devil ? devil : vergil_partner_sword_only ? blades : normal;
     MotionSample rest, blade;
     Transform at;
-    int b, k, j, count = (sword->devil ? 3 : 4) - (sword->hidden ? 1 : 0);
+    int b, k, j, count = (sword->devil ? 3 : vergil_partner_sword_only ? 2 : 4) - (sword->hidden ? 1 : 0);
     if (vb.active) return;   /* the boss's own buffers are in use */
     if (!load_data()) return;
     if (partner_fresh) {
@@ -957,7 +959,7 @@ void vergil_boss_draw_partner(const float rot[][3][3], const float pos[][3], flo
         for (k = 0; k < 3; ++k) { for (j = 0; j < 3; ++j) body_pose[b].m[k][j] = rot[b][k][j]; body_pose[b].p[k] = pos[b][k]; }
     }
     memset(&rest, 0, sizeof(rest));
-    if (!sword->devil) {   /* his Devil Trigger body (pl014 [1]) has no coat of its own */
+    if (!sword->devil && !vergil_partner_sword_only) {   /* his Devil Trigger body (pl014 [1]) has no coat of its own */
         build_skeleton(&vergil_parts[PART_COAT], &rest, 0, 0.0f, &body_pose[3], coat_pose, 0);
         run_cloth(0, &vergil_parts[PART_COAT], coat_pose, &body_pose[3]);
     }
