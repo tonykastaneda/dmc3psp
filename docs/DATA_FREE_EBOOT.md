@@ -133,3 +133,4 @@ only Python.
 | `rebellion_runtime.h` | DP_REBELLION.BIN, 16 KB | the street: Rebellion on his back |
 | `cerberus_runtime.h` | DP_CERBERUS.BIN, 29 KB | the street with Cerberus equipped: drawn |
 | `agni_runtime.h` | DP_AGNI.BIN, 42 KB | the street with Agni & Rudra equipped: drawn |
+| `nevan_runtime.h` | DP_NEVAN.BIN, 18 KB | the street with Nevan equipped: drawn |
