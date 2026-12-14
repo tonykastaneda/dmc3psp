@@ -2,7 +2,7 @@
 """Check that the EBOOT carries none of the game's data (docs/DATA_FREE_EBOOT.md). Run by the build after linking.
 
   1. Every header the generators write (build/testroom/generated) is on the build's pack list ($DataPacks), so none is
-     compiled in.
+     compiled in, except OWN_HEADERS below (our own work, not the game's data).
   2. The stubs and loaders the build compiles (build/testroom/generated_stub) hold no tables: only typedefs, #defines,
      pointers and loader code.
   3. The linked executable holds none of the packs' data: windows of every DP_*.BIN's data (those with enough variety
@@ -20,6 +20,9 @@ from pathlib import Path
 
 WINDOW = 48          # bytes of a pack's data looked for at a time
 WINDOWS_PER_PACK = 24
+# Generated headers that hold only our own work, and so stay compiled in: Dante's generated phases (MOVE_G_n ids and
+# rows from tools/moveset_phases.py, our reading of his handlers; their velocities, the game's, are in DP_COMBAT_DATA).
+OWN_HEADERS = {"combat_moves", "combat_moves_table"}
 SIGNATURES = (b"TIM2\x04\x00", b"PNST", b"\x00\x00\x00\x00MOT ", b"MOT \x00\x00")
 
 
@@ -65,7 +68,7 @@ def main():
 
     packs = set(pack_list(a.packs))
     for h in sorted((a.build / "generated").glob("*.h")):
-        if h.stem not in packs:
+        if h.stem not in packs and h.stem not in OWN_HEADERS:
             problems.append(f"{h.name}: compiled in (not on $DataPacks)")
 
     for f in sorted((a.build / "generated_stub").glob("*")):
@@ -79,7 +82,11 @@ def main():
         if at >= 0:
             problems.append(f"{a.elf.name}: the disc's file signature {sig!r} at {at:#x}")
     found = 0
-    for pack in sorted(a.build.glob("DP_*.BIN")):
+    pack_files = [a.build / ("DP_" + re.sub(r"_runtime$", "", p).upper() + ".BIN") for p in sorted(packs)]
+    for p in pack_files:
+        if not p.exists():
+            problems.append(f"{p.name}: missing (run the build's pack step)")
+    for pack in [p for p in pack_files if p.exists()]:
         for at, chunk in pack_windows(pack):
             if elf.find(chunk) >= 0:
                 problems.append(f"{a.elf.name}: holds {pack.name}'s data (offset {at:#x})")
@@ -98,7 +105,7 @@ def main():
         for p in problems:
             print("  " + p)
         return 1
-    print(f"check_data_free: ok ({len(packs)} packs, {len(list(a.build.glob('DP_*.BIN')))} pack files checked against {a.elf.name})")
+    print(f"check_data_free: ok ({len(packs)} packs checked against {a.elf.name}; {len(OWN_HEADERS)} headers of our own compiled in)")
     return 0
 
 

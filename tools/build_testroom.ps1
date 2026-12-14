@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$Regenerate,
-    [switch]$HeapStat   # tests: heapstat.c counts the heap by call site (HEAPSTAT.TXT); not for release
+    [switch]$HeapStat,  # tests: heapstat.c counts the heap by call site (HEAPSTAT.TXT); not for release
+    [switch]$Publish    # an EBOOT to publish: no XMB pictures (they're made from the player's files; the installer adds them)
 )
 
 # Builds build\testroom\EBOOT.PBP: the sceGu test room (Dante + grey floor +
@@ -440,6 +441,8 @@ Get-ChildItem -LiteralPath $GeneratedStub -File | Where-Object {   # a stub not 
     $stem = $_.BaseName -replace '^dp_', ''
     ($_.Name -ne "dp_all.c") -and ($DataPacks -notcontains $stem)
 } | Remove-Item -Force
+$PackFiles = $DataPacks | ForEach-Object { "DP_" + ($_ -replace '_runtime$', '').ToUpper() + ".BIN" }
+Get-ChildItem -LiteralPath $Build -File -Filter "DP_*.BIN" | Where-Object { $PackFiles -notcontains $_.Name } | Remove-Item -Force   # packs no longer listed
 foreach ($pack in $DataPacks) {
     $full = Join-Path $Generated "$pack.h"
     $stubHeader = Join-Path $GeneratedStub "$pack.h"
@@ -493,10 +496,13 @@ try {
     Invoke-Native "mksfoex.exe" @("-d", "MEMSIZE=1", "Devil May Cry 3 Portable", "PARAM.SFO")
     Invoke-Native "psp-strip.exe" @("testroom.elf", "-o", "testroom_strip.elf")
     # The XMB's icon and background (tools/prepare_xmb.py), when they've been made.
-    $Icon0 = if (Test-Path -LiteralPath "ICON0.PNG") { "ICON0.PNG" } else { "NULL" }
-    $Pic1 = if (Test-Path -LiteralPath "PIC1.PNG") { "PIC1.PNG" } else { "NULL" }
+    $Icon0 = if (-not $Publish -and (Test-Path -LiteralPath "ICON0.PNG")) { "ICON0.PNG" } else { "NULL" }
+    $Pic1 = if (-not $Publish -and (Test-Path -LiteralPath "PIC1.PNG")) { "PIC1.PNG" } else { "NULL" }
     Invoke-Native "pack-pbp.exe" @("EBOOT.PBP", "PARAM.SFO", $Icon0, "NULL", "NULL", $Pic1, "NULL", "testroom_strip.elf", "NULL")
 }
 finally { Pop-Location }
+# No game data left in the executable (docs/DATA_FREE_EBOOT.md).
+Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\check_data_free.py"), "--build", $Build, "--elf", (Join-Path $Build "testroom_strip.elf"),
+    "--sources", $Source, "--packs", (Join-Path $Root "tools\build_testroom.ps1"))
 Write-Log ("Test room build completed: {0} ({1:N0} bytes)" -f $Eboot, (Get-Item -LiteralPath $Eboot).Length)
 

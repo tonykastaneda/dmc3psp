@@ -118,6 +118,24 @@ other generator reads only the ISO (and the repository's own tools).
 
 No generator the build runs reads analysis/ now.
 
+## The check (step 4)
+
+`tools/check_data_free.py` runs at the end of every build (after the EBOOT is packed) and fails it when:
+
+1. a header in build/testroom/generated is neither on `$DataPacks` nor one of our own (`OWN_HEADERS`: combat_moves.h
+   and combat_moves_table.h, Dante's generated phases from tools/moveset_phases.py; their velocities, which are the
+   game's weapon config, went into DP_COMBAT_DATA.BIN as `gen_move_air`, applied by combat_init);
+2. a stub or loader in build/testroom/generated_stub holds a table;
+3. the linked executable holds any listed pack's data (up to 24 windows of 48 varied bytes from each pack, pointer words
+   skipped) or the disc's file signatures (TIM2, PNST, MOT); eleven tiny packs (a few hundred bytes of small numbers:
+   unlock bits, script windows) have nothing telling enough to look for, and rest on check 1;
+4. a hand-written source has a run of over 200 numbers (a pasted table).
+
+Tried against an executable with 4 KB of DP_SFX.BIN appended: it fails, naming the pack.
+
+The PBP's other parts: `-Publish` packs the EBOOT without ICON0.PNG / PIC1.PNG, which tools/prepare_xmb.py makes from
+the player's files (the disc's logo, the player's own background); the installer can add them.
+
 ## Measurements
 
 | | EBOOT bytes | Boot (in-app, main to ready) | Heap free after boot |
@@ -223,8 +241,8 @@ only Python.
 | `seal_hand_runtime.h` | DP_SEAL_HAND.BIN, 34 KB | identical stills; the data byte-checked |
 | `messages_runtime.h` | DP_MESSAGES.BIN, 60 KB | identical stills |
 | `bloody_palace_runtime.h` | DP_BLOODY_PALACE.BIN, 25 KB | identical stills; the data byte-checked |
-| `hud_runtime.h` | DP_HUD.BIN | the street, Dante's attacks and Mission 2: identical stills |
-| `native_fx_runtime.h` | DP_NATIVE_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
-| `fx_runtime.h` | DP_FX.BIN | the street, Dante's attacks and Mission 2: identical stills |
-| `motion_runtime.h` | DP_MOTION.BIN | the street, Dante's attacks and Mission 2: identical stills |
-| `combat_data.h` | DP_COMBAT_DATA.BIN | the street, Dante's attacks and the enemy lineup: identical stills; the data byte-checked; Mission 2's start runs apart between builds (see above) |
+| `hud_runtime.h` | DP_HUD.BIN, 1.3 MB | the street, Dante's attacks and Mission 2: identical stills |
+| `native_fx_runtime.h` | DP_NATIVE_FX.BIN, 4.4 MB | the street, Dante's attacks and Mission 2: identical stills |
+| `fx_runtime.h` | DP_FX.BIN, 170 KB | the street, Dante's attacks and Mission 2: identical stills |
+| `motion_runtime.h` | DP_MOTION.BIN, 9.0 MB | the street, Dante's attacks and Mission 2: identical stills |
+| `combat_data.h` | DP_COMBAT_DATA.BIN, 79 KB | the street, Dante's attacks and the enemy lineup: identical stills; the data byte-checked; Mission 2's start runs apart between builds (see above) |
