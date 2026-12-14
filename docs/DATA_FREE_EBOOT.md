@@ -166,3 +166,4 @@ only Python.
 | `boss_vergil_runtime.h` | DP_BOSS_VERGIL.BIN, 1.3 MB | Vergil mode (his model is the boss's) and Mission 13: identical stills |
 | `boss_vergil_motions.h` | DP_BOSS_VERGIL_MOTIONS.BIN, 560 KB | Vergil mode and Mission 13: identical stills |
 | `boss_vergilpl_motions.h` | DP_BOSS_VERGILPL_MOTIONS.BIN, 560 KB | Vergil mode and Mission 13: identical stills |
+| `vergil_player_data.h` | DP_VERGIL_PLAYER_DATA.BIN, 25 KB | Vergil mode and Mission 13: identical stills |
