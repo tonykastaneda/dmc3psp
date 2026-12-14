@@ -172,3 +172,4 @@ only Python.
 | `boss_doppel_runtime.h` | DP_BOSS_DOPPEL.BIN, 231 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
 | `boss_doppel_motions.h` | DP_BOSS_DOPPEL_MOTIONS.BIN, 380 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
 | `boss_leviathan_runtime.h` | DP_BOSS_LEVIATHAN.BIN, 919 KB | Missions 8 and 13: identical stills |
+| `boss_leviathan_motions.h` | DP_BOSS_LEVIATHAN_MOTIONS.BIN, 60 KB | Missions 8 and 13: identical stills |
