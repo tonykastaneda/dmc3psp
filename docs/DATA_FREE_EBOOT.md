@@ -4,7 +4,19 @@ Goal: an EBOOT with none of the game's data in it, so it can be published, with 
 from the player's own ISO. Today the data files beside the EBOOT (STAGE.BIN, MENU.BIN, ROOM_*, DEMO_*, MOVIES, ...)
 are already built from the ISO; this is what is still compiled in, and the plan to move it out.
 
-## What is compiled in today (2026-12-13, master 4b617aa)
+## Status (2026-12-14): done
+
+- Every generated header's tables are in a pack (81 `DP_*.BIN`, 33.4 MB) beside the EBOOT, read at start-up; the
+  EBOOT went from 34,676,939 to 1,475,275 bytes (1,307,496 with `-Publish`). See Measurements for boot and heap.
+- Only two generated headers stay compiled in, both our own work: combat_moves.h and combat_moves_table.h (Dante's
+  phases from tools/moveset_phases.py). Their velocities, which are the game's, are in DP_COMBAT_DATA.BIN.
+- Every generator the build runs reads only the ISO (and the repository's tools); nothing reads analysis/.
+- `tools/check_data_free.py` runs in every build and fails it on game data left in.
+- An installer runs the same generators on the player's ISO, then `tools/header2bin.py` without `--verify` (that
+  check needs psp-gcc; the installer needs only Python), and copies the packs beside the EBOOT. If a pack is missing
+  or doesn't match, the EBOOT names it on screen and stops.
+
+## What is compiled in before (the inventory) (2026-12-13, master 4b617aa)
 
 Every header the build generates into `build/testroom/generated` (and `combat_data.h` beside the sources), with its
 text size (the compiled data is smaller: about a quarter for byte arrays, more for tables), its generator, and what
@@ -141,8 +153,24 @@ the player's files (the disc's logo, the player's own background); the installer
 | | EBOOT bytes | Boot (in-app, main to ready) | Heap free after boot |
 | --- | ---: | ---: | ---: |
 | Before (4b617aa) | 34,676,939 | 788 ms | 5,952 KB |
+| After (a915a22), everything in 81 packs | 1,475,275 | 1,948 ms | 5,824 KB |
+| After, `-Publish` (no XMB pictures) | 1,307,496 | | |
 
-Boot is MEMORY.TXT's `boot_ms` on PPSSPP 2.0 (the street, `ppsspp_scene.py --street`), the same three runs each time.
+Boot is MEMORY.TXT's `boot_ms` on PPSSPP 2.0 (the street, `ppsspp_scene.py --street`), three runs each time, all three
+the same. From the emulator's launch to that report being written: 1.69 s before, 2.81 s after (the same code built
+both ways, measured the same day).
+
+- **Size.** The EBOOT is 4% of what it was. The packs beside it come to 33,356,224 bytes; their data matches the old
+  `.rodata` (33,279,376 bytes against 33,303,152).
+- **Boot.** 1.16 s more in PPSSPP: before, the 34 MB of tables came in with the EBOOT, which the emulator loads on the
+  host before the game starts; now the game reads 33 MB of packs through sceIoRead, which PPSSPP times like a memory
+  stick. Each pack is one read, so the loader can't do much better. On a PSP the system also reads the EBOOT from the
+  stick, so the two should be closer there; that isn't measured (no hardware tests yet). Loading a mission's packs
+  only when it needs them would cut this, but changes every place the tables are used.
+- **Heap.** 128 KB less after boot (heap_probe counts in 64 KB steps): the 7,000 table pointers (28 KB of .bss), their
+  slot table (28 KB) and the allocator's rounding. The first version lost 320 KB; reading each pack's offsets into
+  its own block's tail and handing it back in place, and loaders that are a table instead of code per pointer (.text
+  was 127 KB bigger, now 6 KB), won most of that back.
 
 ## Progress
 
