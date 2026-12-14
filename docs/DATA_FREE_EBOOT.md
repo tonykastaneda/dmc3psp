@@ -134,3 +134,4 @@ only Python.
 | `cerberus_runtime.h` | DP_CERBERUS.BIN, 29 KB | the street with Cerberus equipped: drawn |
 | `agni_runtime.h` | DP_AGNI.BIN, 42 KB | the street with Agni & Rudra equipped: drawn |
 | `nevan_runtime.h` | DP_NEVAN.BIN, 18 KB | the street with Nevan equipped: drawn |
+| `beowulf_runtime.h` | DP_BEOWULF.BIN, 55 KB | the street with Beowulf equipped: drawn |
