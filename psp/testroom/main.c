@@ -47,6 +47,7 @@ int testroom_frame;
 #include "cerberus_boss.h"
 #include "vergil_boss.h"
 #include "new_vergil.h"
+#include "dpack.h"
 #include "geryon_boss.h"
 #include "mission12.h"
 #include "mission15.h"
@@ -5558,6 +5559,12 @@ int main(int argc, char *argv[]) {
     game_turbo = options_load(options_path, game_turbo);
     boot_start = sceKernelGetSystemTimeLow();
     setup_callbacks();
+    dp_set_folder(game_dir);   /* the game's tables, from the DP_*.BIN packs beside the EBOOT (docs/DATA_FREE_EBOOT.md) */
+    if (!dp_load_all()) {
+        pspDebugScreenInit();
+        pspDebugScreenPrintf("%s is missing or doesn't match this EBOOT: run the installer on your ISO.\n", dp_failed());
+        sceKernelSleepThread();
+    }
     scePowerSetClockFrequency(333, 333, 166);  /* full speed (homebrew starts at 222 MHz) */
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);

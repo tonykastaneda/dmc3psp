@@ -116,4 +116,14 @@ Boot is MEMORY.TXT's `boot_ms` on PPSSPP 2.0 (the street, `ppsspp_scene.py --str
 
 ## Progress
 
-(Each piece as it's moved.)
+How a header moves out: `tools/header2bin.py` reads it (its typedefs, #defines and tables; the types from every
+header in the folder), lays the tables out as psp-gcc would and writes `DP_<NAME>.BIN` (the data, with a list of the
+words that are pointers into it), a stub header with no data (the typedefs, the counts, and each table as a pointer)
+and its loader `dp_<name>.c`. `psp/testroom/dpack.c` reads a pack and relocates its pointers; main.c loads every pack
+at start-up (`dp_load_all`, generated from the build's `$DataPacks` list). Our builds check each pack against
+psp-gcc's own layout of the original header (`--verify`: every table's bytes, the pointers aside); the installer needs
+only Python.
+
+| Header | Pack | Tested |
+| --- | --- | --- |
+| `unlock_runtime.h` | DP_UNLOCK.BIN (1 KB) | Mission 1 cleared with every Normal clear: the same unlock bits (0300da03 / 00001004) and notices |
