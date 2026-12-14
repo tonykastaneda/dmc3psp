@@ -15,6 +15,7 @@
 #include "motion.h"
 #include "nfx.h"
 #include "skeleton.h"
+#include "fx.h"
 
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -28,6 +29,7 @@ typedef enum { EV_ACTIVE, EV_HIT, EV_GATE, EV_FLAG, EV_PLACE, EV_CAP, EV_ATTACK 
 #define TURN_STEP (0xe39 / 65536.0f * 2.0f * PI)
 #define BLOW_REACH 260.0f
 #define CFG(off) nv_cfg[(off) / 4]
+#define CFG9(off) nv_cfg9[(off) / 4]
 
 static int script_of(int bank, int index) {
     int i;
@@ -326,6 +328,56 @@ static void start(VergilPlayer *v, Player *p, const PlayerInput *in, int action)
     (void)p; (void)in;
 }
 
+/* ---- The summoned swords (Square, actions 50-52 by level: FUN_00531e10): one sword (FUN_00546400, its model pl019 [25])
+ * at the target, then the cooldown +0x7d24 = config +0xc4 / +0xc8 / +0xcc frames. The sword's flight and its record
+ * aren't decoded: here it flies straight at 60 a frame for a second and lands a light blow of 30 [stand-ins]. */
+#define SWORDS 6
+int new_vergil_test_sword;   /* tests: "nvsword frame" */
+typedef struct { int on; float pos[3], dir[3], life; } NvSword;
+static NvSword swords[SWORDS];
+static float sword_cooldown;
+static void swords_fire(const Player *p) {
+    int i;
+    float from[3] = {p->x, p->y + 150.0f, p->z}, d[3], len;
+    for (i = 0; i < SWORDS && swords[i].on; ++i) {}
+    if (i == SWORDS) return;
+    if (p->has_target) { d[0] = p->target_x - from[0]; d[1] = p->target_y + 90.0f - from[1]; d[2] = p->target_z - from[2]; }
+    else { d[0] = sinf(p->yaw); d[1] = 0.0f; d[2] = cosf(p->yaw); }
+    len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (len < 1e-3f) return;
+    swords[i].on = 1; swords[i].life = 60.0f;
+    memcpy(swords[i].pos, from, sizeof from);
+    swords[i].dir[0] = d[0] / len; swords[i].dir[1] = d[1] / len; swords[i].dir[2] = d[2] / len;
+    sword_cooldown = CFG(0xc4);   /* level 1's (+0xc8 / +0xcc at 2 / 3) */
+}
+static void swords_update(const Player *p, float f) {
+    int i, e;
+    if (sword_cooldown > 0.0f) sword_cooldown -= f;
+    for (i = 0; i < SWORDS; ++i) {
+        NvSword *w = &swords[i];
+        float tail[3];
+        if (!w->on) continue;
+        memcpy(tail, w->pos, sizeof tail);
+        for (e = 0; e < 3; ++e) w->pos[e] += w->dir[e] * 60.0f * f;
+        fx_projectile(tail, w->pos, 0xffffc080u);
+        for (e = 0; e < ENEMY_MAX && w->on; ++e) {
+            float at[3], dx, dy, dz;
+            enemy_select(e);
+            if (!enemy_active()) continue;
+            enemy_position(at);
+            dx = at[0] - w->pos[0]; dy = at[1] + 90.0f - w->pos[1]; dz = at[2] - w->pos[2];
+            if (dx * dx + dy * dy + dz * dz < 90.0f * 90.0f) {
+                enemy_melee_damage = difficulty_blow(30.0f);
+                enemy_hit(HIT_LIGHT, p->x, p->z);
+                enemy_melee_damage = -1.0f;
+                fx_hit_spark(w->pos);
+                w->on = 0;
+            }
+        }
+        if ((w->life -= f) <= 0.0f) w->on = 0;
+    }
+}
+
 /* FUN_0052a010's handlers as their scripts: the turn's config offset (-1 none), whether it's in the air (it holds
  * its height while it plays, the base fall after), and the scripts, played one after another as each ends. */
 typedef struct { unsigned char action; short turn; unsigned char air; signed char chain[3][2]; } NvMove;
@@ -424,6 +476,47 @@ static void run_action(VergilPlayer *v, Player *p, const PlayerInput *in, const 
         } else if (step(v, p, pose, f) == 4) finish(v);
         return;
     }
+    if (a >= 60 && a <= 62) {   /* Dark Slayer (states 0x1b-0x1d, FUN_00226f80): 60 Air Trick, 61 Trick Up, 62 Trick Down */
+        if (v->phase == 0) {
+            float tx = p->target_x - p->x, tz = p->target_z - p->z, dist = sqrtf(tx * tx + tz * tz), horiz, vert, time;
+            int target = p->locked_on && p->has_target;
+            if (a == 60) {   /* to the target: its distance less +0x308 (at most +0x304), its height plus +0x310 (at most +0x30c) */
+                horiz = target ? dist - CFG9(0x308) : 1.0f;
+                if (horiz > CFG9(0x304)) horiz = CFG9(0x304);
+                vert = target ? CFG9(0x310) + (p->target_y - p->y) : 0.0f;
+                if (fabsf(vert) > CFG9(0x30c)) vert = vert > 0.0f ? CFG9(0x30c) : -CFG9(0x30c);
+                time = CFG9(0x300);
+                if (target) p->yaw = atan2f(tx, tz);
+            } else if (a == 61) {   /* up: +0x31c, toward the target by +0x318 (no further than it) */
+                horiz = target ? (dist < CFG9(0x318) ? dist : CFG9(0x318)) : 0.0f;
+                vert = CFG9(0x31c); time = CFG9(0x314);
+                if (target) p->yaw = atan2f(tx, tz);
+            } else {   /* down: +0x324 along his way, +0x328 */
+                horiz = CFG9(0x324); vert = CFG9(0x328); time = CFG9(0x320);
+            }
+            if (time < 1.0f) time = 1.0f;
+            v->speed = horiz / time; v->vy = vert / time; v->tp_clock = time; v->travel_yaw = p->yaw;
+            play(v, 6, p->on_ground ? 0 : 1, 0.0f);
+            v->phase = 1;
+        } else if (v->phase == 1) {
+            if (step(v, p, pose, f) == 4) { v->hidden = 1; p->on_ground = 0; v->phase = 2; }
+        } else if (v->phase == 2) {   /* unseen, his way at the speeds; at the time's end he shows again */
+            float floor_y, before = p->y;
+            p->x += sinf(v->travel_yaw) * v->speed * f; p->z += cosf(v->travel_yaw) * v->speed * f; p->y += v->vy * f;
+            if (player_floor_fn && player_floor_fn(p->x, before + 100.0f, p->z, 0.0f, &floor_y) && p->y < floor_y) {
+                p->y = floor_y;   /* the floor stops him (FUN_00242200); Trick Down ends there */
+                if (a == 62) v->tp_clock = 0.0f;
+            }
+            p->vy = 0.0f;
+            if ((v->tp_clock -= f) <= 0.0f) {
+                v->hidden = 0;
+                if (player_floor_fn && player_floor_fn(p->x, p->y + 100.0f, p->z, 0.0f, &floor_y) && p->y <= floor_y + 10.0f) {
+                    p->y = floor_y; p->on_ground = 1; play(v, 0, 0x34, 0.0f); v->phase = 3;
+                } else finish(v);   /* the air state: the base fall */
+            }
+        } else if (step(v, p, pose, f) == 4) finish(v);
+        return;
+    }
     if (!mv) { finish(v); return; }
     if (v->phase == 0) {
         if (mv->turn >= 0) turn_start(v, p, in, CFG(mv->turn));
@@ -498,7 +591,7 @@ static int walk_commands(VergilPlayer *v, const Player *p, unsigned int bits) {
         /* byte 1 (FUN_002458f0): the Devil Trigger form's moves (70-96) in Devil Trigger with +0x28b2 (his costumes 3
          * and 4), which then replace the usual ones; actions 50-62 (the swords, the tricks) run outside FUN_0052a010 */
         if (cmd->action >= 70 && cmd->action < 100 ? !(p->devil && v->dt_form) : (p->devil && v->dt_form && cmd->action < 50)) continue;
-        if (cmd->action >= 50 && cmd->action < 70) continue;
+        if (cmd->action >= 50 && cmd->action < 60) continue;   /* the swords [not yet] */
         if (!pressed && v->pending != cmd->action) continue;
         if (!v->action) { if (cmd->flags & 0x100) return cmd->action; continue; }
         if (!cur) {   /* the taunt: no action of its own (+0x2998 = 0); its gates and the cancel flag */
@@ -530,6 +623,9 @@ void new_vergil_update(VergilPlayer *v, Player *p, const PlayerInput *in, const 
     int act;
     if (!motions_ok) { p->attacking = 0; return; }
     if (in->next_melee) v->weapon = (v->weapon + 1) % 3;   /* L1: Yamato, Beowulf, Force Edge */
+    if ((in->gun || new_vergil_test_sword) && sword_cooldown <= 0.0f && !v->hidden) swords_fire(p);
+    new_vergil_test_sword = 0;   /* Square: a sword, whatever he's doing */
+    swords_update(p, f);
     anim_vergil_weapon = v->weapon;
     charged_tri = 0;
     if (in->melee_held) v->hold_tri += f;

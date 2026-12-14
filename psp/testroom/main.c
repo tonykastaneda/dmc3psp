@@ -2944,6 +2944,7 @@ static int cmp_all_cleared = -1;   /* "allcleared R" */
 static int cmp_boot_notice;   /* "bootnotice 1" */
 static int cmp_costume = -1;   /* "costume C" */
 static int cmp_character = -1;   /* "character 3" */
+static int cmp_nvsword;   /* "nvsword frame" */
 static void costume_wear(int character, int costume);
 static int cmp_gold_orbs = -2;   /* "goldorb N" */
 static int cmp_demo_shots[32], cmp_demo_shot_count;   /* "demoshot N": a still at the cutscene's own frame N */
@@ -3171,6 +3172,7 @@ static void cmp_load(void) {
         else if (strncmp(line, "nopost ", 7) == 0) demo_no_post = atoi(line + 7);   /* tests: 1 no ScrEfc blur / glow */
         else if (strncmp(line, "allcleared ", 11) == 0) cmp_all_cleared = atoi(line + 11);   /* tests: every mission cleared at rank N on the mode */
         else if (strncmp(line, "goldorb ", 8) == 0) cmp_gold_orbs = atoi(line + 8);   /* tests: Gold Orb mode with N Gold Orbs (-1 Yellow) */
+        else if (strncmp(line, "nvsword ", 8) == 0) cmp_nvsword = atoi(line + 8);   /* tests: Vergil mode's summoned sword */
         else if (strncmp(line, "character ", 10) == 0) cmp_character = atoi(line + 10);   /* tests: 3 Vergil mode */
         else if (strncmp(line, "costume ", 8) == 0) cmp_costume = atoi(line + 8);   /* tests: the costume (0x1d0d7c6) */
         else if (strncmp(line, "bootnotice ", 11) == 0) cmp_boot_notice = atoi(line + 11);   /* tests: the boot's notice and Dolby */
@@ -6369,6 +6371,7 @@ int main(int argc, char *argv[]) {
             if (vergil_mode) {   /* Vergil mode: CPlVergil's commands and actions on the player (the teleport's ring about himself) */
                 float self_at[4] = {player.x, player.y, player.z, player.yaw};
                 { int k; for (k = 0; k < cmp_vpact_count; ++k) if (cmp_vpact[k][0] == frames) new_vergil_force(&main_vp, &player, cmp_vpact[k][1]); }
+                if (cmp_nvsword && (frames == cmp_nvsword || frames == cmp_nvsword + 40)) new_vergil_test_sword = 1;
                 if (!credits_fight_frozen()) new_vergil_update(&main_vp, &player, &input, self_at, &pose, player.devil ? dt * 1.1f : dt);
                 player.gun_stance = 0;
             } else if (!credits_fight_frozen()) combat_update(&combat, &player, &input, player.devil ? dt * 1.1f : dt);   /* op 7e [3] stops him */

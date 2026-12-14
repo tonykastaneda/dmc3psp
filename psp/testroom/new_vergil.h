@@ -10,6 +10,7 @@ void new_vergil_update(VergilPlayer *v, Player *p, const PlayerInput *in, const 
 void new_vergil_pose(const VergilPlayer *v, const AnimState *anim, const Player *p, Pose *pose, float time);
 void new_vergil_sword(const VergilPlayer *v, VergilSwordPlace *out);
 int new_vergil_hidden(const VergilPlayer *v);
+extern int new_vergil_test_sword;   /* tests: a sword this frame */
 void new_vergil_force(VergilPlayer *v, Player *p, int action);
 
 #endif
