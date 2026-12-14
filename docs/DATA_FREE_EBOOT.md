@@ -129,3 +129,4 @@ only Python.
 | `unlock_runtime.h` | DP_UNLOCK.BIN (1 KB) | Mission 1 cleared with every Normal clear: the same unlock bits (0300da03 / 00001004) and notices |
 | `music_runtime.h` | DP_MUSIC.BIN (2 KB) | Mission 2: the same room tracks with and without it (-1, 104: the report's new "music track" line) |
 | `model_runtime.h` | DP_MODEL.BIN, 230 KB | the street: Dante drawn as before |
+| `coat_runtime.h` | DP_COAT.BIN, 36 KB | the street: the same frame, coat and all |
