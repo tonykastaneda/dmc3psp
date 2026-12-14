@@ -711,7 +711,7 @@ def subtitles(iso_path: Path, demo: int, timeline):
     """The Message track's lines, in English (the record's second language file: Japanese, English, then two more):
     each "# Msg n" block's text, its <PS x y> place (PS2 640 x 448 screen) and <SZ size>, shown from its clip's frame
     for the sum of its <WT frames> waits (<IT 0>: all at once; <FO 0> then clears it)."""
-    elf = demo_unpack.gen_enemy_ai.Elf(demo_unpack.EXE.read_bytes())
+    elf = demo_unpack.gen_enemy_ai.Elf(demo_unpack.exe_bytes(iso_path))
     rec = demo_unpack.demo_record(elf, demo)
     clips = [c for t in timeline["tracks"] if t["kind"] == "Message" for c in t["clips"] if c.get("No") is not None]
     if not rec or not clips or rec[3] in (0, 0xFFFFFFFF):

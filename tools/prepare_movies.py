@@ -13,6 +13,7 @@ A .MOV here, little-endian:
 Needs ffmpeg. Usage: prepare_movies.py game.iso --output build/testroom/MOVIES [names...]
 """
 import argparse
+import os
 import struct
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from dmc3_image import AfsArchive, Iso9660
 
-FFMPEG = r"C:\ffmpeg\bin\ffmpeg.exe"
+FFMPEG = os.environ.get("DMC3_FFMPEG") or r"C:\ffmpeg\bin\ffmpeg.exe"   # the installer names its own
 # name: (archive, entry). Which is which was found by looking at them: docs/GAME_FLOW.md.
 MOVIES = {
     "OPENING": ("MDATA2.AFS", 0),

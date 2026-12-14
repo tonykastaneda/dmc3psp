@@ -22,7 +22,16 @@ import gen_enemy_ai  # noqa: E402  (the executable's reader)
 import prepare_skinned_model as psm  # noqa: E402  (Iso9660, AfsArchive)
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = ROOT / "analysis" / "disc" / "SLUS_213.61"
+_EXE = {}
+
+
+def exe_bytes(iso_path: Path) -> bytes:
+    """The disc's executable (SLUS_213.61), read from the player's ISO (once per ISO)."""
+    key = str(Path(iso_path).resolve())
+    if key not in _EXE:
+        with psm.Iso9660(iso_path) as iso:
+            _EXE[key] = iso.read_file("SLUS_213.61")
+    return _EXE[key]
 TABLES = ((0x5A16D0, 0, 300), (0x5A1830, 300, 100))
 PAIRS = ((1, 2, "set"), (3, 4, "model"), (5, 6, "motion"), (7, 8, "hide"), (9, 10, "camera"))
 
@@ -121,7 +130,7 @@ def parse_clips(src: str):
 
 
 def unpack(iso_path: Path, demo: int, out: Path):
-    elf = gen_enemy_ai.Elf(EXE.read_bytes())
+    elf = gen_enemy_ai.Elf(exe_bytes(iso_path))
     rec = demo_record(elf, demo)
     if not rec or rec[0] in (0, 0xFFFFFFFF) or rec[0] & 0xFFFF:
         raise SystemExit(f"Demo {demo} has no GDATA file (record {rec})")
@@ -164,7 +173,7 @@ def unpack(iso_path: Path, demo: int, out: Path):
 
 
 def list_demos(iso_path: Path):
-    elf = gen_enemy_ai.Elf(EXE.read_bytes())
+    elf = gen_enemy_ai.Elf(exe_bytes(iso_path))
     with psm.Iso9660(iso_path) as iso:
         gdata = psm.AfsArchive(iso, "GDATA.AFS")
         for base, first, count in TABLES:
