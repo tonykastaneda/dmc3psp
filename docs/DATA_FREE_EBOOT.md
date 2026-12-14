@@ -209,3 +209,4 @@ only Python.
 | `devil_runtime.h` | DP_DEVIL.BIN, 568 KB | the enemy lineup and Mission 2: identical stills; the data byte-checked |
 | `vanguard_ai.h` | DP_VANGUARD_AI.BIN, 2 KB | the enemy lineup and Mission 2: identical stills |
 | `vanguard_runtime.h` | DP_VANGUARD.BIN, 378 KB | the enemy lineup and Mission 2: identical stills |
+| `vanguard_motions.h` | DP_VANGUARD_MOTIONS.BIN, 1.1 MB | the enemy lineup and Mission 2: identical stills |
