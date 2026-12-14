@@ -5574,6 +5574,7 @@ int main(int argc, char *argv[]) {
         pspDebugScreenPrintf("%s is missing or doesn't match this EBOOT: run the installer on your ISO.\n", dp_failed());
         sceKernelSleepThread();
     }
+    dp_release();
     scePowerSetClockFrequency(333, 333, 166);  /* full speed (homebrew starts at 222 MHz) */
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
