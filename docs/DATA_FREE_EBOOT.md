@@ -174,3 +174,4 @@ only Python.
 | `boss_leviathan_runtime.h` | DP_BOSS_LEVIATHAN.BIN, 919 KB | Missions 8 and 13: identical stills |
 | `boss_leviathan_motions.h` | DP_BOSS_LEVIATHAN_MOTIONS.BIN, 60 KB | Missions 8 and 13: identical stills |
 | `boss_nausika_runtime.h` | DP_BOSS_NAUSIKA.BIN, 887 KB | Missions 8 and 13: identical stills |
+| `boss_nausika_motions.h` | DP_BOSS_NAUSIKA_MOTIONS.BIN, 27 KB | Missions 8 and 13: identical stills |
