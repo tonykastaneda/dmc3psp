@@ -44,8 +44,8 @@ static void fill_once(const HullVertex *v, int n) {
 }
 
 int dante_shadow_draw(const Player *player, const Pose *pose, const float (*rest)[3], float floor_y, unsigned int alpha) {
-    static float points[sizeof dante_hull_points / sizeof dante_hull_points[0]][2];
-    const int tri_count = (int)(sizeof dante_hull_tris / sizeof dante_hull_tris[0]);
+    static float points[DP_COUNT_dante_hull_points][2];   /* the tables' lengths (their pack's stub) */
+    const int tri_count = DP_COUNT_dante_hull_tris;
     float c = cosf(player->yaw), s = sinf(player->yaw), y = floor_y + 2.0f;
     unsigned int dark = (alpha > 255u ? 255u : alpha) << 24;
     HullVertex *v;
