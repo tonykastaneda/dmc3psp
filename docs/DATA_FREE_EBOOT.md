@@ -222,3 +222,4 @@ only Python.
 | `chess_runtime.h` | DP_CHESS.BIN, 3 KB | the chessboard: identical stills |
 | `seal_hand_runtime.h` | DP_SEAL_HAND.BIN, 34 KB | identical stills; the data byte-checked |
 | `messages_runtime.h` | DP_MESSAGES.BIN, 60 KB | identical stills |
+| `bloody_palace_runtime.h` | DP_BLOODY_PALACE.BIN, 25 KB | identical stills; the data byte-checked |
