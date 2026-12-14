@@ -215,3 +215,4 @@ only Python.
 | `camera_runtime.h` | DP_CAMERA.BIN, 267 KB | the street, Mission 13 and the chessboard: identical stills |
 | `room_fx_runtime.h` | DP_ROOM_FX.BIN, 1 KB | identical stills |
 | `set_models_runtime.h` | DP_SET_MODELS.BIN, 705 KB | identical stills |
+| `blocks_runtime.h` | DP_BLOCKS.BIN, 30 KB | identical stills; the data byte-checked |
