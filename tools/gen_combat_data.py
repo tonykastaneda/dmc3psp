@@ -1,8 +1,9 @@
-"""Generate psp/testroom/combat_data.h from the decoded game data.
+"""Generate combat_data.h (Dante's scripts and commands) from the player's ISO.
 
-Inputs (analysis/moveset, see docs/MOVESET_RE.md):
-  motion_scripts.json  script timelines (motion, waits, windows)
-  command_table.csv    Dante's command table (0x5a8e90)
+Inputs, all from the disc: pl000's motion scripts (GDATA 0 chunk 5: tools/motion_scripts.py's scripts_of), Dante's
+command table (SLUS_213.61 0x5a8e90: tools/command_table.py's rows_of), his weapons' config (chunk 11) and the
+executable's tables. START_BLENDS below is our own table: each script's opening blend as the game's handlers request it
+(their FUN_002500d0 calls' mode / frames, read from the code; docs/MOVESET_RE.md).
 
 Emits, for the scripts the test room plays:
   - the runtime motion name and an event list in motion frames:
@@ -107,6 +108,49 @@ def events(script):
                 if state is not None:
                     out.append((frame, "EV_GATE", b & 0xF, state))
     return motion, start, out
+
+
+# Each script's opening blend, in frames (START_BLENDS): the PS2's requests (FUN_002500d0 -> FUN_00254e80 -> FUN_00255420)
+# as read from Dante's handlers (0x21d000-0x2ea700): the call's mode / frames, or the script's first op 1 when the call
+# leaves them; mode 0 is 0 frames. Trickster's dashes take 3 (FUN_00225c90). See start_blends() for how it was read.
+START_BLENDS = {
+    "0:0": 10, "0:1": 5, "0:2": 5, "0:3": 0, "0:4": 0, "0:5": 0, "0:6": 0, "0:9": 0, "0:10": 0, "0:11": 5,
+    "0:12": 0, "0:13": 0, "0:14": 0, "0:17": 0, "0:18": 0, "0:19": 0, "0:30": 5, "0:31": 0, "0:32": 0, "0:33": 0,
+    "0:34": 0, "0:35": 0, "0:36": 5, "0:38": 3, "0:39": 3, "0:40": 5, "0:42": 0, "0:50": 0, "0:51": 5, "0:52": 0,
+    "0:58": 0, "1:0": 0, "1:1": 0, "1:2": 0, "1:3": 0, "1:4": 0, "1:5": 0, "1:6": 0, "1:7": 0, "1:9": 0,
+    "1:11": 0, "1:13": 0, "1:14": 3, "1:15": 0, "1:16": 0, "1:26": 0, "1:27": 0, "1:30": 0, "1:31": 0, "2:0": 5,
+    "2:1": 5, "2:2": 5, "2:3": 5, "3:1": 0, "3:3": 5, "3:4": 0, "3:5": 0, "3:6": 0, "3:7": 0, "3:8": 0,
+    "3:9": 0, "3:10": 0, "3:11": 3, "3:13": 0, "3:14": 0, "3:15": 0, "3:16": 0, "3:17": 0, "3:18": 0, "3:19": 0,
+    "3:29": 0, "3:31": 0, "3:32": 5, "3:40": 0, "3:41": 0, "3:42": 0, "3:46": 0, "3:47": 0, "3:48": 0, "3:49": 0,
+    "3:50": 0, "3:51": 0, "3:52": 0, "3:53": 0, "4:1": 0, "4:3": 0, "4:4": 0, "4:5": 0, "4:6": 0, "4:7": 0,
+    "4:8": 0, "4:10": 0, "4:11": 0, "4:19": 0, "4:22": 0, "4:23": 0, "4:24": 0, "4:25": 0, "4:26": 0, "4:27": 0,
+    "4:29": 0, "4:30": 0, "4:31": 0, "5:1": 0, "5:3": 0, "5:4": 0, "5:5": 0, "5:6": 0, "5:7": 0, "5:8": 0,
+    "5:9": 0, "5:10": 0, "5:11": 0, "5:17": 0, "5:18": 0, "5:19": 0, "5:20": 0, "5:21": 0, "5:22": 0, "5:23": 0,
+    "5:25": 0, "5:26": 0, "5:30": 0, "6:0": 5, "6:1": 5, "6:3": 0, "6:4": 10, "6:5": 10, "6:6": 10, "6:7": 10,
+    "6:8": 10, "6:9": 10, "6:10": 10, "6:11": 0, "6:12": 0, "6:14": 0, "6:15": 0, "6:16": 5, "6:17": 0, "6:19": 0,
+    "6:20": 0, "6:21": 5, "6:23": 5, "6:24": 5, "6:25": 0, "6:26": 0, "6:27": 0, "6:30": 0, "6:33": 10, "6:34": 0,
+    "6:35": 0, "6:36": 0, "6:40": 0, "6:41": 0, "6:42": 0, "6:43": 0, "6:53": 10, "6:57": 10, "6:59": 5, "7:1": 0,
+    "7:3": 3, "7:4": 0, "7:5": 0, "7:7": 0, "7:8": 0, "7:9": 0, "7:10": 0, "7:11": 0, "7:12": 0, "7:13": 0,
+    "7:14": 3, "7:15": 0, "7:16": 0, "7:17": 0, "7:24": 3, "7:25": 3, "7:27": 3, "7:28": 3, "7:29": 3, "7:30": 0,
+    "7:31": 0, "7:32": 0, "7:33": 0, "7:34": 3, "7:40": 0, "7:45": 0, "7:46": 0, "7:47": 0, "7:48": 0, "7:49": 0,
+    "7:50": 0, "7:51": 0, "7:52": 0, "7:53": 0, "7:54": 0, "7:55": 0, "7:56": 0, "7:57": 0, "7:58": 0, "7:59": 0,
+    "7:60": 0, "8:0": 0, "8:1": 0, "8:33": 0, "8:34": 0, "8:39": 0, "8:55": 0, "9:0": 10, "10:3": 0, "10:4": 0,
+    "10:13": 0, "13:0": 1, "13:4": 0, "13:5": 0, "13:7": 0, "13:8": 0, "13:9": 0, "13:10": 0, "13:11": 3, "13:12": 3,
+    "13:13": 3, "13:15": 5, "13:17": 0, "13:18": 0, "13:19": 3, "13:20": 0, "13:21": 0, "14:0": 3, "14:1": 0, "14:2": 5,
+    "14:3": 0, "14:4": 5, "14:5": 5, "14:6": 5, "14:7": 0, "14:8": 0, "14:10": 0, "14:11": 0, "15:0": 0, "15:1": 0,
+    "15:2": 0, "15:3": 0, "15:4": 0, "15:5": 0, "15:6": 0, "15:7": 0, "15:8": 0, "15:9": 0, "15:10": 0, "16:0": 0,
+    "16:1": 0, "16:3": 0, "16:4": 0, "16:5": 0, "16:7": 0, "16:8": 0, "16:9": 0, "16:10": 0, "16:20": 0, "16:21": 0,
+    "16:22": 0, "17:0": 5, "17:1": 3, "17:2": 0, "17:3": 0, "17:4": 0, "17:5": 0, "17:6": 5, "17:7": 0, "17:8": 3,
+    "17:9": 3, "17:10": 0, "17:11": 0, "18:15": 0, "18:16": 0, "18:17": 0, "18:18": 0, "19:0": 5, "19:1": 0, "19:2": 0,
+    "19:3": 0, "19:4": 0, "19:5": 0, "20:2": 0, "20:3": 5, "20:4": 0, "21:0": 10, "21:1": 0, "22:0": 0, "22:1": 0,
+    "22:2": 0, "22:3": 0, "23:0": 3, "23:1": 3, "23:2": 3, "23:3": 3, "23:5": 5, "23:6": 0, "23:7": 5, "23:8": 0,
+    "23:9": 5, "23:10": 0, "23:11": 3, "23:15": 5, "23:16": 5, "23:17": 3, "23:24": 3, "23:25": 3, "23:26": 3, "23:27": 3,
+    "24:0": 0, "24:1": 0, "24:2": 0, "24:3": 0, "24:4": 0, "24:6": 0, "24:7": 0, "24:8": 0, "24:9": 0, "24:10": 5,
+    "24:11": 0, "24:12": 0, "24:14": 0, "24:15": 0, "24:16": 0, "24:17": 0, "24:18": 0, "24:19": 0, "24:20": 0, "24:30": 0,
+    "24:31": 0, "24:32": 0, "24:33": 0, "24:34": 0, "24:35": 0, "24:37": 0, "24:38": 0, "24:39": 0, "24:40": 0, "24:41": 0,
+    "24:42": 0, "24:43": 0, "24:45": 0, "24:46": 0, "24:47": 0, "24:49": 0, "24:50": 0, "24:51": 0, "24:52": 0, "24:53": 0,
+    "24:54": 0, "24:55": 0, "24:57": 0, "24:58": 0, "24:59": 0, "25:0": 5, "25:1": 5, "26:1": 0, "26:2": 5, "32:1": 8,
+}
 
 
 def start_blends(moveset, scripts):
@@ -214,12 +258,24 @@ def build_moves(rows, weapon_cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--moveset", type=Path, default=Path("analysis/moveset"))
-    ap.add_argument("--out", type=Path, default=Path("psp/testroom/combat_data.h"))
+    ap.add_argument("--iso", type=Path, required=True, help="the player's own disc image")
+    ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
-    scripts = json.loads((a.moveset / "motion_scripts.json").read_text())
-    rows = list(csv.DictReader((a.moveset / "command_table.csv").open()))
-    weapon_cfg = (a.moveset.parent / "assets/gdata/slot_00000/chunk_011.bin").read_bytes()
+    import tempfile
+    import motion_scripts, command_table
+    from dmc3_image import AfsArchive, Iso9660
+    from dmc3_pac import PacReader
+    with Iso9660(a.iso) as iso:
+        m = AfsArchive(iso, "GDATA.AFS").entries[0]   # pl000.pac
+        read_at = lambda o, n: iso.read_file("GDATA.AFS", m["offset"] + o, n)
+        pac = PacReader(read_at, m["size"])
+        scripts = motion_scripts.scripts_of(read_at(pac.entries[5]["offset"], pac.entries[5]["size"]))
+        weapon_cfg = read_at(pac.entries[11]["offset"], pac.entries[11]["size"])
+        moves_cfg = read_at(pac.entries[9]["offset"], pac.entries[9]["size"])
+        elf = iso.read_file("SLUS_213.61")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "elf").write_bytes(elf)
+        rows = command_table.rows_of(command_table.reader(Path(tmp) / "elf"))
     gen_moves, gen_first, _ = build_moves(rows, weapon_cfg)
     all_scripts = list(SCRIPTS)
     for m in gen_moves:
@@ -232,7 +288,7 @@ def main():
          "typedef struct { unsigned short frame; unsigned char kind, a, b; } ScriptEvent;",
          "typedef struct { const char *key, *motion; short start; short count; const ScriptEvent *events; short blend; } ScriptData;",
          ""]
-    blends = start_blends(a.moveset, scripts)
+    blends = START_BLENDS
     script_rows = []
     for i, key in enumerate(all_scripts):
         motion, start, ev = events(scripts[key])
@@ -250,7 +306,6 @@ def main():
     # track, blended by +0x2430: near 0 at a level target, so the pose is column 2.
     # (The up / down blend isn't ported.) A script's layer 1 is the upper body,
     # layer 0 the legs.
-    elf = (a.moveset.parent / "disc/SLUS_213.61").read_bytes()
     phoff = struct.unpack_from("<I", elf, 0x1C)[0]
     _, seg_off, seg_va = struct.unpack_from("<III", elf, phoff)
     def script_motions(key):
@@ -345,7 +400,7 @@ def main():
     L += ["};", f"#define COMMAND_DATA_COUNT {n}", ""]
     # FUN_0024b510 cases 5/6/7/0xb: minimum height above the floor, from the
     # player config (archive chunk 9 at player+0x283c).
-    cfg = (a.moveset.parent / "assets/gdata/slot_00000/chunk_009.bin").read_bytes()
+    cfg = moves_cfg   # chunk 9 (+0x283c), read from the disc above
     h = {k: struct.unpack_from("<f", cfg, off)[0] for k, off in ((5, 0x2F8), (6, 0x2FC), (7, 0x114), (11, 0x32C))}
     L += ["/* Extra check -> minimum height above the floor (cm), or <0 = not a height check. */",
           "static float command_min_height(int check) {",

@@ -101,9 +101,9 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--header", type=Path, required=True)
     args = ap.parse_args()
-    elf = gen_enemy_ai.Elf((ROOT / "analysis" / "disc" / "SLUS_213.61").read_bytes())
     args.output.mkdir(parents=True, exist_ok=True)
     with Iso9660(args.iso) as iso:
+        elf = gen_enemy_ai.Elf(iso.read_file("SLUS_213.61"))   # the player's own executable, from the disc
         rows = room_settings(iso, elf)
         sdata = AfsArchive(iso, "SDATA.AFS")
         # The menus' (the game's menu code loads 0x81, Option.adx; the results screen's 0x82, Result.adx).

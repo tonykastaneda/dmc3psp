@@ -106,6 +106,18 @@ other generator reads only the ISO (and the repository's own tools).
    only in our notes becomes a small table in the generator's own code.
 3. `tools/check_data_free.py` scans the built EBOOT and the generated sources for game data left in, in the build.
 
+## The ISO alone (step 3)
+
+- `gen_music.py` reads `SLUS_213.61` from the ISO (it used the extracted copy under analysis/disc).
+- `gen_combat_data.py` takes `--iso`: pl000's scripts come from GDATA 0's chunk 5 (`motion_scripts.scripts_of`), the
+  command table from the disc's executable (`command_table.rows_of`), chunks 9 and 11 from the same pack, and the
+  executable's tables from the disc. The scripts' opening blends, which our notes had read from the decompiled
+  handlers (motion_calls.csv), are a table in the generator's own code (`START_BLENDS`, 360 entries: our reading of
+  the code's call arguments, not the game's data). Its header now goes to build/testroom/generated like the others
+  (it was psp/testroom/combat_data.h, local), and it is byte for byte what the notes gave.
+
+No generator the build runs reads analysis/ now.
+
 ## Measurements
 
 | | EBOOT bytes | Boot (in-app, main to ready) | Heap free after boot |
