@@ -18,6 +18,11 @@
 #pragma GCC diagnostic ignored "-Wunused-const-variable"
 #include "model_runtime.h"
 #include "boss_doppel_runtime.h"
+#ifdef DP_COUNT_doppel_coat_cloth   /* a pack's (DP_BOSS_DOPPEL.BIN): the script's length from the stub */
+#define DG_CLOTH_BYTES(t) (DP_COUNT_##t * sizeof(t[0]))
+#else
+#define DG_CLOTH_BYTES(t) sizeof(t)
+#endif
 #include "boss_doppel_regions.h"
 
 /* CEm034 at AI rank 0. Frames and distances keep the original 60 Hz / centimetre units. Addresses are
@@ -445,7 +450,7 @@ static void coat_cloth(const Transform *base) {
     memcpy(bp, base->p, sizeof(bp));
     memcpy(br, base->m, sizeof(br));
     demo_cloth_apply(DEMO_CLOTH_GAMEPLAY + 2, bp, br, 0, 0, wp, wr, mesh->parents, local, n,
-                     doppel_coat_cloth, sizeof(doppel_coat_cloth), floorf(cloth_clock), caps, 6);
+                     doppel_coat_cloth, DG_CLOTH_BYTES(doppel_coat_cloth), floorf(cloth_clock), caps, 6);
     for (i = 0; i < n; ++i) {
         memcpy(coat_pose[i].p, wp + i * 3, sizeof(float) * 3);
         for (k = 0; k < 3; ++k) memcpy(coat_pose[i].m[k], wr + i * 9 + k * 3, sizeof(float) * 3);

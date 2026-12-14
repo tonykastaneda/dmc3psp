@@ -168,3 +168,4 @@ only Python.
 | `boss_vergilpl_motions.h` | DP_BOSS_VERGILPL_MOTIONS.BIN, 560 KB | Vergil mode and Mission 13: identical stills |
 | `vergil_player_data.h` | DP_VERGIL_PLAYER_DATA.BIN, 25 KB | Vergil mode and Mission 13: identical stills |
 | `new_vergil_data.h` | DP_NEW_VERGIL_DATA.BIN, 55 KB | Vergil mode (his slash) and Mission 13: identical stills |
+| `boss_doppel_regions.h` | DP_BOSS_DOPPEL_REGIONS.BIN, under 1 KB | the street and Mission 2: identical stills; the boss's data byte-checked |
