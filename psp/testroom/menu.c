@@ -509,6 +509,9 @@ static void sync_mission_rows(const MenuChoice *choice) {
 /* Mission Select, every row where the disc lays it out (its bar, its label), in the game's order (0x5db2d0): the six
  * modes, Bloody Palace, Demo Digest, Total Ranking, Gallery, Save and Load (sharing a bar). A row not open is dim and
  * the cursor skips it. The modes' arrows and digits are the disc's, each mode's row a row-height under the last. */
+/* While the port's in development, Mission Select's Demo Digest row is the Debug Room (its bar, "DEBUG ROOM" over
+ * its label's place, always open). 0 puts Demo Digest back: its code is all still here (digest_run). */
+#define DIGEST_ROW_IS_DEBUG_ROOM 1
 static int row_open(int r) {
     if (r <= ROW_PALACE) return modes_open >> r & 1;
     if (r == ROW_RANKING || r == ROW_DIGEST) return 1;
@@ -559,7 +562,11 @@ static void draw_missions(const MenuChoice *c, int row) {
         int open = row_open(i);
         unsigned int color = !open ? LOCKED : i == row ? BRIGHT : DIM;
         if (i != ROW_LOAD) draw_quad(GROUP_MISSION_ROWS, bars[i], open || i >= ROW_SAVE ? BRIGHT : 0xa0ffffff);
-        if (i < ROW_SAVE) draw_quad_left(GROUP_MISSION_LABELS, labels[i], color);
+        if (DIGEST_ROW_IS_DEBUG_ROOM && i == ROW_DIGEST) {
+            const Quad *q = group_quad(GROUP_MISSION_LABELS, labels[i]), *p = group_quad(GROUP_MISSION_LABELS, labels[ROW_PALACE]);
+            float h = (p->y1 - p->y0) * UNIT * 1.45f, mid = SCR_H / 2.0f - (q->y0 + q->y1) * 0.5f * UNIT;   /* Bloody Palace's letters' height */
+            menu_font_draw(SCR_W / 2.0f + (p->x0 * layout_spread + layout_dx) * UNIT, mid - h * 0.5f, h, "DEBUG ROOM", color);
+        } else if (i < ROW_SAVE) draw_quad_left(GROUP_MISSION_LABELS, labels[i], color);
         else draw_quad(GROUP_MISSION_LABELS, labels[i], color);   /* Save and Load: the PSP's save utility */
         if (i >= MENU_MODES || !open) continue;
         if (i == row) {
@@ -1053,6 +1060,9 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                 if (pressed & PSP_CTRL_SELECT) { c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break; }   /* the port's */
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_GALLERY) { frame = gallery_run(pad, after_frame, frame); held = 0xffffffffu; break; }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_RANKING) { frame = ranking_run(pad, after_frame, frame); held = 0xffffffffu; break; }
+                if ((pressed & PSP_CTRL_CROSS) && row == ROW_DIGEST && DIGEST_ROW_IS_DEBUG_ROOM) {
+                    c->mission = MENU_DEBUG_ROOM; next = SCREEN_DONE; leaving = 1; break;
+                }
                 if ((pressed & PSP_CTRL_CROSS) && row == ROW_DIGEST) {
                     held = 0xffffffffu;
                     if (digest_run(pad, after_frame, &frame)) { c->mission = MENU_DEMO_DIGEST; next = SCREEN_DONE; leaving = 1; }
