@@ -178,6 +178,7 @@ The originals are 4:3. `tools/prepare_menu.py` recomposes each screen from its l
 
 - **Title:** Vergil anchors left, Dante right, the logo stays centred, and the white and the band span the screen.
 - **Mission Select:** the list stays at the left, and the background's lettering keeps its proportions while its plain part extends. The costume portrait is left out on request.
+- **Options:** Dante's disc backdrop anchors to the right while the left side extends to fill 480×272. Options fits the PSP settings into the first eight row positions from the disc's MOD. Game Options uses its own MOD, and Control uses the disc's two-column layout for PSP bindings. The labels and values use the title menu's Cormorant Garamond, the selected row uses Status's red brush strip, and Volume uses the disc's eight segments. The artwork is shaded behind the text and the owner's credit.
 - **Banners:** zoomed to fill the width, losing some of the top and bottom.
 - **Text:** an item's centre spreads out with the screen, but the item keeps its true shape.
 - **Movies:** filled to the width and cropped top and bottom, as the HD Collection does.
@@ -190,8 +191,8 @@ Everything comes off the player's disc when building:
 
 | What | Where |
 | --- | --- |
-| Menu art and layout | GDATA slots, flat MODs with TIM2 sets. Some pair a MOD with the set before it, others after: title 2820, Mission Select 3183, banners 1506 (M1) and 1514 (M2) in English, strip 1673, Now Loading 2831, pause 2075, Mission Clear 1665 |
-| Other menus, not used yet | Options 2091, language 2116, load/save 3528, costumes 3191-3223, styles from 1723 |
+| Menu art and layout | GDATA slots, flat MODs with TIM2 sets. Some pair a MOD with the set before it, others after: title 2820, Mission Select 3183, banners 1506 (M1) and 1514 (M2) in English, strip 1673, Now Loading 2831, pause 2075, Mission Clear 1665, Options 2084, Game Options 2091, Control layout 2093 |
+| Other menus, not used yet | Language 2116, load/save 3528, costumes 3191-3223, styles from 1723 |
 | Mission 1's stage | `st000`, slot 272, with its data in 273 |
 | Mission 2's stage | `st001`, slot 276, with its data in 277 |
 | Movies | MDATA1.AFS and MDATA2.AFS: MPEG-2 at 512x320, ADX sound, about 45 minutes and 2.2 GB |

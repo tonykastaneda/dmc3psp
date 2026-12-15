@@ -18,6 +18,7 @@
 #include "result.h"
 #include "sfx.h"
 #include "bloody_palace.h"
+#include "options.h"
 
 #define SCR_W 480
 #define SCR_H 272
@@ -318,6 +319,95 @@ static void end_2d(void) {
     sceGuEnable(GU_ALPHA_TEST);
     sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
     sceGuTexMode(GU_PSM_T8, 0, 0, 1);
+}
+
+int menu_options_art_loaded(void) {
+    return header && header->images > IMG_OPTIONS && header->groups > GROUP_CONTROL_RIGHT &&
+           MENU_GLYPH_ATLAS >= 0 && image_get(IMG_OPTIONS);
+}
+
+/* English Options' MOD has more settings than the port. Use its first eight row positions in screen order. */
+static const int options_slots[] = {26, 19, 2, 1, 21, 3, 4, 5};
+static const int game_options_slots[] = {1, 6, 11};
+
+static void options_cursor(float left, float top, float right, float bottom) {
+    const Quad *bar = group_quad(GROUP_STATUS_BARS, 1);
+    const Quad *arrow = group_quad(GROUP_OPTIONS_WIDGETS, 1);
+    float y = (top + bottom) * 0.5f;
+    bind_atlas(bar->atlas);
+    sprite(bar->u0, bar->v0, bar->u1, bar->v1, left - 7.0f, bottom - 8.0f,
+           right, bottom + 4.0f, BRIGHT);
+    bind_atlas(arrow->atlas);
+    sprite(arrow->u0, arrow->v0, arrow->u1, arrow->v1, left - 16.0f, y - 6.0f,
+           left - 3.0f, y + 6.0f, BRIGHT);
+}
+
+static void options_volume_draw(float row_y, int level) {
+    /* The disc's eight segments, moved together to the port's Volume row. */
+    const Quad *segment = group_quad(GROUP_OPTIONS_WIDGETS, 8);
+    float dy = row_y - (segment->y0 + segment->y1) * 0.5f;
+    int i;
+    for (i = 0; i < OPTIONS_VOLUME_MAX; ++i)
+        draw_quad_offset(GROUP_OPTIONS_WIDGETS, 8 + i, i < level ? BRIGHT : 0xff383838u, 0.0f, dy, 0);
+}
+
+void menu_draw_options(MenuOptionsLayout layout, const char *title, const MenuOptionsRow *rows,
+                       int count, int selected, const char *hint, int edit_digit) {
+    const Quad *first = group_quad(GROUP_OPTIONS_LABELS, options_slots[0]);
+    float saved_spread = layout_spread, saved_dx = layout_dx, hint_x, hint_y, unused_r, unused_b;
+    int i;
+    begin_2d();
+    draw_image(IMG_OPTIONS);
+    if (layout == MENU_OPTIONS_CONTROL) {
+        menu_draw_wash(0x78000000u);
+        begin_2d();
+    }
+    layout_spread = 1.0f;
+    layout_dx = -EDGE_UNITS;
+    unit_box(first->x0, first->y0, first->x1, first->y1, &hint_x, &hint_y, &unused_r, &unused_b);
+    font_in_quads(layout == MENU_OPTIONS_GAME ? GROUP_GAME_OPTIONS : GROUP_OPTIONS_LABELS,
+                  0, 0, title, -1, BRIGHT);
+
+    for (i = 0; i < count; ++i) {
+        const Quad *q;
+        float l, t, r, b, h, y, value_x, width, available;
+        unsigned int color = i == selected ? BRIGHT : 0xffd5cbd0u;
+        if (layout == MENU_OPTIONS_CONTROL) {
+            int right = i >= 7;
+            layout_dx = right ? EDGE_UNITS * 0.4f : -EDGE_UNITS;
+            q = group_quad(right ? GROUP_CONTROL_RIGHT : GROUP_CONTROL_LEFT, right ? i - 7 : i);
+        } else if (layout == MENU_OPTIONS_GAME) {
+            q = group_quad(GROUP_GAME_OPTIONS, game_options_slots[i]);
+        } else {
+            q = group_quad(GROUP_OPTIONS_LABELS, options_slots[i]);
+        }
+        unit_box(q->x0, q->y0, q->x1, q->y1, &l, &t, &r, &b);
+        h = (b - t) * 1.06f;
+        y = (t + b - h) * 0.5f;
+        if (i == selected) options_cursor(l, t, r, b);
+
+        width = menu_font_width(h, rows[i].label);
+        value_x = layout == MENU_OPTIONS_CONTROL ?
+            r + 50.0f - menu_font_width(h, rows[i].value) :
+            SCR_W / 2.0f + (layout_dx + 27.0f) * UNIT - menu_font_width(h, rows[i].value) * 0.5f;
+        available = rows[i].value[0] ? value_x - 9.0f - l : r - l;
+        if (width > 0.0f) menu_font_draw_scaled(l, y, h, fminf(1.0f, available / width), rows[i].label, color);
+        if (rows[i].volume >= 0) {
+            options_volume_draw((q->y0 + q->y1) * 0.5f, rows[i].volume);
+        } else if (rows[i].value[0]) {
+            menu_font_draw(value_x, y, h, rows[i].value, color);
+        }
+        if (layout == MENU_OPTIONS_EDIT && i == selected) {
+            int digit = (int)strlen(rows[i].label) - edit_digit - 1;
+            char prefix[16];
+            snprintf(prefix, sizeof prefix, "%.*s", digit, rows[i].label);
+            menu_font_draw(l + menu_font_width(h, prefix), y + h * 0.62f, h, "^", BRIGHT);
+        }
+    }
+    menu_font_draw(hint_x, 221.0f, 20.0f, hint, BRIGHT);
+    layout_spread = saved_spread;
+    layout_dx = saved_dx;
+    end_2d();
 }
 
 static void fade_overlay(float amount) {

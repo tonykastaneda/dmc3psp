@@ -730,8 +730,8 @@ enum { OPT_GAME, OPT_LANGUAGE, OPT_SUBTITLES, OPT_VOLUME, OPT_CONTROL, OPT_DEFAU
 enum { GAME_TURBO, GAME_RETICLE, GAME_EXIT, GAME_ROWS };
 enum { CONTROL_DEFAULT = OPTIONS_BINDINGS, CONTROL_EXIT, CONTROL_ROWS };
 enum { CHEAT_HEALTH, CHEAT_FUNDS, CHEAT_ORBS, CHEAT_XP, CHEAT_STYLE, CHEAT_GUN, CHEAT_EXIT, CHEAT_ROWS };
-static const char *const option_labels[] = {"Game Options", "Language", "Subtitles", "Volume", "Control", "Default", "Debug", "Exit"};
-static const char *const game_labels[] = {"Turbo", "Lock-on Display", "Exit"};
+static const char *const option_labels[] = {"GAME OPTIONS", "LANGUAGE", "SUBTITLES", "VOLUME", "CONTROL", "DEFAULT", "DEBUG", "EXIT"};
+static const char *const game_labels[] = {"TURBO", "LOCK-ON DISPLAY", "EXIT"};
 static const char *const cheat_labels[] = {
     "Infinite Health", "Infinite Orbs", "Edit Orbs", "Add Style XP", "Edit Style Level", "Edit Gun Level", "Exit",
 };
@@ -1576,12 +1576,12 @@ static void draw_volume_bar(int y) {
     sceGuEnable(GU_TEXTURE_2D);
 }
 
-static void draw_options_page(void) {
+static void draw_options_page(int styled) {
     static const char *const titles[] = {"DEBUG", "OPTIONS", "GAME OPTIONS", "CONTROL", "CHEATS", "CHEATS"};
-    const char *hint = "X Select    O Back";
-    int i, rows = 0, step = 20;
-    sceGuColor(0xff60c8ffu);
-    draw_text(32, 28, titles[options_page]);
+    MenuOptionsRow lines[CONTROL_ROWS] = {0};
+    MenuOptionsLayout layout = MENU_OPTIONS_ROOT;
+    const char *hint = "X Select     O Back";
+    int i, rows = 0, step = 20, selected = options_row;
     switch (options_page) {
     case PAGE_OPTIONS:
         rows = OPT_ROWS;
@@ -1590,9 +1590,14 @@ static void draw_options_page(void) {
         if (options_row == OPT_VOLUME) hint = "Left / Right  Game volume    O Back";
         if (options_row == OPT_SUBTITLES) hint = "Left / Right  Subtitle language    O Back";
         break;
-    case PAGE_GAME: rows = GAME_ROWS; break;
+    case PAGE_GAME:
+        rows = GAME_ROWS;
+        layout = MENU_OPTIONS_GAME;
+        if (options_row != GAME_EXIT) hint = "Left / Right  Change     O Back";
+        break;
     case PAGE_CONTROL:
         rows = CONTROL_ROWS;
+        layout = MENU_OPTIONS_CONTROL;
         step = 13;
         hint = "Left / Right  Swap buttons    X Select    O Back";
         break;
@@ -1606,56 +1611,78 @@ static void draw_options_page(void) {
         int digits = cheat_row == CHEAT_ORBS ? 9 : cheat_row == CHEAT_XP ? 6 : 1;
         const char *target = cheat_row == CHEAT_GUN ? player_weapon_name(cheat_gun + 5) :
                              cheat_row == CHEAT_ORBS ? "Red Orbs" : player_style_name((Style)cheat_style);
-        int digit_x = 32 + (digits - edit_digit - 1) * 8;
         snprintf(value, sizeof(value), "%0*d", digits, edit_value);
-        sceGuColor(0xffffffffu);
-        draw_text(32, 63, cheat_labels[cheat_row]);
-        draw_text(32, 84, target);
-        draw_text(32, 116, value);
-        sceGuColor(0xff60c8ffu);
-        draw_text(digit_x, 127, "^");
         hint = digits == 1 ? "Up / Down  Level    X Apply    O Cancel" :
-                            "Left / Right  Digit    Up / Down  Change";
-        if (digits != 1) draw_text(32, 199, "X Apply    O Cancel");
-        break;
+                            "Left / Right  Digit    Up / Down  Change    X Apply    O Cancel";
+        lines[0] = (MenuOptionsRow){.label = cheat_labels[cheat_row], .volume = -1};
+        lines[1] = (MenuOptionsRow){.label = target, .volume = -1};
+        lines[2] = (MenuOptionsRow){.label = value, .volume = -1};
+        if (styled) {
+            menu_draw_options(MENU_OPTIONS_EDIT, titles[options_page], lines, 3, 2, hint, edit_digit);
+        } else {
+            sceGuColor(0xff60c8ffu);
+            draw_text(32, 28, titles[options_page]);
+            sceGuColor(0xffffffffu);
+            draw_text(32, 63, lines[0].label);
+            draw_text(32, 84, lines[1].label);
+            draw_text(32, 116, value);
+            sceGuColor(0xff60c8ffu);
+            draw_text(32 + (digits - edit_digit - 1) * 8, 127, "^");
+            sceGuColor(0xffbbbbbb);
+            if (digits != 1) draw_text(32, 199, "X Apply    O Cancel");
+            draw_text(32, 227, digits == 1 ? hint : "Left / Right  Digit    Up / Down  Change");
+        }
+        return;
     }
     default: return;
     }
     for (i = 0; i < rows; ++i) {
-        char value[36] = {0};
+        char *value = lines[i].value;
+        size_t size = sizeof(lines[i].value);
         const char *label = NULL;
-        int y = 55 + step * i;
+        lines[i].volume = -1;
         switch (options_page) {
         case PAGE_OPTIONS:
             label = option_labels[i];
-            if (i == OPT_LANGUAGE) snprintf(value, sizeof(value), "English");
-            if (i == OPT_SUBTITLES) snprintf(value, sizeof(value), "%s", options_subtitles ? "English" : "Off");
+            if (i == OPT_LANGUAGE) snprintf(value, size, "English");
+            if (i == OPT_SUBTITLES) snprintf(value, size, "%s", options_subtitles ? "English" : "Off");
+            if (i == OPT_VOLUME) lines[i].volume = options_volume;
             break;
         case PAGE_GAME:
             label = game_labels[i];
-            if (i == GAME_TURBO) snprintf(value, sizeof(value), "%s", on_off(game_turbo));
-            if (i == GAME_RETICLE) snprintf(value, sizeof(value), "%s", on_off(options_lock_on_display));
+            if (i == GAME_TURBO) snprintf(value, size, "%s", on_off(game_turbo));
+            if (i == GAME_RETICLE) snprintf(value, size, "%s", on_off(options_lock_on_display));
             break;
         case PAGE_CONTROL:
             label = i == CONTROL_DEFAULT ? "Default Controls" : i == CONTROL_EXIT ? "Exit" : options_action_names[i];
-            if (i < OPTIONS_BINDINGS) snprintf(value, sizeof(value), "%s", options_button_name(i));
+            if (i < OPTIONS_BINDINGS) snprintf(value, size, "%s", options_button_name(i));
             break;
         case PAGE_CHEATS:
             label = cheat_labels[i];
-            if (i == CHEAT_HEALTH) snprintf(value, sizeof(value), "%s", on_off(player_infinite_health));
-            if (i == CHEAT_FUNDS) snprintf(value, sizeof(value), "%s", on_off(shop_state.infinite_orbs));
-            if (i == CHEAT_ORBS) snprintf(value, sizeof(value), "%d", shop_state.red_orbs);
-            if (i == CHEAT_XP) snprintf(value, sizeof(value), "%s  %u", player_style_name((Style)cheat_style), player_style_xp[cheat_style]);
-            if (i == CHEAT_STYLE) snprintf(value, sizeof(value), "%s  Lv %d", player_style_name((Style)cheat_style), player_style_level((Style)cheat_style));
-            if (i == CHEAT_GUN) snprintf(value, sizeof(value), "%s  Lv %d", player_weapon_name(cheat_gun + 5), bullets_level(cheat_gun));
+            if (i == CHEAT_HEALTH) snprintf(value, size, "%s", on_off(player_infinite_health));
+            if (i == CHEAT_FUNDS) snprintf(value, size, "%s", on_off(shop_state.infinite_orbs));
+            if (i == CHEAT_ORBS) snprintf(value, size, "%d", shop_state.red_orbs);
+            if (i == CHEAT_XP) snprintf(value, size, "%s  %u", player_style_name((Style)cheat_style), player_style_xp[cheat_style]);
+            if (i == CHEAT_STYLE) snprintf(value, size, "%s  Lv %d", player_style_name((Style)cheat_style), player_style_level((Style)cheat_style));
+            if (i == CHEAT_GUN) snprintf(value, size, "%s  Lv %d", player_weapon_name(cheat_gun + 5), bullets_level(cheat_gun));
             break;
         default: break;
         }
-        sceGuColor(i == options_row ? 0xff60c8ffu : 0xffedededu);
-        if (i == options_row) draw_text(16, y, ">");
-        draw_text(32, y, label);
-        if (options_page == PAGE_OPTIONS && i == OPT_VOLUME) draw_volume_bar(y);
-        else draw_text(256, y, value);
+        lines[i].label = label;
+    }
+    if (styled) {
+        menu_draw_options(layout, titles[options_page], lines, rows, selected, hint, 0);
+        return;
+    }
+    sceGuColor(0xff60c8ffu);
+    draw_text(32, 28, titles[options_page]);
+    for (i = 0; i < rows; ++i) {
+        int y = 55 + step * i;
+        sceGuColor(i == selected ? 0xff60c8ffu : 0xffedededu);
+        if (i == selected) draw_text(16, y, ">");
+        draw_text(32, y, lines[i].label);
+        if (lines[i].volume >= 0) draw_volume_bar(y);
+        else draw_text(256, y, lines[i].value);
     }
     sceGuColor(0xffbbbbbb);
     draw_text(32, 227, hint);
@@ -1663,6 +1690,7 @@ static void draw_options_page(void) {
 
 static void draw_debug_menu(int viewer) {
     char lines[DEBUG_ITEMS][32];
+    int styled_options = options_page != PAGE_DEBUG && menu_options_art_loaded();
     /* Its rows and help line stay above the credit (SCR_HEIGHT - 26), which doesn't move. */
     int i, x = SCR_WIDTH / 2 - 88, y = SCR_HEIGHT / 2 - 46 - 12 * (DEBUG_ITEMS - 10);
     snprintf(lines[DEBUG_SPEED], sizeof(lines[0]), "Game speed     %s", game_turbo ? "TURBO" : "NORMAL");
@@ -1678,10 +1706,12 @@ static void draw_debug_menu(int viewer) {
     snprintf(lines[DEBUG_FPS], sizeof(lines[0]), "FPS Counter    %s", fps_counter_on ? "ON" : "OFF");
     snprintf(lines[DEBUG_CHEATS], sizeof(lines[0]), "Cheats");
     snprintf(lines[DEBUG_RESUME], sizeof(lines[0]), "Resume");
-    fx_screen_tint(options_page == PAGE_DEBUG ? 0xa0000000u : 0xcb000000u);
+    if (styled_options) draw_options_page(1);
+    else fx_screen_tint(options_page == PAGE_DEBUG ? 0xa0000000u : 0xcb000000u);
     sceGuDisable(GU_DEPTH_TEST);
     sceGuDisable(GU_LIGHTING);
     sceGuEnable(GU_ALPHA_TEST);
+    sceGuDisable(GU_BLEND);
     sceGuTexImage(0, FONT_TEX_SIZE, FONT_TEX_SIZE, FONT_TEX_SIZE, font_texture);
     sceGuTexFilter(GU_NEAREST, GU_NEAREST);
     sceGuTexFlush();
@@ -1696,8 +1726,8 @@ static void draw_debug_menu(int viewer) {
         }
         sceGuColor(0xffa0a0a0u);
         draw_text(x, y + 16 + DEBUG_ITEMS * 12 + 8, "X change  O close");
-    } else {
-        draw_options_page();
+    } else if (!styled_options) {
+        draw_options_page(0);
     }
     /* DO NOT REMOVE, EDIT OR MOVE: the owner's credit (psp/testroom/credit.h, CLAUDE.md / AGENTS.md). */
     sceGuColor(0xff909090u);
