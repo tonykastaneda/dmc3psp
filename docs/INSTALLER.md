@@ -101,7 +101,8 @@ instance, is a new class (`kind = "folder"`) and a line in `SOURCES`. Today ther
 | 55 cutscenes | `prepare_demo.py` | DEMO_, DSTG_, DAUD_*.BIN (the list is the build's `$DemoId` list) |
 | 19 movies | `prepare_movies.py` | MOVIES/*.MOV, one step each (the build doesn't run it; its movies were made by hand) |
 | the File pages | `prepare_file.py` | FILE.BIN, FILEPAGE.BIN and the 111 MOVIES/F*.MOV films |
-| 40 more | the build's other generators | the other headers and BIN files, the XMB pictures |
+| menus | `prepare_menu.py` | MENU.BIN with the PS2 Options backdrop, layout and volume art converted from the player's ISO |
+| 39 more | the build's other generators | the other headers and BIN files, the XMB pictures |
 | 81 packs | `header2bin.py` without `--verify` (after every header) | DP_*.BIN (the list is the build's `$DataPacks`) |
 | the EBOOT | the installer itself | EBOOT.PBP |
 

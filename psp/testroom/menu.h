@@ -86,6 +86,17 @@ void menu_draw_wash(unsigned int color);   /* a full-screen colour (ABGR) over w
  * 2 the words (0 REBIRTH, 1 CONTINUE, 2 RESTART THE MISSION, 3 END, then YES / NO pairs for each in that order). */
 void menu_draw_gameover(int part, int index, unsigned int color, int digit);
 float menu_font_draw_scaled(float x, float y, float height, float width_scale, const char *text, unsigned int color);
+typedef enum {
+    MENU_OPTIONS_ROOT, MENU_OPTIONS_GAME, MENU_OPTIONS_CONTROL, MENU_OPTIONS_EDIT
+} MenuOptionsLayout;
+typedef struct {
+    const char *label;
+    char value[36];
+    int volume;     /* -1 for a text value */
+} MenuOptionsRow;
+int menu_options_art_loaded(void);
+void menu_draw_options(MenuOptionsLayout layout, const char *title, const MenuOptionsRow *rows,
+                       int count, int selected, const char *hint, int edit_digit);
 void shop_open(ShopState *state);
 int shop_update(unsigned int pressed);   /* 1 when the player leaves */
 void shop_draw(void);                    /* inside an open display list */

@@ -46,6 +46,7 @@ MISSIONS = 2
 
 # How a layer goes from 4:3 to the wide screen:
 SPAN, LEFT, RIGHT, CENTRE, ZOOM, EXTEND = "span", "left", "right", "centre", "zoom", "extend"
+EXTEND_LEFT = "extend left"
 EDGE = SCREEN_UNITS_X - 256.0     # how far a +-256 layer moves to sit against the screen's edge
 # (name, layers), a layer being (slot, MOD chunk, whether its texture set comes after it, placement, {quads: placement}).
 # A placement in the dict overrides the layer's for that quad, and None leaves the quad out.
@@ -112,6 +113,8 @@ ITEM_PRICES = 0x5DB680    # in SLUS_213.61: 8 items x 8 prices, rising with each
 ITEM_MAX_HELD, ITEM_MAX_BUYS = 0x61A868, 0x61A870   # s8 each: how many can be held, and bought (< 1: no limit)
 # The pause menu's Status (CUIDStatusIndex): laid out like Customize, its Item page is the item shop's screen.
 STATUS = 2637
+# English Options, Game Options and Button Configuration. The first two share the same Dante backdrop.
+OPTIONS, GAME_OPTIONS, BUTTON_CONFIG = 2084, 2091, 2093
 # Its pages (FUN_0041b910 loads them by id, FUN_004392b0's table gives the English slot): Equip id6000 = 3387 with the
 # weapon names id6003 = 3403 (guns) and id6002 = 3395 (devil arms); Map id1908 = 2982; File id870 = 2719 with id820 = 2647.
 STATUS_EQUIP, EQUIP_GUN_NAMES, EQUIP_ARM_NAMES = 3387, 3403, 3395
@@ -138,6 +141,7 @@ IMAGES += [
     ("IMG_GUN_SHOP", "all", GUN_SHOP),
     ("IMG_EQUIP_SHOP", "all", EQUIP_SHOP),
     ("IMG_STYLE_SHOP", "all", STYLE_SHOP),
+    ("IMG_OPTIONS", [(OPTIONS, 5, False, EXTEND_LEFT, {})]),
 ]
 GROUPS = [
     ("GROUP_TITLE_OPTIONS", TITLE, 3, False),
@@ -290,6 +294,15 @@ FONT_ATLAS = 512
 # Hunter Rank / Rank Bonus / Boss Bonus, 8 and 9 the two bonuses (five digits), 10 the overall rank's letter (an object
 # each: S, A, B, C, D), 11 the band, 12 Save / Mission Select / Next, 13 the overall letter as it lands.
 GROUPS += [(f"GROUP_RESULT_{m}", RESULT, 1 + 2 * m, False) for m in range(14)]
+
+# Append these atlases after the existing fonts so their indices stay compatible with older MENU.BIN files.
+OPTION_GROUPS = [
+    ("GROUP_OPTIONS_LABELS", OPTIONS, 3, False),
+    ("GROUP_OPTIONS_WIDGETS", OPTIONS, 7, False),
+    ("GROUP_GAME_OPTIONS", GAME_OPTIONS, 5, False),
+    ("GROUP_CONTROL_LEFT", BUTTON_CONFIG, 3, False),
+    ("GROUP_CONTROL_RIGHT", BUTTON_CONFIG, 5, False),
+]
 
 
 def font_labels(quads, groups):
@@ -505,7 +518,22 @@ def bake(slots, layers, background=(0, 0, 0, 255)):
                 at = x0 + (x1 - x0) * 2 / 5 - EDGE
                 place(canvas, source, (left, top, cut, bottom), x0 - EDGE, y0, at, y1)
                 place(canvas, source, (cut, top, right, bottom), at, y0, SCREEN_UNITS_X, y1)
+            elif how == EXTEND_LEFT:
+                # The portrait is on the right. Keep it at the original scale and widen the area behind the labels.
+                cut = left + (right - left) * 2 // 5
+                at = x0 + (x1 - x0) * 2 / 5 + EDGE
+                place(canvas, source, (left, top, cut, bottom), -SCREEN_UNITS_X, y0, at, y1)
+                place(canvas, source, (cut, top, right, bottom), at, y0, x1 + EDGE, y1)
     return canvas.convert("RGB").resize((ART_W, ART_H), Image.Resampling.LANCZOS)
+
+
+def options_contrast(image):
+    """Shade the label area and credit footer, feathering into the disc portrait."""
+    from PIL import ImageChops
+    across = [78 + round(177 * min(1, max(0, (x - 226) / 100))) for x in range(ART_W)]
+    down = [255 - round(201 * min(1, max(0, (y - 224) / 24))) for y in range(ART_H)]
+    mask = Image.frombytes("L", image.size, bytes(x * y // 255 for y in down for x in across))
+    return ImageChops.multiply(image, mask.convert("RGB"))
 
 
 def rgb565(image):
@@ -538,6 +566,31 @@ def align(blob):
     return len(blob)
 
 
+def add_groups(slots, sources, atlases, groups, quads, layout_only=()):
+    atlas_index, atlas_content = {}, {}
+    for name, slot, chunk, after in sources:
+        first = len(quads)
+        if slot is None:
+            quads.extend((0, 0.0, 0.0, 0.0, 0.0, *rect) for rect in chunk)
+        else:
+            parts = split_pac(slots[slot])
+            sets = None if name in layout_only else chunk_textures(parts, chunk, after)
+            for texture, *rest in mod_quads(parts[chunk]):
+                if sets is None:
+                    quads.append((0, *rest))
+                    continue
+                key = (slot, chunk + 1 if after else chunk, min(texture, len(sets) - 1))
+                if key not in atlas_index:
+                    # The same picture in several sets (the results' digit font is in nine) is kept once.
+                    same = atlas_content.get(sets[key[2]][2])
+                    if same is None:
+                        same = atlas_content[sets[key[2]][2]] = len(atlases)
+                        atlases.append(sets[key[2]])
+                    atlas_index[key] = same
+                quads.append((atlas_index[key], *rest))
+        groups.append((first, len(quads) - first))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso", type=Path)
@@ -550,7 +603,7 @@ def main():
     with Iso9660(args.iso) as iso:
         afs = AfsArchive(iso, "GDATA.AFS")
         read = lambda slot: iso.read_file("GDATA.AFS", afs.entries[slot]["offset"], afs.entries[slot]["size"])
-        wanted = {g[1] for g in GROUPS if g[1] is not None} | {NOW_LOADING} | set(SHOP_TEXT)
+        wanted = {g[1] for g in GROUPS + OPTION_GROUPS if g[1] is not None} | {NOW_LOADING} | set(SHOP_TEXT)
         for _, layers, *rest in IMAGES:
             wanted |= {rest[0]} if layers == "all" else {layer[0] for layer in layers}
         slots = {s: read(s) for s in wanted}
@@ -566,6 +619,8 @@ def main():
             layers = [(slot, chunk, after, placement, {**overrides, 0: None})
                       for slot, chunk, after, placement, overrides in layers]
         image = bake(slots, layers, (255, 255, 255, 255) if name in WHITE_IMAGES else (0, 0, 0, 255))
+        if name == "IMG_OPTIONS":
+            image = options_contrast(image)
         images.append(title_logo(image, portable) if name == "IMG_TITLE" and portable is not None else image)
     for name, (left, top, right, bottom), shift in HEADING_PATCHES:
         image = images[[n for n, _ in IMAGES].index(name)]
@@ -573,33 +628,8 @@ def main():
     # Now Loading is a bare picture, over black.
     _, rgba, pic = decode_picture(slots[NOW_LOADING], 0x80 if slots[NOW_LOADING][5] == 1 else 0x10)
 
-    atlases, atlas_index, groups, quads = [], {}, [], []
-    atlases.append((pic["width"], pic["height"], bytes(rgba)))
-    atlas_content = {}
-    for name, slot, chunk, after in GROUPS:
-        if slot is None:
-            # Places only, for font_labels to fill.
-            groups.append((len(quads), len(chunk)))
-            quads += [(0, 0.0, 0.0, 0.0, 0.0, *rect) for rect in chunk]
-            continue
-        parts = split_pac(slots[slot])
-        sets = chunk_textures(parts, chunk, after)
-        first = len(quads)
-        for texture, *rest in mod_quads(parts[chunk]):
-            key = (slot, chunk + 1 if after else chunk, min(texture, len(sets) - 1))
-            if key not in atlas_index:
-                # The same picture in several sets (the results' digit font is in nine) is kept once.
-                same = atlas_content.get(sets[key[2]][2])
-                if same is None:
-                    same = atlas_content[sets[key[2]][2]] = len(atlases)
-                    atlases.append(sets[key[2]])
-                atlas_index[key] = same
-            quads.append((atlas_index[key], *rest))
-        groups.append((first, len(quads) - first))
-        if args.dump:
-            print(name)
-            for i, q in enumerate(quads[first:]):
-                print(f"  {i:2d} atlas{q[0]} uv {q[1]:.3f},{q[2]:.3f}-{q[3]:.3f},{q[4]:.3f} at {q[5]:.0f},{q[6]:.0f} .. {q[7]:.0f},{q[8]:.0f}")
+    atlases, groups, quads = [(pic["width"], pic["height"], bytes(rgba))], [], []
+    add_groups(slots, GROUPS, atlases, groups, quads)
 
     make_font()
     made = font_labels(quads, groups)
@@ -618,6 +648,13 @@ def main():
     if glyphs:
         sheet, table, cell_h = glyphs
         atlases.append((FONT_ATLAS, FONT_ATLAS, sheet.tobytes()))
+    add_groups(slots, OPTION_GROUPS, atlases, groups, quads,
+               layout_only={name for name, *_ in OPTION_GROUPS if name != "GROUP_OPTIONS_WIDGETS"})
+    if args.dump:
+        for (name, *_), (first, count) in zip(GROUPS + OPTION_GROUPS, groups):
+            print(name)
+            for i, q in enumerate(quads[first:first + count]):
+                print(f"  {i:2d} atlas{q[0]} uv {q[1]:.3f},{q[2]:.3f}-{q[3]:.3f},{q[4]:.3f} at {q[5]:.0f},{q[6]:.0f} .. {q[7]:.0f},{q[8]:.0f}")
 
     header = 16 + 16 + 16
     blob = bytearray(header)
@@ -649,7 +686,7 @@ def main():
              f"#define MENU_IMAGE_W {IMAGE_W}", f"#define MENU_IMAGE_H {IMAGE_H}",
              f"#define MENU_ART_W {ART_W}", f"#define MENU_ART_H {ART_H}", "#define ATLAS_NOW_LOADING 0"]
     lines += [f"#define {name} {i}" for i, (name, *_) in enumerate(IMAGES)]
-    lines += [f"#define {name} {i}" for i, (name, *_) in enumerate(GROUPS)]
+    lines += [f"#define {name} {i}" for i, (name, *_) in enumerate(GROUPS + OPTION_GROUPS)]
     # The shop's prices, from the executable, and its text, from the screens' own message blocks.
     from gen_enemy_ai import Elf
     elf = Elf(executable)
