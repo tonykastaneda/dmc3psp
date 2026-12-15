@@ -5841,6 +5841,10 @@ int main(int argc, char *argv[]) {
                     boot_log("MENU.BIN FAILED: needs %u KB in one piece; the heap has %u KB free, largest %u KB",
                              menu_load_need() >> 10, hf, hl);
                     pspDebugScreenInit();
+                    if (!menu_load_need())   /* it asked for no memory: the file itself couldn't be opened or read */
+                        pspDebugScreenPrintf("Couldn't read MENU.BIN in\n%s\n\nCheck the game's files are all there "
+                                             "(reinstall it). BOOT_LOG.TXT in the game's folder has the details.\n", game_dir);
+                    else
                     pspDebugScreenPrintf("Not enough memory for the menus (MENU.BIN).\n\nNeeds %u KB in one piece; %u KB free, "
                                          "largest block %u KB.\n\nTry without plugins. BOOT_LOG.TXT in the game's folder has the details.\n",
                                          menu_load_need() >> 10, hf, hl);

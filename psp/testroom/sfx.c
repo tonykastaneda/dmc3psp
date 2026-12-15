@@ -42,7 +42,7 @@ typedef struct {
     SfxSample *samples;
     int id_count, sample_count, *cached_at;   /* cached_at: per sample, its place in the pool (-1 not there) */
     unsigned int body_at;
-    SceUID fd;
+    char path[160];          /* opened when a sample is read (bank_fd): the Memory Stick allows only a few open files */
     unsigned char map[64];   /* SFX2 (a room's bank): program offset p's block of ROOM_IDS ids, 255 none */
     int mapped;
 } Bank;
@@ -73,9 +73,22 @@ static unsigned int pool_used;
 
 static const int coef[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
 
+/* One bank file open at a time, the one last read from. Held open, all 13 boot banks plus music took the
+ * Memory Stick's open files: run from ms0 (not PSPLINK's host0), MENU.BIN and the rooms then failed to open. */
+static SceUID read_fd = -1;
+static const Bank *read_bank;
+static SceUID bank_fd(const Bank *b) {
+    if (read_bank == b && read_fd >= 0) return read_fd;
+    if (read_fd >= 0) sceIoClose(read_fd);
+    read_fd = sceIoOpen(b->path, PSP_O_RDONLY, 0);
+    read_bank = read_fd >= 0 ? b : 0;
+    return read_fd;
+}
+
 static const unsigned char *sample_data(Bank *b, int s) {
     unsigned int size;
     int k, j;
+    SceUID fd;
     if (s < 0 || s >= b->sample_count) return 0;
     if (b->cached_at[s] >= 0) return pool + b->cached_at[s];
     size = (b->samples[s].size + 15u) & ~15u;
@@ -85,8 +98,9 @@ static const unsigned char *sample_data(Bank *b, int s) {
         for (j = 0; j < BANK_COUNT; ++j) for (k = 0; k < banks[j].sample_count; ++k) banks[j].cached_at[k] = -1;
         pool_used = 0;
     }
-    sceIoLseek(b->fd, b->body_at + b->samples[s].offset, PSP_SEEK_SET);
-    if (sceIoRead(b->fd, pool + pool_used, b->samples[s].size) != (int)b->samples[s].size) return 0;
+    if ((fd = bank_fd(b)) < 0) return 0;
+    sceIoLseek(fd, b->body_at + b->samples[s].offset, PSP_SEEK_SET);
+    if (sceIoRead(fd, pool + pool_used, b->samples[s].size) != (int)b->samples[s].size) return 0;
     b->cached_at[s] = (int)pool_used;
     pool_used += size;
     return pool + b->cached_at[s];
@@ -151,21 +165,21 @@ static int mixer_main(SceSize args, void *argp) {
 }
 
 static void bank_close(Bank *b) {
-    if (b->fd > 0) sceIoClose(b->fd);
+    if (read_bank == b) { sceIoClose(read_fd); read_fd = -1; read_bank = 0; }
     free(b->ids); free(b->samples); free(b->cached_at);
     memset(b, 0, sizeof *b);
 }
 
 static int bank_open(Bank *b, const char *game_dir, const char *file) {
-    char path[300];
     struct { char magic[4]; unsigned int ids, samples, body; } h;
     int k;
-    snprintf(path, sizeof path, "%s%s", game_dir, file);
-    b->fd = sceIoOpen(path, PSP_O_RDONLY, 0);
-    if (b->fd < 0) return 0;
-    if (sceIoRead(b->fd, &h, sizeof h) != (int)sizeof h) goto fail;
+    SceUID fd;
+    if ((unsigned int)snprintf(b->path, sizeof b->path, "%s%s", game_dir, file) >= sizeof b->path) return 0;
+    if ((fd = bank_fd(b)) < 0) return 0;   /* the header read through the one bank file kept open */
+    sceIoLseek(fd, 0, PSP_SEEK_SET);
+    if (sceIoRead(fd, &h, sizeof h) != (int)sizeof h) goto fail;
     if (memcmp(h.magic, "SFX2", 4) == 0) {
-        if (sceIoRead(b->fd, b->map, sizeof b->map) != (int)sizeof b->map) goto fail;
+        if (sceIoRead(fd, b->map, sizeof b->map) != (int)sizeof b->map) goto fail;
         b->mapped = 1;
     } else if (memcmp(h.magic, "SFX1", 4) != 0) goto fail;
     b->id_count = (int)h.ids; b->sample_count = (int)h.samples; b->body_at = h.body;
@@ -173,8 +187,8 @@ static int bank_open(Bank *b, const char *game_dir, const char *file) {
     b->samples = malloc(sizeof(SfxSample) * b->sample_count);
     b->cached_at = malloc(sizeof(int) * b->sample_count);
     if (!b->ids || !b->samples || !b->cached_at) goto fail;
-    if (sceIoRead(b->fd, b->ids, sizeof(SfxId) * b->id_count) != (int)(sizeof(SfxId) * b->id_count)) goto fail;
-    if (sceIoRead(b->fd, b->samples, sizeof(SfxSample) * b->sample_count) != (int)(sizeof(SfxSample) * b->sample_count))
+    if (sceIoRead(fd, b->ids, sizeof(SfxId) * b->id_count) != (int)(sizeof(SfxId) * b->id_count)) goto fail;
+    if (sceIoRead(fd, b->samples, sizeof(SfxSample) * b->sample_count) != (int)(sizeof(SfxSample) * b->sample_count))
         goto fail;
     for (k = 0; k < b->sample_count; ++k) b->cached_at[k] = -1;
     return 1;
