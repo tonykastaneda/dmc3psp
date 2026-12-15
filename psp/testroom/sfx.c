@@ -73,16 +73,31 @@ static unsigned int pool_used;
 
 static const int coef[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
 
-/* One bank file open at a time, the one last read from. Held open, all 13 boot banks plus music took the
- * Memory Stick's open files: run from ms0 (not PSPLINK's host0), MENU.BIN and the rooms then failed to open. */
-static SceUID read_fd = -1;
-static const Bank *read_bank;
+/* At most OPEN_BANKS bank files open, the ones last read from (least recently used closed first). Held open, all
+ * 13 boot banks plus music took the Memory Stick's open files: run from ms0 (not PSPLINK's host0), MENU.BIN, the
+ * boot log and the rooms then failed to open. Four cover a fight (Dante, his weapon, a gun, the enemy) without
+ * reopening one per sound; the music's two, a movie's and the game's own reads stay well under the stick's limit. */
+#define OPEN_BANKS 4
+static struct { SceUID fd; const Bank *bank; unsigned int used; } open_bank[OPEN_BANKS];
+static unsigned int open_clock;
+static void bank_fd_close(const Bank *b) {
+    int k;
+    for (k = 0; k < OPEN_BANKS; ++k)
+        if (open_bank[k].bank == b) { sceIoClose(open_bank[k].fd); open_bank[k].bank = 0; open_bank[k].fd = -1; }
+}
 static SceUID bank_fd(const Bank *b) {
-    if (read_bank == b && read_fd >= 0) return read_fd;
-    if (read_fd >= 0) sceIoClose(read_fd);
-    read_fd = sceIoOpen(b->path, PSP_O_RDONLY, 0);
-    read_bank = read_fd >= 0 ? b : 0;
-    return read_fd;
+    int k, slot = 0;
+    for (k = 0; k < OPEN_BANKS; ++k)
+        if (open_bank[k].bank == b) { open_bank[k].used = ++open_clock; return open_bank[k].fd; }
+    for (k = 1; k < OPEN_BANKS; ++k)   /* a free slot, else the least recently used */
+        if (!open_bank[slot].bank) break;
+        else if (!open_bank[k].bank || open_bank[k].used < open_bank[slot].used) slot = k;
+    if (open_bank[slot].bank) { sceIoClose(open_bank[slot].fd); open_bank[slot].bank = 0; }
+    open_bank[slot].fd = sceIoOpen(b->path, PSP_O_RDONLY, 0);
+    if (open_bank[slot].fd < 0) return open_bank[slot].fd;
+    open_bank[slot].bank = b;
+    open_bank[slot].used = ++open_clock;
+    return open_bank[slot].fd;
 }
 
 static const unsigned char *sample_data(Bank *b, int s) {
@@ -165,7 +180,7 @@ static int mixer_main(SceSize args, void *argp) {
 }
 
 static void bank_close(Bank *b) {
-    if (read_bank == b) { sceIoClose(read_fd); read_fd = -1; read_bank = 0; }
+    bank_fd_close(b);
     free(b->ids); free(b->samples); free(b->cached_at);
     memset(b, 0, sizeof *b);
 }

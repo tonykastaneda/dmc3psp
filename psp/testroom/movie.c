@@ -233,7 +233,10 @@ done:
             sceKernelDeleteThread(thread);
         }
         /* What's already queued has to finish before the channel can be released. */
-        while (sceAudioSRCChRelease() < 0) sceKernelDelayThread(1000);
+        {   /* what's queued finishes first; capped, never a wait forever (a second) */
+            int tries = 0;
+            while (sceAudioSRCChRelease() < 0 && ++tries < 1000) sceKernelDelayThread(1000);
+        }
         audio_ready = 0;
     }
     if (played) sceJpegDeleteMJpeg();

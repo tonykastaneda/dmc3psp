@@ -170,7 +170,11 @@ static void sound_stop(void) {
         sceKernelDeleteThread(sound_thread);
         sound_thread = -1;
     }
-    if (sound_reserved) { while (sceAudioSRCChRelease() < 0) sceKernelDelayThread(1000); sound_reserved = 0; }
+    if (sound_reserved) {   /* capped at a second: never a wait forever */
+        int tries = 0;
+        while (sceAudioSRCChRelease() < 0 && ++tries < 1000) sceKernelDelayThread(1000);
+        sound_reserved = 0;
+    }
     if (sound_fd >= 0) { sceIoClose(sound_fd); sound_fd = -1; }
 }
 static void sound_begin(const char *dir, int demo) {
