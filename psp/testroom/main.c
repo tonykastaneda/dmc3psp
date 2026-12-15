@@ -5696,6 +5696,16 @@ int main(int argc, char *argv[]) {
             if (kb > 0) ballast = malloc((size_t)kb << 10);
             boot_log("test ballast %d KB: %s", kb, ballast ? "held" : "FAILED");
         }
+        if (game_file_exists("IO_OPEN_CAP.TXT") || game_file_exists("IO_READ_DELAY_US.TXT")) {
+            /* tests: the Memory Stick's limits where there are none (PSPLINK's host0, PPSSPP): at most this many files
+             * open at once, and a wait before every read (dpack.c) */
+            char p[320]; FILE *f; int cap = 0, delay = 0;
+            path_in_game_dir(p, sizeof p, "IO_OPEN_CAP.TXT");
+            if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &cap) != 1) cap = 0; fclose(f); }
+            path_in_game_dir(p, sizeof p, "IO_READ_DELAY_US.TXT");
+            if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &delay) != 1) delay = 0; fclose(f); }
+            io_test_limits(cap, delay);
+        }
         boot_heap(&hf, &hl);
         boot_log("heap at start: free %u KB, largest %u KB", hf, hl);
     }

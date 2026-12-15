@@ -36,11 +36,58 @@ static void shrink_last(void) {
 
 void dp_set_folder(const char *f) { snprintf(folder, sizeof folder, "%s", f); }
 
+/* Every file open in the game passes here (the link wraps sceIoOpen, sceIoClose and sceIoRead, newlib's fopen's
+ * included): the files open at once are counted, and the boot log gets each new peak past IO_WARN and every open that
+ * fails for a reason other than a missing file. The Memory Stick takes only a few files open at once, PSPLINK's host0
+ * and PPSSPP any number: io_test_limits (IO_OPEN_CAP.TXT, IO_READ_DELAY_US.TXT) makes them fail and wait as it does. */
+#define IO_WARN 8
+#define IO_EMFILE 0x80010018   /* too many files open */
+#define IO_ENOENT 0x80010002   /* no such file: the game's checks for optional files */
+SceUID __real_sceIoOpen(const char *file, int flags, SceMode mode);
+int __real_sceIoClose(SceUID fd);
+int __real_sceIoRead(SceUID fd, void *data, SceSize size);
+static volatile int io_open_now, io_open_peak, io_logging;
+static int io_open_cap, io_read_delay_us;
+static void boot_log_write(const char *text, int truncate);
+SceUID __wrap_sceIoOpen(const char *file, int flags, SceMode mode) {
+    SceUID fd;
+    int now, logging = io_logging;
+    if (io_open_cap && !logging && io_open_now >= io_open_cap) fd = IO_EMFILE;   /* the stick's limit, as a test */
+    else fd = __real_sceIoOpen(file, flags, mode);
+    if (fd >= 0) {
+        now = ++io_open_now;
+        if (now > io_open_peak) {
+            io_open_peak = now;
+            if (now > IO_WARN && !logging) boot_log("open files: %d at once (opening %s)", now, file);
+        }
+    } else if ((unsigned int)fd != IO_ENOENT && !logging) {
+        boot_log("open FAILED %08x: %s (%d files open)", (unsigned int)fd, file, io_open_now);
+    }
+    return fd;
+}
+int __wrap_sceIoClose(SceUID fd) {
+    int r = __real_sceIoClose(fd);
+    if (r >= 0 && io_open_now > 0) --io_open_now;
+    return r;
+}
+int __wrap_sceIoRead(SceUID fd, void *data, SceSize size) {
+    if (io_read_delay_us) sceKernelDelayThread((SceUInt)io_read_delay_us);
+    return __real_sceIoRead(fd, data, size);
+}
+void io_test_limits(int open_cap, int read_delay_us) {
+    io_open_cap = open_cap > 0 ? open_cap : 0;
+    io_read_delay_us = read_delay_us > 0 ? read_delay_us : 0;
+    boot_log("io test limits: at most %d files open (0 none), %d us a read", io_open_cap, io_read_delay_us);
+}
+int io_files_open(int *peak) { if (peak) *peak = io_open_peak; return io_open_now; }
+
 static void boot_log_write(const char *text, int truncate) {
     char path[320];
     SceUID fd;
     snprintf(path, sizeof path, "%sBOOT_LOG.TXT", folder);
+    io_logging = 1;   /* the log's own open: not capped, and a failure isn't logged (from inside the log) */
     fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | (truncate ? PSP_O_TRUNC : PSP_O_APPEND), 0777);
+    io_logging = 0;
     if (fd < 0) return;
     sceIoWrite(fd, text, strlen(text));
     sceIoClose(fd);
@@ -84,7 +131,7 @@ void boot_heap(unsigned int *free_kb, unsigned int *largest_kb) {
 void boot_mark(const char *what) {
     unsigned int hf, hl;
     boot_heap(&hf, &hl);
-    boot_log("after %s: heap free %u KB, largest %u KB", what, hf, hl);
+    boot_log("after %s: heap free %u KB, largest %u KB; %d files open (peak %d)", what, hf, hl, io_open_now, io_open_peak);
 }
 void dp_release(void) { shrink_last(); }
 const char *dp_failed(void) { return failed[0] ? failed : 0; }

@@ -461,7 +461,7 @@ $CFlags = @(
     "-O2", "-G0", "-Wall", "-Wextra", "-fno-strict-aliasing", "-D_PSP_FW_VERSION=600",
     "-I$(Join-Path $SDK 'include')", "-I$GeneratedStub", "-I$Generated", "-I$Source"
 )
-$WrapFlags = @("-Wl,--wrap=sceGuSync")   # menu.c counts finished frames (its atlas cache)
+$WrapFlags = @("-Wl,--wrap=sceGuSync", "-Wl,--wrap=sceIoOpen,--wrap=sceIoClose,--wrap=sceIoRead")   # menu.c counts finished frames (its atlas cache); dpack.c counts open files
 if ($HeapStat) { $CFlags += "-DHEAPSTAT"; $WrapFlags += @("-Wl,--wrap=malloc,--wrap=free,--wrap=memalign,--wrap=calloc,--wrap=realloc") }
 $ObjectFiles = @()
 foreach ($name in @("main", "options", "player", "camera", "skeleton", "motion", "coat", "cloth", "combat", "stage", "enemy", "vanguard", "cerberus_boss", "bullets", "hud", "fx", "nfx", "menu", "movie", "orbs", "leviathan_boss", "mission8", "vergil_boss", "vergil_player", "mission6", "nausika", "agni_rudra", "nevan_boss", "mission7", "jester", "dullahan", "mission10", "mission11", "geryon_boss", "mission12", "mission14", "fallen", "mission15", "lady_boss", "doppelganger_boss", "mission17", "bishop", "royal", "queen", "king", "mission13", "arkham_boss", "mission19", "mission18", "secret_missions", "needles", "messages", "blocks", "spheres", "wagon", "demo", "music", "sfx", "credits_fight", "demo_cloth", "pfx", "bloody_palace", "heapstat", "near_clip", "chess", "rook", "gimmick_models", "set_models", "style", "post_fx", "shadow", "gameover", "savegame", "result", "unlocks", "new_vergil", "dpack", "lazy")) {
