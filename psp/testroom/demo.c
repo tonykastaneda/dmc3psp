@@ -5,6 +5,8 @@
  * The demo's demo_clock runs at 60 frames a second. Not yet: hide tracks, effects, messages, fades and sound. */
 #include "game_clock.h"
 #include "demo.h"
+#include "dpack.h"
+#include <pspthreadman.h>
 #include "options.h"
 #include "demo_cloth.h"
 
@@ -434,7 +436,19 @@ int demo_object_ids(void) {
     return 0;
 }
 
+/* BOOT_LOG.TXT: each cutscene's frame times on the PSP's clock (wall time between its updates). */
+static unsigned int perf_last, perf_frames, perf_total, perf_max, perf_late;
+static unsigned int perf_cpu, perf_ge, perf_drawn;
+void demo_perf_add(unsigned int cpu_us, unsigned int ge_us) { perf_cpu += cpu_us; perf_ge += ge_us; ++perf_drawn; }
+static void perf_report(void) {
+    if (perf_frames)
+        boot_log("demo %d: %u frames, average %u.%u ms (cpu %u, ge %u), slowest %u ms, %u over 34 ms", id, perf_frames,
+                 perf_total / perf_frames / 1000u, perf_total / perf_frames / 100u % 10u,
+                 perf_drawn ? perf_cpu / perf_drawn / 1000u : 0, perf_drawn ? perf_ge / perf_drawn / 1000u : 0, perf_max / 1000u, perf_late);
+    perf_last = perf_frames = perf_total = perf_max = perf_late = perf_cpu = perf_ge = perf_drawn = 0;
+}
 void demo_stop(void) {
+    if (playing) perf_report();
     stage_hide_apply(1);
     stage_set_object_ids(0, 0);
     sound_stop();
@@ -537,13 +551,23 @@ int demo_update(float dt, FollowCamera *camera) {
     const DemoCamera *cams, *c;
     unsigned int f, now = game_clock_us();
     if (!playing) return 0;
+    {
+        unsigned int t = sceKernelGetSystemTimeLow();
+        if (perf_last) {
+            unsigned int d = t - perf_last;
+            ++perf_frames; perf_total += d;
+            if (d > perf_max) perf_max = d;
+            if (d > 34000u) ++perf_late;
+        }
+        perf_last = t;
+    }
     /* Cutscenes always run at normal speed: their clock is the PSP's real time (60 demo frames a second), not the
      * game's dt (Turbo scales that; tests fix it), at most a 15th of a second a frame. */
     dt = demo_last_us ? (float)(now - demo_last_us) / 1000000.0f : 1.0f / 60.0f;
     if (dt > 1.0f / 15.0f) dt = 1.0f / 15.0f;
     demo_last_us = now;
     demo_clock += dt * 60.0f;
-    if (demo_clock >= (float)head->frames) { playing = 0; return 0; }
+    if (demo_clock >= (float)head->frames) { perf_report(); playing = 0; return 0; }
     demo_stream();
     stage_hide_apply(0);
     if (demo_hide_slot != -2) demo_effects(dt);   /* test "demohide -2": no Effect track */

@@ -5,6 +5,7 @@
 
 int demo_start(int demo, const char *dir);   /* loads DEMO_nnn.BIN and DSTG_nnn.BIN from dir; 1 on success */
 void demo_stop(void);
+void demo_perf_add(unsigned int cpu_us, unsigned int ge_us);   /* a cutscene frame's CPU / GE time (BOOT_LOG.TXT) */
 int demo_active(void);
 int demo_id(void);
 float demo_frame(void);                       /* the demo's clock, 60 a second */

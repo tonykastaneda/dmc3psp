@@ -200,7 +200,7 @@ int stage_load(const char *path) {
     stage_loaded_size = (unsigned int)size;
     sceIoClose(fd);
     header = (const Header *)blob;
-    boot_log("stage %s: %d bytes read %d, buffer %u at %08x", path, size, got, blob_capacity, (unsigned int)blob);
+    boot_log("stage %s: %d bytes read %d, buffer %u at %08x", path, size, got, blob_capacity, (unsigned int)blob);   /* (the line's time: once read) */
     if (got != size || memcmp(header->magic, "STG1", 4) != 0 || header->version != 3) {
         boot_log("stage %s: BAD (read %d of %d)", path, got, size);
         header = 0;   /* the buffer stays for the next */

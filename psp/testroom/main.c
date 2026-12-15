@@ -2136,6 +2136,17 @@ scene_done:
          * GE's (from the finished list to sceGuSync returning). */
         frame_cpu_us = t - frame_begin_us;
         frame_ge_us = perf_gpu_us;
+        {   /* BOOT_LOG.TXT: a frame that took over 100 ms (from the last one's end), and the cutscenes' CPU / GE share */
+            static unsigned int last_end, logged;
+            unsigned int now = sceKernelGetSystemTimeLow(), wall = last_end ? now - last_end : 0;
+            if (wall > 100000u && logged < 200u) {
+                ++logged;
+                boot_log("slow frame: %u ms (cpu %u, ge %u)%s", wall / 1000u, frame_cpu_us / 1000u, frame_ge_us / 1000u,
+                         demo_active() ? " in a cutscene" : "");
+            }
+            if (demo_active()) demo_perf_add(frame_cpu_us, frame_ge_us);
+            last_end = now;
+        }
     }
 }
 
@@ -3492,7 +3503,9 @@ static void play_movie(const char *name) {
     if (cmp_menu && !cmp_movie) return;
     path_in_game_dir(path, sizeof(path), name);
     music_mute(1);
+    boot_log("movie %s: start", name);
     played = movie_play(path, &menu_draw_buffer, cmp_movie, cmp_menu ? movie_test_shot : NULL);
+    boot_log("movie %s: done (%d)", name, played);
     if (!played && movie_last_error() == 0xa110c) {
         /* No room on the heap: once a room has loaded, the stage buffer holds nearly all of it (stage.c takes it whole,
          * so later rooms don't break it up). The movie plays in that buffer, and the stage is read back after. */
@@ -4420,6 +4433,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
         memcpy(palace_start,s,sizeof palace_start);
         palace_start[0]=2500;palace_start[1]=0;palace_start[2]=1700;s=palace_start;
     }
+    boot_log("room %s: entering", rooms[room].file);
     menu_show_loading();
     enemy_set_count(0, player->x, player->z);
     orbs_clear();
@@ -4493,6 +4507,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
         leviathan_boss_kill();
         if(number==302 && !m8_boss_started)leviathan_boss_preview();
     }
+    boot_log("room %s: entered", rooms[room].file);
     item_opens_apply();
     doors_armed = 0;
     fight_seal_alpha = 0.0f;
@@ -5452,8 +5467,18 @@ static int new_hook(MenuChoice *c) {
 }
 
 /* The session's costume on the player (FUN_00203640's pack, the Super costumes' Devil Trigger, the results' picture). */
+/* Vergil mode's CPlNewVergil: his motions (NVERGIL.BIN, prepare_new_vergil.py), read the first time he's played. */
+static void vergil_motions_need(void) {
+    char nv[320];
+    int added;
+    if (motion_find("nv0-00") >= 0) return;
+    path_in_game_dir(nv, sizeof nv, "NVERGIL.BIN");
+    added = motion_load_file(nv);
+    boot_log("NVERGIL.BIN: %d motions, %s", added, new_vergil_init() ? "ok" : "FAILED");
+}
 static void costume_wear(int character, int costume) {
     vergil_mode = character == 3;
+    if (vergil_mode) vergil_motions_need();
     result_vergil = vergil_mode;
     if (vergil_mode) new_vergil_reset(&main_vp);
     costume_use_pack(costume_pack(character, costume));   /* Vergil mode: his own pack (8-10, FUN_00203640) */
@@ -5690,12 +5715,7 @@ int main(int argc, char *argv[]) {
     boot_mark("combat_init");
     if (motions_loaded > 0) vergil_player_init();   /* Mission 19's partner's motions (vergil_player.c) */
     boot_mark("vergil_player_init");
-    if (motions_loaded > 0) {   /* Vergil mode's CPlNewVergil: his motions (NVERGIL.BIN, prepare_new_vergil.py) */
-        char nv[320];
-        path_in_game_dir(nv, sizeof nv, "NVERGIL.BIN");
-        motion_load_file(nv);
-        new_vergil_init();
-    }
+    /* Vergil mode's motions (NVERGIL.BIN, 1.2 MB): when he's first played (vergil_motions_need). */
     boot_mark("new_vergil");
     dummy_ready = motions_loaded > 0 && enemy_init();
     boot_mark("enemy_init");

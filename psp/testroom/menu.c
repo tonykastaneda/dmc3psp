@@ -162,6 +162,7 @@ static unsigned char *atlas_get(unsigned int index, const Atlas *a) {
     k = sceIoRead(fd, acache + at, size) == (int)size;
     sceIoClose(fd);
     if (!k) return 0;
+    boot_log("menu atlas %u read (%u KB)", index, size >> 10);
     sceKernelDcacheWritebackRange(acache + at, size);
     memmove(&aslot[fit + 1], &aslot[fit], (size_t)(acache_count - fit) * sizeof aslot[0]);
     aslot[fit].atlas = (int)index; aslot[fit].at = at; aslot[fit].size = size; aslot[fit].used = gu_syncs;

@@ -48,9 +48,13 @@ static void boot_log_write(const char *text, int truncate) {
 void boot_log_start(void) { boot_log_write("", 1); }
 void boot_log(const char *fmt, ...) {
     char line[384];
+    static unsigned int t0;
+    unsigned int now = sceKernelGetSystemTimeLow(), n;
     va_list ap;
+    if (!t0) t0 = now;
+    n = (unsigned int)snprintf(line, sizeof line, "%7u ms  ", (now - t0) / 1000u);   /* since the log began */
     va_start(ap, fmt);
-    vsnprintf(line, sizeof line - 2, fmt, ap);
+    vsnprintf(line + n, sizeof line - 2 - n, fmt, ap);
     va_end(ap);
     strcat(line, "\r\n");
     boot_log_write(line, 0);
