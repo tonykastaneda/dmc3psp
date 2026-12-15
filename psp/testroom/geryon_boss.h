@@ -32,6 +32,7 @@ void geryon_boss_set_floor(int (*floor_fn)(float x, float y, float z, float *out
 void geryon_boss_start_on_ground(int on);
 
 void geryon_boss_data_release(void);   /* frees its model's buffers unless it's active (made again at its next spawn) */
+void geryon_boss_drop(void);   /* its pack is going (lazy.c): gone from the room, its buffers freed */
 int geryon_boss_data_load(void);   /* makes its model's buffers now (a room load, ahead of its spawn) */
 void geryon_boss_holy_water(float damage);   /* the Holy Water record's damage (10000 on Normal) */
 #endif

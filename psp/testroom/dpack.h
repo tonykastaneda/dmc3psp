@@ -12,6 +12,18 @@ int dp_read(const char *name, unsigned int symbols, const unsigned char **base, 
 int dp_load_slots(const char *name, unsigned int symbols, void *const *slots);
 int dp_load_all(void);                    /* every converted header's pack (generated: dp_all.c); 0 on failure */
 const char *dp_failed(void);              /* the first pack that didn't load */
+/* Packs loaded later (lazy.c): with dp_alloc set, a pack's block comes from it (16-aligned) and dp_trim is told how
+ * much of it to keep once the offsets are taken (0: a failed read, all of it back); dp_loaded gets the pack's slots. */
+extern void *(*dp_alloc)(unsigned int size);
+extern void (*dp_trim)(void *block, unsigned int keep);
+extern void (*dp_loaded)(void *const *slots, unsigned int symbols);
 void dp_release(void);                    /* frees the loaders' scratch once every pack is read */
+
+/* BOOT_LOG.TXT beside the EBOOT (the folder dp_set_folder was given): what the boot did, line by line, on every boot,
+ * so a run on a PSP shows what failed. boot_log_start empties it; each line is appended and the file closed again. */
+void boot_log_start(void);
+void boot_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void boot_heap(unsigned int *free_kb, unsigned int *largest_kb);   /* the heap now (malloc probe) */
+void boot_mark(const char *what);   /* a line with the heap free after `what` */
 
 #endif

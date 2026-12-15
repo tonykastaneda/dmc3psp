@@ -40,7 +40,12 @@ typedef struct {
     unsigned char has_trans[MOTION_MAX_BONES][3];
 } MotionSample;
 
-int motion_init(void);
+int motion_init(void);   /* Dante's and the Vanguard's; the sets below are empty until loaded */
+/* The bosses' motion sets, loaded with their packs (lazy.c): channels from alloc; 1 if every motion parsed. */
+enum { MOTION_SET_CERBERUS, MOTION_SET_LEVIATHAN, MOTION_SET_VERGIL, MOTION_SET_NAUSIKA, MOTION_SET_GERYON, MOTION_SET_DOPPEL,
+       MOTION_SET_ARKHAM, MOTION_SET_VERGILPL, MOTION_SETS };
+int motion_set_load(int set, void *(*alloc)(unsigned int size));
+void motion_set_unload(int set);
 /* Parse a MOT held elsewhere (it must outlive m); 1 on success. */
 int motion_parse_blob(const char *name, const unsigned char *data, unsigned int size, Motion *m, int translation_first);           /* parses every embedded MOT; returns count, <0 on error */
 int motion_count(void);

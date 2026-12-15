@@ -1,3 +1,4 @@
+#include "lazy.h"
 #include "game_clock.h"
 #include "unlocks.h"
 #include "enemy.h"
@@ -540,11 +541,7 @@ int enemy_init(void) {
     if (!ar_init()) return 0;
     if (!giga_init()) return 0;
     if (!vanguard_init()) return 0;
-    if (!cerberus_boss_init()) return 0;
-    if (!vergil_boss_init()) return 0;
-    if (!geryon_boss_init()) return 0;
-    if (!doppelganger_boss_init()) return 0;
-    if (!arkham_boss_init()) return 0;
+    /* The bosses' motion ids: when their packs load (lazy.c). */
     for (k = 0; k < ENEMY_KIND_COUNT; ++k) {
         const EnemyModel *m = &enemy_models[k];
         indices[k] = memalign(16, sizeof(unsigned short) * m->index_count);
@@ -656,9 +653,23 @@ static int kind_health(int kind) {
 
 
 static Enemy *last_spawned;   /* for the room script's values (enemy_set_spawn_param) */
+/* The pack a boss needs (lazy.c), -1 for the rest. */
+int enemy_lazy_group(int kind) {
+    switch (kind) {
+    case ENEMY_CERBERUS: return LAZY_CERBERUS;
+    case ENEMY_VERGIL: return LAZY_VERGIL;
+    case ENEMY_GERYON: return LAZY_GERYON;
+    case ENEMY_DOPPELGANGER: return LAZY_DOPPEL;
+    case ENEMY_ARKHAM: return LAZY_ARKHAM;
+    case ENEMY_LEVIATHAN: return LAZY_LEVIATHAN;
+    default: return -1;
+    }
+}
+int enemy_class_lazy_group(int spawn_class) { return enemy_lazy_group(enemy_kind_for_class(spawn_class)); }
 static void spawn_one_body(int kind, float x, float z) {
     const EnemyModel *m;
     int i;
+    if (enemy_lazy_group(kind) >= 0 && !lazy_need(enemy_lazy_group(kind))) return;   /* (a room's list loads it first) */
     last_spawned = e;
     e->escape_sample = 0;
     e->mirror_bound = 0;
@@ -843,6 +854,7 @@ void enemy_preload_class(int spawn_class) {
     int kind = enemy_kind_for_class(spawn_class), b = boss_slot(kind);
     unsigned int t0 = sceKernelGetSystemTimeLow();
     sfx_enemy_prepare(enemy_sound_bank(kind));
+    if (enemy_lazy_group(kind) >= 0 && !lazy_need(enemy_lazy_group(kind))) return;
     switch (kind) {
     case ENEMY_VERGIL: vergil_boss_data_load(); break;
     case ENEMY_CERBERUS: cerberus_boss_data_load(); break;

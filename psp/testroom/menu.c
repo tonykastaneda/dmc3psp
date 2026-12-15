@@ -99,6 +99,8 @@ static int image_loaded = -1;
 static unsigned int image_offset[64];
 static unsigned char *at(unsigned int offset) { return blob + (offset >= gap_start + gap_len ? offset - gap_len : offset); }
 
+static unsigned int load_need;
+unsigned int menu_load_need(void) { return load_need; }
 int menu_load(const char *path) {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     Header h;
@@ -122,6 +124,7 @@ int menu_load(const char *path) {
     } else {
         gap_start = size; gap_len = 0;
     }
+    load_need = ok ? size - gap_len : 0;
     blob = ok ? memalign(16, size - gap_len) : 0;
     if (blob) {
         sceIoLseek(fd, 0, PSP_SEEK_SET);

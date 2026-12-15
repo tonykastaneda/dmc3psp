@@ -679,6 +679,8 @@ static void free_data(void) {
     data_ready = 0;
 }
 void doppelganger_boss_data_release(void) { if (!db.active) free_data(); }
+/* His pack is going (lazy.c): gone from the room, his buffers freed (made again from the pack next load). */
+void doppelganger_boss_drop(void) { db.active = 0; free_data(); }
 static int load_data(void) {
     int i, j;
     if (data_ready) return 1;

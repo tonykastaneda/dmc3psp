@@ -17,6 +17,8 @@ typedef enum {
 #define ENEMY_VANGUARD 101
 #define ENEMY_CERBERUS 102
 #define ENEMY_LEVIATHAN 103
+int enemy_lazy_group(int kind);              /* the pack a boss needs (lazy.c), -1 if none */
+int enemy_class_lazy_group(int spawn_class);
 #define ENEMY_VERGIL 104
 #define ENEMY_GERYON 105
 #define ENEMY_DOPPELGANGER 106

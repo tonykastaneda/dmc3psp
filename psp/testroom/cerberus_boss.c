@@ -1731,6 +1731,8 @@ static void free_data(void) {
     data_ready = 0;
 }
 void cerberus_boss_data_release(void) { if (!cb.active) free_data(); }
+/* His pack is going (lazy.c): gone from the room, his buffers freed (made again from the pack next load). */
+void cerberus_boss_drop(void) { cb.active = 0; free_data(); }
 static int load_data(void) {
     int i, j;
     if (data_ready) return 1;

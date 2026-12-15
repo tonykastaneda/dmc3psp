@@ -19,6 +19,7 @@
 #define EXTRA_MOTIONS 256   /* motions read from a file (motion_load_file: Vergil mode's NVERGIL.BIN) */
 static Motion motions[TOTAL_MOTIONS + EXTRA_MOTIONS];
 static int extra_count;
+static void *(*channel_alloc)(unsigned int size);   /* a lazy set's channels (motion_set_load), else malloc */
 
 static unsigned int rd16(const unsigned char *p) { return (unsigned int)p[0] | ((unsigned int)p[1] << 8); }
 static unsigned int rd32(const unsigned char *p) { return rd16(p) | (rd16(p + 2) << 16); }
@@ -47,7 +48,7 @@ static int parse_ordered(const Dmc3MotionBlob *blob, Motion *m, int translation_
     bones = (int)rd16(d + 0x1C);
     if (bones <= 0 || bones > MOTION_MAX_BONES) return 0;
     m->channel_count = 0;
-    m->channels = malloc(declared * sizeof(MotionChannel));
+    m->channels = channel_alloc ? channel_alloc(declared * sizeof(MotionChannel)) : malloc(declared * sizeof(MotionChannel));
     if (!m->channels) return 0;
     for (bone = 0; bone < (unsigned)bones; ++bone) {
         unsigned int mask = rd16(d + 0x1E + bone * 2), step;
@@ -102,45 +103,54 @@ int motion_parse_blob(const char *name, const unsigned char *data, unsigned int 
     return 0;
 }
 
+/* The motion sets after Dante's and the Vanguard's: a boss's (or Mission 19's partner's) motions come with his pack
+ * (lazy.c), parsed when it's loaded, emptied when it goes (names "", no channels); their places never move. */
+static const Dmc3MotionBlob *set_blobs(int set) {
+    switch (set) {
+    case MOTION_SET_CERBERUS: return cerberus_motion_blobs;
+    case MOTION_SET_LEVIATHAN: return leviathan_motion_blobs;
+    case MOTION_SET_VERGIL: return vergil_motion_blobs;
+    case MOTION_SET_NAUSIKA: return nausika_motion_blobs;
+    case MOTION_SET_GERYON: return geryon_motion_blobs;
+    case MOTION_SET_DOPPEL: return doppel_motion_blobs;
+    case MOTION_SET_ARKHAM: return arkham_motion_blobs;
+    default: return vergilpl_motion_blobs;
+    }
+}
+static const int set_count[MOTION_SETS] = {CERBERUS_MOTION_COUNT, LEVIATHAN_MOTION_COUNT, VERGIL_MOTION_COUNT, NAUSIKA_MOTION_COUNT,
+                                           GERYON_MOTION_COUNT, DOPPEL_MOTION_COUNT, ARKHAM_MOTION_COUNT, VERGILPL_MOTION_COUNT};
+static int set_first(int set) {
+    int at = DMC3_MOTION_COUNT + VANGUARD_MOTION_COUNT, k;
+    for (k = 0; k < set; ++k) at += set_count[k];
+    return at;
+}
+static void set_empty(int set) {
+    int i, first = set_first(set);
+    for (i = 0; i < set_count[set]; ++i) {
+        memset(&motions[first + i], 0, sizeof motions[0]);
+        motions[first + i].name = "";
+    }
+}
+int motion_set_load(int set, void *(*alloc)(unsigned int size)) {
+    int i, first = set_first(set);
+    const Dmc3MotionBlob *blobs = set_blobs(set);
+    if (set < 0 || set >= MOTION_SETS || !blobs) return 0;
+    channel_alloc = alloc;
+    for (i = 0; i < set_count[set]; ++i)
+        if (!parse(&blobs[i], &motions[first + i])) { channel_alloc = 0; set_empty(set); return 0; }
+    channel_alloc = 0;
+    return 1;
+}
+void motion_set_unload(int set) { if (set >= 0 && set < MOTION_SETS) set_empty(set); }
+
 int motion_init(void) {
-    int i;
+    int i, k;
     for (i = 0; i < DMC3_MOTION_COUNT; ++i) {
         if (!parse(&dmc3_motions[i], &motions[i])) return -(i + 1);
     }
     for (i = 0; i < VANGUARD_MOTION_COUNT; ++i)
         if (!parse(&vg_motion_blobs[i], &motions[DMC3_MOTION_COUNT + i])) return -(DMC3_MOTION_COUNT + i + 1);
-    for (i = 0; i < CERBERUS_MOTION_COUNT; ++i) {
-        int at = DMC3_MOTION_COUNT + VANGUARD_MOTION_COUNT + i;
-        if (!parse(&cerberus_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for (i = 0; i < LEVIATHAN_MOTION_COUNT; ++i) {
-        int at = DMC3_MOTION_COUNT + VANGUARD_MOTION_COUNT + CERBERUS_MOTION_COUNT + i;
-        if (!parse(&leviathan_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for (i = 0; i < VERGIL_MOTION_COUNT; ++i) {
-        int at = DMC3_MOTION_COUNT + VANGUARD_MOTION_COUNT + CERBERUS_MOTION_COUNT + LEVIATHAN_MOTION_COUNT + i;
-        if (!parse(&vergil_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for(i=0;i<NAUSIKA_MOTION_COUNT;++i) {
-        int at=DMC3_MOTION_COUNT+VANGUARD_MOTION_COUNT+CERBERUS_MOTION_COUNT+LEVIATHAN_MOTION_COUNT+VERGIL_MOTION_COUNT+i;
-        if(!parse(&nausika_motion_blobs[i],&motions[at]))return -(at+1);
-    }
-    for (i = 0; i < GERYON_MOTION_COUNT; ++i) {
-        int at = TOTAL_MOTIONS - VERGILPL_MOTION_COUNT - ARKHAM_MOTION_COUNT - DOPPEL_MOTION_COUNT - GERYON_MOTION_COUNT + i;
-        if (!parse(&geryon_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for (i = 0; i < DOPPEL_MOTION_COUNT; ++i) {
-        int at = TOTAL_MOTIONS - VERGILPL_MOTION_COUNT - ARKHAM_MOTION_COUNT - DOPPEL_MOTION_COUNT + i;
-        if (!parse(&doppel_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for (i = 0; i < ARKHAM_MOTION_COUNT; ++i) {
-        int at = TOTAL_MOTIONS - VERGILPL_MOTION_COUNT - ARKHAM_MOTION_COUNT + i;
-        if (!parse(&arkham_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
-    for (i = 0; i < VERGILPL_MOTION_COUNT; ++i) {   /* Mission 19's partner, CPlVergil (tools/prepare_vergil_player.py) */
-        int at = TOTAL_MOTIONS - VERGILPL_MOTION_COUNT + i;
-        if (!parse(&vergilpl_motion_blobs[i], &motions[at])) return -(at + 1);
-    }
+    for (k = 0; k < MOTION_SETS; ++k) set_empty(k);
     return TOTAL_MOTIONS;
 }
 

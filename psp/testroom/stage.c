@@ -1,4 +1,5 @@
 #include "stage.h"
+#include "dpack.h"
 
 #include <pspgu.h>
 #include <pspgum.h>
@@ -177,7 +178,7 @@ int stage_load(const char *path) {
     stage_clear_boxes();   /* main.c adds the new room's */
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     int size, got;
-    if (fd < 0) return 0;
+    if (fd < 0) { boot_log("stage %s: open failed %08x", path, (unsigned int)fd); return 0; }
     snprintf(loaded_path, sizeof loaded_path, "%s", path);
     lent = 0;
     /* Replacing a stage: nothing draws during this. */
@@ -194,12 +195,14 @@ int stage_load(const char *path) {
         if (!blob && want > (unsigned int)size) { want = (unsigned int)size; blob = memalign(64, want); }
         blob_capacity = blob ? want : 0;
     }
-    if (!blob) { sceIoClose(fd); return 0; }
+    if (!blob) { boot_log("stage %s: NO MEMORY for %d bytes", path, size); sceIoClose(fd); return 0; }
     got = sceIoRead(fd, blob, (unsigned int)size);
     stage_loaded_size = (unsigned int)size;
     sceIoClose(fd);
     header = (const Header *)blob;
+    boot_log("stage %s: %d bytes read %d, buffer %u at %08x", path, size, got, blob_capacity, (unsigned int)blob);
     if (got != size || memcmp(header->magic, "STG1", 4) != 0 || header->version != 3) {
+        boot_log("stage %s: BAD (read %d of %d)", path, got, size);
         header = 0;   /* the buffer stays for the next */
         return 0;
     }

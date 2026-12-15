@@ -26,6 +26,7 @@ int cerberus_boss_attack_kind(void);   /* the last landed attack's record kind *
 void cerberus_boss_trace(const char *path);
 
 void cerberus_boss_data_release(void);   /* frees its model's buffers unless it's active (made again at its next spawn) */
+void cerberus_boss_drop(void);   /* its pack is going (lazy.c): gone from the room, its buffers freed */
 int cerberus_boss_data_load(void);   /* makes its model's buffers now (a room load, ahead of its spawn) */
 int cerberus_boss_holy_water(float damage);   /* FUN_002abac0: 1 if it killed him */
 #endif

@@ -50,6 +50,9 @@ int testroom_frame;
 #include "cerberus_boss.h"
 #include "vergil_boss.h"
 #include "new_vergil.h"
+#include "lazy.h"
+/* The lazy packs' arena (lazy.c): the most any room needs at once. */
+#define LAZY_ARENA_KB 3600u
 #include "dpack.h"
 #include "game_clock.h"
 int game_clock_fixed;
@@ -4453,6 +4456,21 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
     }
     bp_enter(room_number(room));
     enemy_set_attack_slot_limit(bp_attack_slot_limit());
+    {   /* The packs this room needs (lazy.c): its script's bosses, the mission's own, Vergil's model when he's played. */
+        const RoomScript *rs = active_room_script;
+        PalaceOp po;
+        unsigned int need = 0;
+        int k, g;
+        for (k = 0; bp_active() ? bp_op(k, &po) : k < rs->count; ++k) {
+            int spawn = bp_active() ? (po.op == ROOM_OP_SPAWN ? po.a : -1) : (rs->ops[k].op == ROOM_OP_SPAWN ? rs->ops[k].a : -1);
+            if (spawn >= 0 && (g = enemy_class_lazy_group(spawn)) >= 0) need |= LAZY_BIT(g);
+        }
+        if (mission_mode && mission_choice.mission == 8) need |= LAZY_BIT(LAZY_MISSION8) | LAZY_BIT(LAZY_NAUSIKA) | LAZY_BIT(LAZY_LEVIATHAN);
+        if (mission_mode && mission_choice.mission == 13) need |= LAZY_BIT(LAZY_MISSION13);
+        if (mission_mode && mission_choice.mission == 19) need |= LAZY_BIT(LAZY_VERGIL) | LAZY_BIT(LAZY_VERGILPL);
+        if (vergil_mode) need |= LAZY_BIT(LAZY_VERGIL);
+        lazy_room(need);
+    }
     {   /* Bosses this room's script spawns get their model's buffers now, behind the loading screen (enemy.c). */
         const RoomScript *rs = active_room_script;
         PalaceOp po;
@@ -5610,43 +5628,77 @@ int main(int argc, char *argv[]) {
     boot_start = sceKernelGetSystemTimeLow();
     setup_callbacks();
     dp_set_folder(game_dir);   /* the game's tables, from the DP_*.BIN packs beside the EBOOT (docs/DATA_FREE_EBOOT.md) */
+    {   /* BOOT_LOG.TXT beside the EBOOT: what this boot did (dpack.c), for runs on a PSP */
+        unsigned int hf, hl;
+        boot_log_start();
+        boot_log("argv0 %s", argc > 0 && argv[0] ? argv[0] : "(none)");
+        boot_log("game_dir %s", game_dir);
+        boot_log("kernel user memory free %u KB, largest %u KB", (unsigned)(sceKernelTotalFreeMemSize() >> 10), (unsigned)(sceKernelMaxFreeMemSize() >> 10));
+        if (game_file_exists("BALLAST_KB.TXT")) {   /* tests: hold this much of the heap, as a PSP with plugins has less */
+            char p[320]; FILE *f; int kb = 0; static void *volatile ballast;
+            path_in_game_dir(p, sizeof p, "BALLAST_KB.TXT");
+            if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &kb) != 1) kb = 0; fclose(f); }
+            if (kb > 0) ballast = malloc((size_t)kb << 10);
+            boot_log("test ballast %d KB: %s", kb, ballast ? "held" : "FAILED");
+        }
+        boot_heap(&hf, &hl);
+        boot_log("heap at start: free %u KB, largest %u KB", hf, hl);
+    }
     if (!dp_load_all()) {
+        boot_log("packs FAILED at %s", dp_failed());
         pspDebugScreenInit();
         pspDebugScreenPrintf("%s is missing or doesn't match this EBOOT: run the installer on your ISO.\n", dp_failed());
         sceKernelSleepThread();
     }
     dp_release();
+    { unsigned int hf, hl; boot_heap(&hf, &hl); boot_log("packs loaded; heap free %u KB, largest %u KB", hf, hl); }
+    lazy_init(LAZY_ARENA_KB);   /* the bosses' packs, by room (lazy.c): taken now, before anything can split the heap */
     scePowerSetClockFrequency(333, 333, 166);  /* full speed (homebrew starts at 222 MHz) */
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
     if (!init_model() || !coat_init() || !init_guns()) {
+        boot_log("Dante's model: OUT OF MEMORY");
         pspDebugScreenInit();
         pspDebugScreenPrintf("Out of memory loading the Dante model.\n");
         sceKernelSleepThread();
     }
+    boot_mark("model, coat, guns");
     init_room();
+    boot_mark("init_room");
     init_font();
+    boot_mark("init_font");
     sceKernelDcacheWritebackAll();
     init_gu();
+    boot_mark("init_gu");
     rest_error = rest_pose_error_um();
     music_init(game_dir);
+    boot_mark("music_init");
     sfx_init(game_dir);
+    boot_mark("sfx_init");
     credits_fight_init(game_dir);
+    boot_mark("credits_fight_init");
     bp_init(game_dir);
+    boot_mark("bp_init");
     savegame_init(game_dir);
+    boot_mark("savegame_init");
     menu_save_hook = save_hook; menu_load_hook = load_hook; menu_new_hook = new_hook;
     motions_loaded = motion_init();
+    boot_mark("motion_init");
     anim_reset(&anim);
     combat_reset(&combat);
     combat_ready = motions_loaded > 0 && combat_init();
+    boot_mark("combat_init");
     if (motions_loaded > 0) vergil_player_init();   /* Mission 19's partner's motions (vergil_player.c) */
+    boot_mark("vergil_player_init");
     if (motions_loaded > 0) {   /* Vergil mode's CPlNewVergil: his motions (NVERGIL.BIN, prepare_new_vergil.py) */
         char nv[320];
         path_in_game_dir(nv, sizeof nv, "NVERGIL.BIN");
         motion_load_file(nv);
         new_vergil_init();
     }
+    boot_mark("new_vergil");
     dummy_ready = motions_loaded > 0 && enemy_init();
+    boot_mark("enemy_init");
     if (combat_ready && game_file_exists("AUTOEXIT.TXT")) {   /* autotest only: it slows the boot */
         moves_finished = combat_selftest(&moves_total, &moves_failed, &moves_fallbacks);
         inputs_ok = combat_selftest_inputs(&inputs_total, &inputs_failed);
@@ -5730,7 +5782,23 @@ int main(int argc, char *argv[]) {
          * Menu runs load their selected room below; street tests need only the street. */
         if ((!focus && !autotest && !recording && !tour) || cmp_menu) {
             path_in_game_dir(path,sizeof path,"MENU.BIN");
-            menu_load(path);
+            {
+                unsigned int hf, hl;
+                boot_heap(&hf, &hl);
+                boot_log("before the menus: heap free %u KB, largest %u KB", hf, hl);
+                if (!menu_load(path)) {
+                    /* Never on into an empty room: the menus are the game's way in. */
+                    boot_log("MENU.BIN FAILED: needs %u KB in one piece; the heap has %u KB free, largest %u KB",
+                             menu_load_need() >> 10, hf, hl);
+                    pspDebugScreenInit();
+                    pspDebugScreenPrintf("Not enough memory for the menus (MENU.BIN).\n\nNeeds %u KB in one piece; %u KB free, "
+                                         "largest block %u KB.\n\nTry without plugins. BOOT_LOG.TXT in the game's folder has the details.\n",
+                                         menu_load_need() >> 10, hf, hl);
+                    sceKernelSleepThread();
+                }
+                boot_heap(&hf, &hl);
+                boot_log("menus loaded (%u KB); heap free %u KB, largest %u KB", menu_load_need() >> 10, hf, hl);
+            }
             /* The stage's walls and floors bound Dante, not the grid room's +-960 (player.c's default). Boot set these
              * with STAGE.BIN before the mode-first order; without them every mission clamped him to +-960 when he
              * moved, and the wall sweep walked him back across the room (the street's 4-10 ms frames). */

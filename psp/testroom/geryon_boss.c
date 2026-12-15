@@ -907,6 +907,8 @@ static void free_data(void) {
     data_ready = 0;
 }
 void geryon_boss_data_release(void) { if (!gb.active) free_data(); }
+/* His pack is going (lazy.c): gone from the room, his buffers freed (made again from the pack next load). */
+void geryon_boss_drop(void) { gb.active = 0; free_data(); }
 static int load_data(void) {
     int i, j;
     if (data_ready) return 1;

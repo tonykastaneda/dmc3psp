@@ -28,6 +28,7 @@ void doppelganger_boss_trace(const char *path);
 void doppelganger_boss_set_floor(int (*floor_fn)(float x, float y, float z, float *out));
 
 void doppelganger_boss_data_release(void);   /* frees its model's buffers unless it's active (made again at its next spawn) */
+void doppelganger_boss_drop(void);   /* its pack is going (lazy.c): gone from the room, its buffers freed */
 int doppelganger_boss_data_load(void);   /* makes its model's buffers now (a room load, ahead of its spawn) */
 void doppelganger_boss_holy_water(float damage);
 #endif

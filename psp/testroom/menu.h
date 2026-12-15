@@ -22,6 +22,7 @@ typedef struct {
 typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA, PAUSE_USE_ITEM } PauseAction;
 
 int menu_load(const char *path);      /* 1 on success */
+unsigned int menu_load_need(void);   /* the bytes the last menu_load asked the heap for (the boot's message and log) */
 int menu_loaded(void);
 /* Total Ranking's data (main.c, from the save): each mode's best rank per mission (-1 none, 0 D .. 5), the Secret Missions
  * cleared, the unlock bits (0x1d0de20 word 0), Vergil's background. */

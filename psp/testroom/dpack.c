@@ -8,15 +8,21 @@
 #include <psputils.h>
 #include <pspdebug.h>
 #include <pspthreadman.h>
+#include <pspsysmem.h>
+#include <stdarg.h>
 
 /* 'DPK1', u32 symbols, u32 relocations, u32 data bytes, u32 offsets[symbols], u32 relocations[...], 16-aligned, then
  * the data. A relocation is a data word holding an offset into the data: the data's address is added to it. */
 static char folder[256];
 static char failed[64];
+static char fail_reason[80];   /* the boot log's: why the last read failed */
 /* The pack read last: its block holds the data, then its offsets and relocations, which the loader reads at once. The
  * next read (or dp_release) shrinks it to the data in place, so the freed tail rejoins the top of the heap and the
  * packs sit end to end with no holes between them. */
 static unsigned char *last_block;
+void *(*dp_alloc)(unsigned int size);
+void (*dp_trim)(void *block, unsigned int keep);
+void (*dp_loaded)(void *const *slots, unsigned int symbols);
 static unsigned int last_data;
 
 static void shrink_last(void) {
@@ -29,6 +35,53 @@ static void shrink_last(void) {
 }
 
 void dp_set_folder(const char *f) { snprintf(folder, sizeof folder, "%s", f); }
+
+static void boot_log_write(const char *text, int truncate) {
+    char path[320];
+    SceUID fd;
+    snprintf(path, sizeof path, "%sBOOT_LOG.TXT", folder);
+    fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | (truncate ? PSP_O_TRUNC : PSP_O_APPEND), 0777);
+    if (fd < 0) return;
+    sceIoWrite(fd, text, strlen(text));
+    sceIoClose(fd);
+}
+void boot_log_start(void) { boot_log_write("", 1); }
+void boot_log(const char *fmt, ...) {
+    char line[384];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line - 2, fmt, ap);
+    va_end(ap);
+    strcat(line, "\r\n");
+    boot_log_write(line, 0);
+}
+void boot_heap(unsigned int *free_kb, unsigned int *largest_kb) {
+    unsigned int step = 16u << 20, total = 0, largest = 0;
+    void *blocks[64];
+    int count = 0, i;
+    while (step >= (64u << 10) && count < 64) {
+        void *p = malloc(step);
+        if (p) { blocks[count++] = p; total += step; if (step > largest) largest = step; }
+        else step /= 2u;
+    }
+    for (i = 0; i < count; ++i) free(blocks[i]);
+    if (largest) {   /* the largest block, to 64 KB */
+        unsigned int lo = largest, hi = total + (64u << 10);   /* no block is bigger than what's free */
+        while (hi - lo > (64u << 10)) {
+            unsigned int mid = ((lo + hi) / 2u) & ~0xffffu;
+            void *p = malloc(mid);
+            if (p) { free(p); lo = mid; } else hi = mid;
+        }
+        largest = lo;
+    }
+    *free_kb = total >> 10;
+    *largest_kb = largest >> 10;
+}
+void boot_mark(const char *what) {
+    unsigned int hf, hl;
+    boot_heap(&hf, &hl);
+    boot_log("after %s: heap free %u KB, largest %u KB", what, hf, hl);
+}
 void dp_release(void) { shrink_last(); }
 const char *dp_failed(void) { return failed[0] ? failed : 0; }
 
@@ -39,17 +92,19 @@ int dp_read(const char *name, unsigned int symbols, const unsigned char **base, 
     SceUID fd;
     snprintf(path, sizeof path, "%s%s", folder, name);
     fd = sceIoOpen(path, PSP_O_RDONLY, 0);
-    if (fd < 0) goto fail;
-    if (sceIoRead(fd, head, sizeof head) != (int)sizeof head || memcmp(head, "DPK1", 4) != 0 || head[1] != symbols) { sceIoClose(fd); goto fail; }
+    if (fd < 0) { snprintf(fail_reason, sizeof fail_reason, "open %08x", (unsigned int)fd); goto fail; }
+    if (sceIoRead(fd, head, sizeof head) != (int)sizeof head || memcmp(head, "DPK1", 4) != 0 || head[1] != symbols) { snprintf(fail_reason, sizeof fail_reason, "header"); sceIoClose(fd); goto fail; }
     header_bytes = (16 + 4 * (head[1] + head[2]) + 15) & ~15u;
-    shrink_last();
+    if (!dp_alloc) shrink_last();
     data_bytes = (head[3] + 15) & ~15u;
-    data = memalign(16, data_bytes + 4 * (head[1] + head[2]) + 16);
+    data = dp_alloc ? dp_alloc(data_bytes + 4 * (head[1] + head[2]) + 16) : memalign(16, data_bytes + 4 * (head[1] + head[2]) + 16);
     table = data ? (unsigned int *)(data + data_bytes) : 0;
     if (!data || sceIoRead(fd, table, 4 * (head[1] + head[2])) != (int)(4 * (head[1] + head[2])) ||
         sceIoLseek(fd, header_bytes, PSP_SEEK_SET) != header_bytes || sceIoRead(fd, data, head[3]) != (int)head[3]) {
+        if (!data) snprintf(fail_reason, sizeof fail_reason, "memory: %u bytes", data_bytes + 4 * (head[1] + head[2]) + 16);
+        else snprintf(fail_reason, sizeof fail_reason, "read");
         sceIoClose(fd);
-        free(data);
+        if (dp_alloc) { if (data) dp_trim(data, 0); } else free(data);
         goto fail;
     }
     sceIoClose(fd);
@@ -62,7 +117,7 @@ int dp_read(const char *name, unsigned int symbols, const unsigned char **base, 
     sceKernelDcacheWritebackRange(data, head[3]);
     *base = data;
     *offsets = table;   /* the tables' offsets, for the loader to take at once (the tail is given back next read) */
-    last_block = data;
+    if (!dp_alloc) last_block = data;   /* (an allocator's block: trimmed once the offsets are taken, dp_load_slots) */
     last_data = data_bytes;
     return 1;
 fail:
@@ -74,7 +129,10 @@ int dp_load_slots(const char *name, unsigned int symbols, void *const *slots) {
     const unsigned char *base;
     const unsigned int *offsets;
     unsigned int k;
-    if (!dp_read(name, symbols, &base, &offsets)) return 0;
+    if (dp_alloc) for (k = 0; k < symbols; ++k) *(const unsigned char **)slots[k] = 0;
+    if (!dp_read(name, symbols, &base, &offsets)) { boot_log("pack %s FAILED: %s", name, fail_reason); return 0; }
     for (k = 0; k < symbols; ++k) *(const unsigned char **)slots[k] = base + offsets[k];
+    if (dp_alloc) { dp_trim((void *)base, last_data); if (dp_loaded) dp_loaded(slots, symbols); }
+    boot_log("pack %s ok %u bytes at %08x", name, last_data, (unsigned int)base);
     return 1;
 }
