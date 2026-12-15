@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "dpack.h"
 #include "menu_runtime.h"
 #include "gallery_runtime.h"
 #include "result.h"
@@ -101,6 +102,76 @@ static unsigned char *at(unsigned int offset) { return blob + (offset >= gap_sta
 
 static unsigned int load_need;
 unsigned int menu_load_need(void) { return load_need; }
+
+/* The atlases (58, 5.4 MB) stay in MENU.BIN too: one is read into the cache when it's bound and isn't there. One the
+ * GE may still draw from (bound since the last finished frame: sceGuSync, counted below) is never replaced; the
+ * least recently used of the rest goes. A frame's atlases must fit the cache together (the peak: BOOT_LOG.TXT). */
+#define ATLAS_CACHE_BYTES (2048u << 10)
+#define MAX_ATLASES 64
+static int atlas_stream;
+static unsigned char *acache;
+static struct { int atlas; unsigned int at, size, used; } aslot[MAX_ATLASES];
+static int acache_count;
+static unsigned int gu_syncs = 1, frame_seen, frame_bytes, frame_peak;
+int __real_sceGuSync(int mode, int what);
+int __wrap_sceGuSync(int mode, int what) {   /* (the link wraps every sceGuSync: tools/build_testroom.ps1) */
+    int r = __real_sceGuSync(mode, what);
+    if (mode == 0 && what == 0) ++gu_syncs;   /* every list drawn: nothing bound before this is still read */
+    return r;
+}
+static unsigned int atlas_lo(const Atlas *a) { return a->palette < a->pixels ? a->palette : a->pixels; }
+static unsigned int atlas_span(const Atlas *a) {
+    unsigned int end = a->pixels + a->width * a->height, pal_end = a->palette + 1024u;
+    return (end > pal_end ? end : pal_end) - atlas_lo(a);
+}
+/* Atlas `index`'s bytes from its first (palette or pixels) in the cache; 0 if it can't be had this frame. */
+static unsigned char *atlas_get(unsigned int index, const Atlas *a) {
+    unsigned int size = atlas_span(a), at = 0;
+    int k, fit, victim;
+    SceUID fd;
+    if (frame_seen != gu_syncs) { frame_seen = gu_syncs; frame_bytes = 0; }
+    for (k = 0; k < acache_count; ++k)
+        if (aslot[k].atlas == (int)index) {
+            if (aslot[k].used != gu_syncs) frame_bytes += aslot[k].size;
+            aslot[k].used = gu_syncs;
+            goto have;
+        }
+    for (;;) {   /* first fit between the cached ones (kept in address order), else the oldest free one goes */
+        unsigned int end = 0;
+        fit = -1;
+        for (k = 0; k <= acache_count; ++k) {
+            unsigned int next = k < acache_count ? aslot[k].at : ATLAS_CACHE_BYTES;
+            if (next >= end && next - end >= size) { fit = k; at = end; break; }
+            if (k < acache_count) end = (aslot[k].at + aslot[k].size + 63u) & ~63u;
+        }
+        if (fit >= 0) break;
+        victim = -1;
+        for (k = 0; k < acache_count; ++k)
+            if (aslot[k].used != gu_syncs && (victim < 0 || aslot[k].used < aslot[victim].used)) victim = k;
+        if (victim < 0) {
+            static unsigned int logged;
+            if (logged != gu_syncs) { logged = gu_syncs; boot_log("menu atlas %u: no room in the cache this frame (%u KB in use)", index, frame_bytes >> 10); }
+            return 0;
+        }
+        memmove(&aslot[victim], &aslot[victim + 1], (size_t)(acache_count - victim - 1) * sizeof aslot[0]);
+        --acache_count;
+    }
+    sceKernelDcacheWritebackInvalidateRange(acache + at, size);
+    if ((fd = sceIoOpen(menu_path, PSP_O_RDONLY, 0)) < 0) return 0;
+    sceIoLseek(fd, atlas_lo(a), PSP_SEEK_SET);
+    k = sceIoRead(fd, acache + at, size) == (int)size;
+    sceIoClose(fd);
+    if (!k) return 0;
+    sceKernelDcacheWritebackRange(acache + at, size);
+    memmove(&aslot[fit + 1], &aslot[fit], (size_t)(acache_count - fit) * sizeof aslot[0]);
+    aslot[fit].atlas = (int)index; aslot[fit].at = at; aslot[fit].size = size; aslot[fit].used = gu_syncs;
+    ++acache_count;
+    frame_bytes += size;
+    k = fit;
+have:
+    if (frame_bytes > frame_peak + (64u << 10)) { frame_peak = frame_bytes; boot_log("menu atlases: a frame's peak %u KB of %u", frame_peak >> 10, ATLAS_CACHE_BYTES >> 10); }
+    return acache + aslot[k].at;
+}
 int menu_load(const char *path) {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     Header h;
@@ -123,6 +194,19 @@ int menu_load(const char *path) {
         gap_start = lo; gap_len = hi - lo;
     } else {
         gap_start = size; gap_len = 0;
+    }
+    atlas_stream = 0;
+    if (ok && gap_len && h.atlases <= MAX_ATLASES) {   /* the atlases, all past the pictures: read as they're drawn too */
+        Atlas t[MAX_ATLASES];
+        sceIoLseek(fd, h.atlas_table, PSP_SEEK_SET);
+        if (sceIoRead(fd, t, h.atlases * sizeof t[0]) == (int)(h.atlases * sizeof t[0])) {
+            for (i = 0, atlas_stream = 1; i < h.atlases; ++i)
+                if (t[i].palette < hi || t[i].pixels < hi || t[i].pixels + t[i].width * t[i].height > size ||
+                    atlas_span(&t[i]) > ATLAS_CACHE_BYTES / 4) atlas_stream = 0;
+        }
+        if (atlas_stream) gap_len = size - gap_start;   /* nothing past the tables stays */
+        if (atlas_stream && !acache && !(acache = memalign(64, ATLAS_CACHE_BYTES))) atlas_stream = 0, gap_len = hi - lo;
+        acache_count = 0;
     }
     load_need = ok ? size - gap_len : 0;
     blob = ok ? memalign(16, size - gap_len) : 0;
@@ -173,12 +257,25 @@ static float texture_w = 1.0f, texture_h = 1.0f;
 
 static void bind_atlas(unsigned int index) {
     const Atlas *a = (const Atlas *)at(header->atlas_table) + index;
+    const unsigned char *palette = 0, *pixels = 0;
     texture_w = (float)a->width;
     texture_h = (float)a->height;
+    if (!atlas_stream) { palette = at(a->palette); pixels = at(a->pixels); }
+    else {
+        unsigned char *b = atlas_get(index, a);
+        if (b) { palette = b + (a->palette - atlas_lo(a)); pixels = b + (a->pixels - atlas_lo(a)); }
+    }
+    if (!palette) {   /* not to be had: a clear texture, so nothing wrong is drawn */
+        static unsigned int __attribute__((aligned(16))) clear_palette[256];
+        static unsigned char __attribute__((aligned(16))) clear_pixels[16 * 16];
+        palette = (const unsigned char *)clear_palette; pixels = clear_pixels;
+        a = 0;
+    }
     sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
-    sceGuClutLoad(256 / 8, at(a->palette));
+    sceGuClutLoad(256 / 8, palette);
     sceGuTexMode(GU_PSM_T8, 0, 0, 0);
-    sceGuTexImage(0, (int)a->width, (int)a->height, (int)a->width, at(a->pixels));
+    if (a) sceGuTexImage(0, (int)a->width, (int)a->height, (int)a->width, pixels);
+    else sceGuTexImage(0, 16, 16, 16, pixels);
     sceGuTexFlush();
 }
 
