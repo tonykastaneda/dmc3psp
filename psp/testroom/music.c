@@ -7,6 +7,7 @@
  * always holds the room's battle track this way]; the rest play it (7, 8 at once; 9-11, 13-16 fading in, keeping it if
  * it's already on). The other channel (the stage or its ambience) dips while battle music plays [inferred]. Everything
  * is silent while a cutscene or movie plays (music_mute). */
+#include "dpack.h"
 #include "music.h"
 #include "options.h"
 
@@ -85,10 +86,20 @@ static void open_track(Channel *c, int track) {
     if (track < 0) return;
     snprintf(path, sizeof path, "%s/BGM_%03d.BIN", dir, track);
     c->fd = sceIoOpen(path, PSP_O_RDONLY, 0);
-    if (c->fd < 0) return;
+    if (c->fd < 0) {
+        /* Not there (or unreadable): taken as this channel's track, silent, so it isn't tried again before every
+         * block. Retried, two music threads above the game's priority reopened a missing file ~23 times a second:
+         * on the Memory Stick ~65 ms each, Mission 1 at 6-12 FPS (over PSPLINK's host0 a failed open costs nothing). */
+        boot_log("music: %s won't open (%08x); that channel stays silent", path, (unsigned int)c->fd);
+        c->track = track;
+        return;
+    }
     if (sceIoRead(c->fd, &h, sizeof h) != (int)sizeof h || memcmp(h.magic, "BGM2", 4) != 0 || !h.pairs
         || h.loop_end > h.pairs || h.loop_start >= h.loop_end) {
-        sceIoClose(c->fd); c->fd = -1; return;
+        sceIoClose(c->fd); c->fd = -1;
+        boot_log("music: %s isn't a BGM2 track; that channel stays silent", path);
+        c->track = track;   /* not tried again before every block */
+        return;
     }
     c->pairs = h.pairs;
     c->loop_start = h.loop_start; c->loop_end = h.loop_end;

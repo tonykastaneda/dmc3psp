@@ -26,6 +26,7 @@ void boot_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void boot_heap(unsigned int *free_kb, unsigned int *largest_kb);   /* the heap now (malloc probe) */
 void io_test_limits(int open_cap, int read_delay_us);   /* tests: the Memory Stick's open-file limit and slower reads */
 int io_files_open(int *peak);                            /* files open now (and the most at once) */
+void io_frame_take(unsigned int *main_us, unsigned int *other_us, unsigned int *opens, unsigned int *reads);   /* file calls' time since the last take */
 void boot_mark(const char *what);   /* a line with the heap free after `what` */
 
 #endif

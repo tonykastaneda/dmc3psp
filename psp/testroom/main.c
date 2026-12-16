@@ -2167,12 +2167,28 @@ scene_done:
         frame_cpu_us = t - frame_begin_us;
         frame_ge_us = perf_gpu_us;
         {   /* BOOT_LOG.TXT: a frame that took over 100 ms (from the last one's end), and the cutscenes' CPU / GE share */
-            static unsigned int last_end, logged;
+            /* One line a second at most, summing that second's slow frames: written per frame, the log's own write to
+             * the Memory Stick (an open, an append and a close) made the next frame slow too. Each line has the file
+             * calls' time over that second, the game's thread's and the others' (dpack.c io_frame_take). */
+            static unsigned int last_end, logged, since, slow, worst, worst_cpu, worst_ge, frames_seen;
             unsigned int now = sceKernelGetSystemTimeLow(), wall = last_end ? now - last_end : 0;
-            if (wall > 100000u && logged < 200u) {
-                ++logged;
-                boot_log("slow frame: %u ms (cpu %u, ge %u)%s", wall / 1000u, frame_cpu_us / 1000u, frame_ge_us / 1000u,
-                         demo_active() ? " in a cutscene" : "");
+            if (!since) since = now;
+            ++frames_seen;
+            if (wall > 100000u) {
+                ++slow;
+                if (wall > worst) { worst = wall; worst_cpu = frame_cpu_us; worst_ge = frame_ge_us; }
+            }
+            if (now - since >= 1000000u) {
+                unsigned int io_main_us, io_other_us, opens, reads;
+                io_frame_take(&io_main_us, &io_other_us, &opens, &reads);
+                if (slow && logged < 300u) {
+                    ++logged;
+                    boot_log("slow frames: %u of %u in %u ms, worst %u ms (cpu %u, ge %u); files: game %u ms, others %u ms, "
+                             "%u opens, %u reads/seeks%s", slow, frames_seen, (now - since) / 1000u, worst / 1000u,
+                             worst_cpu / 1000u, worst_ge / 1000u, io_main_us / 1000u, io_other_us / 1000u, opens, reads,
+                             demo_active() ? " in a cutscene" : "");
+                }
+                since = now; slow = worst = frames_seen = 0;
             }
             if (demo_active()) demo_perf_add(frame_cpu_us, frame_ge_us);
             last_end = now;

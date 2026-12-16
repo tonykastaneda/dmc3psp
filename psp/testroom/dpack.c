@@ -48,12 +48,28 @@ int __real_sceIoClose(SceUID fd);
 int __real_sceIoRead(SceUID fd, void *data, SceSize size);
 static volatile int io_open_now, io_open_peak, io_logging;
 static int io_open_cap, io_read_delay_us;
+SceOff __real_sceIoLseek(SceUID fd, SceOff offset, int whence);
+/* Time spent in file calls since io_frame_take, the game's own thread apart from the others (music, sounds, movies'):
+ * reads from the Memory Stick in the middle of a frame are what make it slow there and not over host0. */
+static SceUID io_main;
+static volatile unsigned int io_main_us, io_other_us, io_opens, io_reads;
+static void io_time(unsigned int t0, int open) {
+    unsigned int us = sceKernelGetSystemTimeLow() - t0;
+    if (sceKernelGetThreadId() == io_main) io_main_us += us; else io_other_us += us;
+    if (open) ++io_opens; else ++io_reads;
+}
+void io_frame_take(unsigned int *main_us, unsigned int *other_us, unsigned int *opens, unsigned int *reads) {
+    *main_us = io_main_us; *other_us = io_other_us; *opens = io_opens; *reads = io_reads;
+    io_main_us = io_other_us = io_opens = io_reads = 0;
+}
 static void boot_log_write(const char *text, int truncate);
 SceUID __wrap_sceIoOpen(const char *file, int flags, SceMode mode) {
     SceUID fd;
     int now, logging = io_logging;
+    unsigned int t0 = sceKernelGetSystemTimeLow();
     if (io_open_cap && !logging && io_open_now >= io_open_cap) fd = IO_EMFILE;   /* the stick's limit, as a test */
     else fd = __real_sceIoOpen(file, flags, mode);
+    if (!logging) io_time(t0, 1);
     if (fd >= 0) {
         now = ++io_open_now;
         if (now > io_open_peak) {
@@ -71,8 +87,18 @@ int __wrap_sceIoClose(SceUID fd) {
     return r;
 }
 int __wrap_sceIoRead(SceUID fd, void *data, SceSize size) {
+    unsigned int t0 = sceKernelGetSystemTimeLow();
+    int r;
     if (io_read_delay_us) sceKernelDelayThread((SceUInt)io_read_delay_us);
-    return __real_sceIoRead(fd, data, size);
+    r = __real_sceIoRead(fd, data, size);
+    io_time(t0, 0);
+    return r;
+}
+SceOff __wrap_sceIoLseek(SceUID fd, SceOff offset, int whence) {
+    unsigned int t0 = sceKernelGetSystemTimeLow();
+    SceOff r = __real_sceIoLseek(fd, offset, whence);
+    io_time(t0, 0);
+    return r;
 }
 void io_test_limits(int open_cap, int read_delay_us) {
     io_open_cap = open_cap > 0 ? open_cap : 0;
@@ -92,7 +118,7 @@ static void boot_log_write(const char *text, int truncate) {
     sceIoWrite(fd, text, strlen(text));
     sceIoClose(fd);
 }
-void boot_log_start(void) { boot_log_write("", 1); }
+void boot_log_start(void) { io_main = sceKernelGetThreadId(); boot_log_write("", 1); }
 void boot_log(const char *fmt, ...) {
     char line[384];
     static unsigned int t0;
