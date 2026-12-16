@@ -77,6 +77,7 @@ void enemy_remove_defeated(void);    /* encounter transition: retire completed w
 void enemy_set_count(int count, float x, float z);
 int enemy_count(void);
 void enemy_select(int index);
+int enemy_selected(void);   /* the selected enemy's index (lock-on keeps it while R is held) */
 void enemy_select_nearest(float x, float z);
 void enemy_set_attacks(int attacks);
 /* Bones update less often the more dummies there are; their positions still move every frame. */

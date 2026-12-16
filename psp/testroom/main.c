@@ -2225,6 +2225,24 @@ static void read_pad(PlayerInput *input, unsigned int *previous_buttons, int *pr
     SceCtrlData pad;
     unsigned int pressed;
     sceCtrlPeekBufferPositive(&pad, 1);
+    {   /* tests: with PAD_LOG.TXT in the game's folder, the pad each play frame (ms since the first, buttons, stick),
+         * so a real player's run can be played again on the port and the PS2 (tools/ref_compare.py) */
+        static FILE *pad_log;
+        static int pad_log_state, pad_log_lines;
+        static unsigned int pad_log_t0;
+        if (!pad_log_state) {
+            char path[320];
+            pad_log_state = 2;
+            if (game_file_exists("PAD_LOG.TXT")) {
+                path_in_game_dir(path, sizeof path, "PAD_LOG.TXT");
+                if ((pad_log = fopen(path, "w"))) { pad_log_state = 1; pad_log_t0 = sceKernelGetSystemTimeLow(); fprintf(pad_log, "ms buttons lx ly\n"); }
+            }
+        }
+        if (pad_log_state == 1) {
+            fprintf(pad_log, "%u %08x %u %u\n", (sceKernelGetSystemTimeLow() - pad_log_t0) / 1000u, pad.Buttons, pad.Lx, pad.Ly);
+            if (++pad_log_lines % 120 == 0) fflush(pad_log);
+        }
+    }
     pressed = pad.Buttons & ~*previous_buttons;
     *previous_buttons = pad.Buttons;
     debug_pressed = pressed;
@@ -6000,16 +6018,18 @@ int main(int argc, char *argv[]) {
             mission_choice.turbo = game_turbo;
             menu_draw_buffer = draw_buffer;
             {
-                /* BOOT_MISSION.TXT next to the EBOOT ("3", or "3 1" for Normal): straight into that mission. For testing. */
+                /* BOOT_MISSION.TXT next to the EBOOT ("3", or "3 1" for Normal, "3 1 1" full power): straight into that
+                 * mission. For testing. */
                 char boot[320];
                 FILE *bf;
-                int boot_mission = 0, boot_difficulty = 0;
+                int boot_mission = 0, boot_difficulty = 0, boot_full = 0;
                 path_in_game_dir(boot, sizeof(boot), "BOOT_MISSION.TXT");
                 bf = fopen(boot, "r");
-                if (bf) { if (fscanf(bf, "%d %d", &boot_mission, &boot_difficulty) < 1) boot_mission = 0; fclose(bf); }
+                if (bf) { if (fscanf(bf, "%d %d %d", &boot_mission, &boot_difficulty, &boot_full) < 1) boot_mission = 0; fclose(bf); }
                 if ((boot_mission >= 1 && boot_mission <= MISSION_COUNT && (MISSION_PRESENT_MASK & (1u << (boot_mission-1)))) || boot_mission == MENU_DEBUG_ROOM) {
                     mission_choice.mission = boot_mission;
                     mission_choice.difficulty = boot_difficulty >= 0 && boot_difficulty < MODE_COUNT ? boot_difficulty : 1;
+                    mission_choice.full_power = boot_full != 0;
                 } else {
                     /* CSceneBoot: Dolby.sfd (FUN_002317d0). Its saving-icon notice is left out by design: the PSP's own save
                      * screens give their notices. Tests only with "bootnotice 1". */
@@ -6585,9 +6605,21 @@ int main(int argc, char *argv[]) {
             enemy_set_attacks(dummy_attacks);
             enemy_set_anim_auto(dummy_anim_auto);
         }
-        /* Lock-on target: the nearest dummy, if it's within 25 m. */
+        /* Lock-on target: the nearest enemy within 25 m when R goes down, then that one for as long as R is held, as
+         * DMC3 does: only if it dies or is gone does the nearest take over. (Every frame's nearest before: the lock
+         * jumped to whichever came closer mid-fight, the owner in PPSSPP.) Without R, the nearest, for the aim. */
         player.has_target = 0;
-        if (dummy_ready) enemy_select_nearest(player.x, player.z);
+        if (dummy_ready) {
+            static int held_target = -1;
+            if (input.lock_on && held_target >= 0) {
+                enemy_select(held_target);
+                if (!enemy_active()) held_target = -1;
+            }
+            if (!input.lock_on || held_target < 0) {
+                enemy_select_nearest(player.x, player.z);
+                held_target = input.lock_on && enemy_active() ? enemy_selected() : -1;
+            }
+        }
         if (dummy_ready && enemy_active()) {
             float e[3], dx, dz;
             enemy_position(e);

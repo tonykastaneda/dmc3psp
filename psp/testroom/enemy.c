@@ -1069,6 +1069,7 @@ void enemy_set_count(int count, float x, float z) {
 }
 
 void enemy_select(int index) { e = &enemies[index]; }
+int enemy_selected(void) { return (int)(e - enemies); }
 
 void enemy_select_nearest(float x, float z) {
     int i;

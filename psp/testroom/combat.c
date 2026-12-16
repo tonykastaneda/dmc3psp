@@ -1758,12 +1758,11 @@ void combat_update(Combat *c, Player *player, const PlayerInput *input, float dt
         start_trickster(c, player, input, action);
     } else if (action) {
         c->buffer_time = 0.0f;
-        /* Not locked on, a fresh attack turns him to the stick: from a stand, and also out of a move (a combo
-         * mashed into the next, its first hit again). A combo's next hit keeps his facing. The command table's
-         * 0x100 marks an action that can start from a stand (FUN_002458f0's first pass). Only from a stand before,
-         * so mashing kept him going the old way whatever the stick did (the owner, against the PS2). */
-        if (player->on_ground && !player->locked_on && !moves[action_move(action)].layered &&
-            (c->move == MOVE_NONE || (command_for(action) && (command_for(action)->flags & 0x100))))
+        /* Not locked on, every attack turns him to the stick as it starts: from a stand, a combo's each hit, and
+         * one mashed out of another (PCSX2, tools/ref_compare.py stickcombo: Rebellion's 3:3, 3:4 and 3:5 each
+         * snap to the stick, -58 to -158 degrees at once on the hit after it's pushed). Only from a stand before, so
+         * a combo went on the old way whatever the stick did (the owner). A neutral stick keeps his facing. */
+        if (player->on_ground && !player->locked_on && !moves[action_move(action)].layered)
             face_stick(player, input, player->camera_yaw);
         /* Locked on, every attack goes at the target: the first from a stand or a run, and each of a combo's next
          * hits and any move started out of another, as in DMC3 (only from a stand before, so a combo or a Stinger

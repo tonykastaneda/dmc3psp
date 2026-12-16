@@ -96,6 +96,9 @@ SCRIPTS = {
     "qs": (160, [("style4", 5, 6), ("r1", 18, 26), ("circle", 20, 22), ("shot", 30, 0), ("shot", 70, 0), ("shot", 110, 0)]),
     "dg": (300, [("style5", 5, 6), ("r1", 18, 26), ("circle", 20, 22), ("ldown", 180, 250), ("shot", 170, 0), ("shot", 205, 0), ("shot", 235, 0), ("shot", 260, 0)]),
     "taunt": (200, [("select", 20, 22)]),
+    # Rebellion's combo mashed (a press every 20 frames), the stick held to the side from frame 200: where each
+    # combo and each hit faces, not locked on (the owner: a new combo goes the stick's way on the PS2).
+    "stickcombo": (420, [("triangle", 30 + 20 * k, 32 + 20 * k) for k in range(19)] + [("lright", 200, 410)]),
     # Devil Trigger on (L1 on both), a run in it and a swing.
     "dt": (160, [("l1", 20, 22), ("ldown", 70, 110), ("triangle", 125, 127)]),
     "devil": (130, [("devil", 20, 21), ("shot", 22, 0), ("shot", 40, 0), ("ldown", 45, 75), ("triangle", 85, 87), ("shot", 72, 0), ("shot", 96, 0)]),
