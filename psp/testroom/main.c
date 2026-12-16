@@ -4401,7 +4401,15 @@ static int script_run(float dt, const Player *player) {
                     sy = lift_y + 50.0f;
                 }
                 enemy_spawn_height(sy);
-                { unsigned int t0_ = sceKernelGetSystemTimeLow(); credits_fight_spawned(enemy_add_class(op->a, sx, sz)); PROF_ADD(8, t0_); }   /* tests: the street's spawns (credits_fight.c) */
+                {
+                    unsigned int t0_ = sceKernelGetSystemTimeLow();
+                    int alive_before = enemy_alive_count(), took = enemy_add_class(op->a, sx, sz);
+                    credits_fight_spawned(took);   /* tests: the street's spawns (credits_fight.c) */
+                    PROF_ADD(8, t0_);
+                    /* BOOT_LOG.TXT: each spawn of the room's script, and whether it took (a wave that never comes) */
+                    boot_log("room %d script op %d: spawn class %d at %d,%d: %s (alive %d -> %d)", room_number(mission_room),
+                             script_at, op->a, op->b, op->d, took ? "ok" : "NO FREE SLOT", alive_before, enemy_alive_count());
+                }
             }
             if(mission_choice.mission==2 && op->a==26 && focus_cmp)
                 vanguard_note("encounter_enemies",(float)enemy_count());
@@ -6570,6 +6578,15 @@ int main(int argc, char *argv[]) {
             player.enemy_close = dx * dx + dz * dz < 170.0f * 170.0f && fabsf(e[1] + 100.0f - player.y) < 250.0f;
         } else {
             player.enemy_close = 0;
+        }
+        {   /* BOOT_LOG.TXT: each R press, what lock-on has (attacks only turn to a target it has) */
+            static int was_locked;
+            if (input.lock_on && !was_locked)
+                boot_log("lock-on pressed: %s target (%.0f, %.0f), Dante at (%.0f, %.0f) facing %.0f deg; dummy_ready %d, "
+                         "%d alive, mission %d", player.has_target ? "a" : "NO", player.target_x, player.target_z, player.x,
+                         player.z, player.yaw * 57.2958f, dummy_ready, enemy_alive_count(),
+                         mission_mode ? mission_choice.mission : 0);
+            was_locked = input.lock_on;
         }
         player_set_capacity(&player, shop_state.bought[4] + shop_state.blue_fragments / 4, shop_state.bought[5]);
         {

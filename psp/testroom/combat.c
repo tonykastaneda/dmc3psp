@@ -1757,8 +1757,10 @@ void combat_update(Combat *c, Player *player, const PlayerInput *input, float dt
     } else if (action) {
         c->buffer_time = 0.0f;
         if (c->move == MOVE_NONE && player->on_ground && !player->locked_on && !moves[action_move(action)].layered) face_stick(player, input, player->camera_yaw);
-        /* Locked on, attacks go at the target even if Dante was running elsewhere. */
-        else if (c->move == MOVE_NONE && player->locked_on && player->has_target)
+        /* Locked on, every attack goes at the target: the first from a stand or a run, and each of a combo's next
+         * hits and any move started out of another, as in DMC3 (only from a stand before, so a combo or a Stinger
+         * out of a move carried Dante the way he was facing, past the enemy or into a wall). */
+        else if (player->locked_on && player->has_target && !moves[action_move(action)].layered)
             player->yaw = atan2f(player->target_x - player->x, player->target_z - player->z);
         if (is_trickster(c->move)) c->dashes = 0;
         {
