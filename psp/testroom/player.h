@@ -79,9 +79,11 @@ typedef enum { LOCO_IDLE, LOCO_START, LOCO_MOVE } LocoState;
 
 enum { AIR_NONE, AIR_JUMP, AIR_HIKE, AIR_STEP, AIR_RAID };
 
-/* Dante's health on the maxed save the reference runs use. */
+/* Dante's health: the PS2's param block (docs/SHOP.md), 6000 at the start and 1000 more for each Blue Orb (bought, or
+ * four fragments), to 20000. (It was 10000, the maxed save's, so a New Game began with more than DMC3 gives.) */
 #define PLAYER_HEALTH_MAX 20000.0f
-#define PLAYER_HEALTH_BASE 10000.0f
+#define PLAYER_HEALTH_BASE 6000.0f
+#define PLAYER_BLUE_ORBS_MAX 14
 
 typedef struct {
     float health;
@@ -185,6 +187,16 @@ int player_owns_weapon(int weapon);
 int player_owns_style(int style);
 void player_own_mission(int mission, int assume_prior_items);
 void player_award_mission_clear(int mission);
+/* Dante's skills: the PS2's 256-bit field (save+0x118, checked at player+0x29d8 by FUN_002458f0): bit n lets action
+ * n's command fire. The Divinity Statue sells some (menu.c's shop_skills: Stinger, Drive, Air Hike, ...); those are off
+ * until bought (player_skill_bits, the shop's). Every other action is his from the start, with the style-level ones
+ * still needing their level (combat.c). Full power (Start Mission with L held, the Debug Room, tests) has all of
+ * them, Devil Trigger, level 3 styles, the guns at level 3 and the most health and Devil Trigger. */
+extern unsigned char *player_skill_bits;   /* 32 bytes: the skills bought (main points it at the shop's) */
+extern int player_full_power;              /* this run: everything, without changing the save */
+extern int player_devil_unlocked;          /* Devil Trigger, once the story has given it (the save's +0xbb) */
+int player_skill(int action);              /* 1 if action's command may fire */
+int player_devil_ok(void);                 /* Devil Trigger usable */
 /* A game item that is a weapon or a style (23 Cerberus ... 35 Doppelganger): its name, and it's his from now on.
  * 0 for any other item. */
 const char *player_own_item(int item);

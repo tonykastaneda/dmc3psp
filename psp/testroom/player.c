@@ -56,6 +56,15 @@ const char *player_weapon_name(int weapon) {
 }
 
 unsigned int player_owned = OWN_EVERYTHING;
+unsigned char *player_skill_bits;
+int player_full_power = 1;   /* the test street and the Debug Room until a mission says otherwise */
+int player_devil_unlocked;
+int menu_skill_sold(int action);   /* menu.c: the Divinity Statue sells it */
+int player_skill(int action) {
+    if (player_full_power || action < 0 || action > 255 || !menu_skill_sold(action)) return 1;
+    return player_skill_bits && (player_skill_bits[action >> 3] >> (action & 7) & 1);
+}
+int player_devil_ok(void) { return player_full_power || player_devil_unlocked; }
 int player_owns_weapon(int weapon) { return weapon >= 0 && weapon < 10 && (player_owned >> weapon & 1); }
 int player_owns_style(int style) { return style >= 0 && style < STYLE_COUNT && (player_owned >> (OWN_STYLE_BIT + style) & 1); }
 
@@ -159,6 +168,7 @@ static const unsigned int style_level_xp[] = {0, 30000, STYLE_XP_MAX};
 int player_style_level(Style style) {
     unsigned int xp;
     if ((unsigned int)style >= STYLE_PROGRESS_COUNT) return 1;
+    if (player_full_power) return 3;   /* full power: level 3 for this run, the save's EXP left as it is */
     xp = player_style_xp[style];
     return xp >= style_level_xp[2] ? 3 : xp >= style_level_xp[1] ? 2 : 1;
 }
@@ -178,7 +188,7 @@ void player_add_style_xp(Style style, unsigned int amount) {
 void player_set_capacity(Player *p, int blue, int purple) {
     float hp, dt;
     if (blue < 0) blue = 0;
-    if (blue > 10) blue = 10;
+    if (blue > PLAYER_BLUE_ORBS_MAX) blue = PLAYER_BLUE_ORBS_MAX;
     if (purple < 0) purple = 0;
     if (purple > 7) purple = 7;
     hp = PLAYER_HEALTH_BASE + 1000.0f * blue;
@@ -608,7 +618,7 @@ void player_update(Player *player, FollowCamera *camera, const PlayerInput *inpu
         player->style = (Style)input->style;
         set_action(player, ACTION_STYLE_SWITCH);
     }
-    if (input->devil && (player->devil || player->dt_energy >= 3.0f)) player->devil = !player->devil;
+    if (input->devil && (player->devil || (player->dt_energy >= 3.0f && player_devil_ok()))) player->devil = !player->devil;
     if ((player->devil && !player_dt_free(0)) || ((player->quicksilver || player->doppelganger) && !player_dt_free(2))) {
         player->dt_energy -= dt; /* one rune per second; tuning shared by all DT consumers */
         if (player->dt_energy <= 0.0f) {
@@ -708,10 +718,10 @@ void player_update(Player *player, FollowCamera *camera, const PlayerInput *inpu
             player->step_cooldown = ENEMY_STEP_COOLDOWN;
             player->air_hikes = 1;
             player->air_stars = 1;
-        } else if (player->devil && player->melee_weapon == 3) {
+        } else if (player->devil && player->melee_weapon == 3 && player_skill(98)) {
             raid_start(player);   /* Air Raid, above */
             goto camera;
-        } else if (player->air_hikes > 0 && player->melee_weapon % 2 == 0) {
+        } else if (player->air_hikes > 0 && player->melee_weapon % 2 == 0 && player_skill(210 + player->melee_weapon / 2)) {
             /* Rebellion, Agni & Rudra and Beowulf have it; Cerberus and Nevan don't (FUN_00222700,
              * and Nevan checked on the HD Collection). */
             air_kick(player, AIR_HIKE, stick_world);

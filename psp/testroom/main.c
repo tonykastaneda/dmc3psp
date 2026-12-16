@@ -3028,6 +3028,7 @@ static struct { unsigned int button; int frame; } menu_keys[MENU_SCRIPT_MAX];
 static int menu_key_count, menu_shots[MENU_SCRIPT_MAX], menu_shot_count, cmp_menu, cmp_movie, cmp_kill_at, cmp_kill_until, cmp_breakall_at;
 static int cmp_royal_at[8][2], cmp_royal_count;   /* "royalcmd frame command": the Queen and King get it (tests) */
 static int cmp_fxtest[16][4], cmp_fxtest_count;   /* "fxtest frame bank kind id": tests, a V (kind 0), P (1), looping P (2) or E (3) 2 m before Dante */
+static int cmp_progression;
 static int cmp_no_trace, cmp_heap_leave, cmp_fastwaves, cmp_clear_minions, cmp_events_play, cmp_credits_at, cmp_credits_kills;
 static int cmp_bp_floor, cmp_bp_visits, cmp_bp_boss=-1, cmp_bp_group=-1;
 static int cmp_bp_warp[32][2], cmp_bp_warps;
@@ -3236,6 +3237,7 @@ static void cmp_load(void) {
         }
         else if (strncmp(line, "melee ", 6) == 0) cmp_melee = atoi(line + 6);
         else if (strncmp(line, "ownall ", 7) == 0) cmp_ownall = atoi(line + 7);
+        else if (strncmp(line, "progression ", 12) == 0) cmp_progression = atoi(line + 12);   /* tests: the save's Dante */
         else if (strncmp(line, "m6got ", 6) == 0) cmp_m6_got = atoi(line + 6);
         else if (strncmp(line, "lineup ", 7) == 0) cmp_lineup = atoi(line + 7);
         else if (strncmp(line, "noblend ", 8) == 0) { extern int model_blend_off; model_blend_off = atoi(line + 8); }
@@ -5394,6 +5396,7 @@ static void start_debug_room(const MenuChoice *choice, Player *player, FollowCam
     mission_mode = 0;
     mission_room = ROOM_NONE;
     player_owned = OWN_EVERYTHING;   /* the Debug Room keeps everything */
+    player_full_power = 1;
     lift_index = -1;
     pad_on = 0;
     from_menu = 1;
@@ -5458,7 +5461,14 @@ static void savegame_capture(const MenuChoice *c) {
     savegame.adjudicators[0] = (unsigned char)setm_combo_beaten_bits();
     savegame.adjudicators[1] = (unsigned char)(setm_combo_beaten_bits() >> 8);
     memcpy(savegame.style_xp, player_style_xp, sizeof savegame.style_xp);
-    for (i = 0; i < BULLET_KIND_COUNT; ++i) savegame.gun_upgrades[i] = (unsigned char)(bullets_level(i) - 1);
+    memcpy(savegame.skills, shop_state.skills, sizeof savegame.skills);
+    savegame.devil_trigger = shop_state.devil_trigger;
+    {   /* the upgrades bought, not a full-power run's level 3 */
+        int full = player_full_power;
+        player_full_power = 0;
+        for (i = 0; i < BULLET_KIND_COUNT; ++i) savegame.gun_upgrades[i] = (unsigned char)(bullets_level(i) - 1);
+        player_full_power = full;
+    }
     savegame.has_progress = 1;
     if (c->mission >= 1 && c->mission <= SAVEGAME_STORY_MISSIONS) {
         savegame.last_mission = (unsigned char)c->mission;
@@ -5476,9 +5486,14 @@ static int load_hook(MenuChoice *c) {
     memcpy(shop_state.owned, savegame.owned, sizeof shop_state.owned);
     memcpy(shop_state.bought, savegame.bought, sizeof shop_state.bought);
     shop_state.blue_fragments = savegame.blue_fragments;
+    memcpy(shop_state.skills, savegame.skills, sizeof shop_state.skills);
+    /* Devil Trigger: the save's, or (a save from before it was kept) Mission 7 cleared on any mode, where the story
+     * gives it [inferred: what sets the PS2's +0xbb isn't decoded]. */
+    shop_state.devil_trigger = savegame.devil_trigger || (savegame_cleared(0) | savegame_cleared(1) | savegame_cleared(2) |
+                                                          savegame_cleared(3) | savegame_cleared(4) | savegame_cleared(5)) >> 6 & 1;
     setm_combo_set_beaten(savegame.adjudicators[0] | (unsigned int)savegame.adjudicators[1] << 8);
     for (i = 0; i < STYLE_PROGRESS_COUNT; ++i) {
-        unsigned int xp = savegame.has_progress == 1 ? savegame.style_xp[i] : STYLE_XP_MAX;
+        unsigned int xp = savegame.has_progress == 1 ? savegame.style_xp[i] : 0;   /* (a save from before progress: level 1) */
         player_style_xp[i] = xp <= STYLE_XP_MAX ? xp : STYLE_XP_MAX;
     }
     for (i = 0; i < BULLET_KIND_COUNT; ++i) {
@@ -5593,6 +5608,13 @@ static void start_mission(const MenuChoice *choice, Player *player, FollowCamera
      * or a style, or the weapon it starts with ("melee", "gun"). */
     player_own_mission(choice->mission, !campaign_progression || bp_active());
     player_owned |= savegame.got;   /* what a loaded save had got in play */
+    /* Start Mission: the save's progression (skills bought, style levels, gun levels, health, Devil Trigger once
+     * got). With L held: full power for this run, the save left as it is. Tests keep full power unless they ask for
+     * the save's ("progression 1"), as their scripts were written for the whole moveset. */
+    player_full_power = choice->full_power || (focus_cmp && !cmp_progression);
+    player_devil_unlocked = shop_state.devil_trigger;
+    if (player_full_power) player_owned = OWN_EVERYTHING;
+    boot_log("mission %d: %s", choice->mission, player_full_power ? "full power (L + Start Mission, or a test)" : "the save's progression");
     if (cmp_ownall) player_owned = OWN_EVERYTHING;
     {
         int c;
@@ -5969,6 +5991,7 @@ int main(int argc, char *argv[]) {
         enemy_died_fn = enemy_died;
         combat_hit_fn = breakable_hit;
         menu_shop = &shop_state;
+        player_skill_bits = shop_state.skills;   /* the skills bought (player.h player_skill) */
         sync_mission_unlocks();
         if (menu_loaded() && ((!focus && !autotest && !recording && !tour) || cmp_menu)) {
             mission_mode = 1;
@@ -6519,6 +6542,7 @@ int main(int argc, char *argv[]) {
                     }
                     if (graded && campaign_progression) {
                         player_award_mission_clear(m);
+                        if (m >= 7) shop_state.devil_trigger = 1;   /* Mission 7's story gives it [inferred, main.c load_hook] */
                         savegame_record_clear(m, mission_choice.difficulty, player_owned);
                         savegame_record_rank(m, mission_choice.difficulty, sheet.stored);
                         /* What the clear unlocks (FUN_0051e770 / 0051ee20), shown after the results (FUN_0051e2e0) */
@@ -6588,7 +6612,8 @@ int main(int argc, char *argv[]) {
                          mission_mode ? mission_choice.mission : 0);
             was_locked = input.lock_on;
         }
-        player_set_capacity(&player, shop_state.bought[4] + shop_state.blue_fragments / 4, shop_state.bought[5]);
+        if (player_full_power) player_set_capacity(&player, PLAYER_BLUE_ORBS_MAX, 7);   /* full power: the most of both */
+        else player_set_capacity(&player, shop_state.bought[4] + shop_state.blue_fragments / 4, shop_state.bought[5]);
         {
             static int last_melee_hits, last_gun_hits;
             int melee_hits = combat.hits_dealt, gun_hits = bullets_hits();

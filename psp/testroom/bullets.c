@@ -34,6 +34,8 @@ static int shots_fired, hits_landed;
 static unsigned char gun_upgrades[BULLET_KIND_COUNT];
 
 int bullets_level(int kind) {
+    extern int player_full_power;   /* full power: level 3 for this run, the save's upgrades left as they are */
+    if (player_full_power) return 3;
     return kind >= 0 && kind < BULLET_KIND_COUNT ? 1 + gun_upgrades[kind] : 1;
 }
 

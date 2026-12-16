@@ -36,7 +36,11 @@ typedef struct {
     unsigned int game_overs;
     unsigned char costume, character, gold_orb, last_mode;   /* the costume (0x1d0d7c6), Vergil (0x1d0d741), Gold Orbs (0x1d0d740) */
     unsigned short secret_missions;   /* bit n: Secret Mission n + 1 cleared (the game's 0x1d0d828, 12 of them) */
-    unsigned char reserved3[512 - 254];
+    /* In former reserved bytes (old saves read 0: no skill bought; Devil Trigger from their clears, main.c): the
+     * skills bought (the game's 256-bit field at save+0x118) and Devil Trigger got (save+0xbb). */
+    unsigned char skills[32];
+    unsigned char devil_trigger;
+    unsigned char reserved3[512 - 254 - 33];
 } SaveGame;
 #define SAVEGAME_VERSION 3u
 #define SAVEGAME_MODES 6   /* Easy, Normal, Hard, Very Hard, Dante Must Die, Heaven or Hell */

@@ -693,6 +693,25 @@ def main():
     lines.append("static const unsigned int shop_item_prices[8][8] = {" + ",".join(
         "{" + ",".join(str(elf.word(ITEM_PRICES + item * 32 + k * 4)) for k in range(8)) + "}" for item in range(8)) + "};")
     signed = lambda a: elf.byte(a) - 256 if elf.byte(a) > 127 else elf.byte(a)
+    # The Action screen's skills (build/hdref/shop/shop_logic.md): Dante's rows 0-4 (Rebellion, Cerberus, Agni & Rudra,
+    # Nevan, Beowulf), up to 5 entries each at 0x5cc5d0 + row*20 + entry*4: s16 skill bit (-1 none), u8 prerequisite
+    # entry << 4 | successor (15 none), s8 column; the price at 0x5cc710, the same layout. A bit is an action id: the
+    # PS2 lets a command fire only with its bit set (FUN_002458f0, player+0x29d8).
+    s16 = lambda a: (elf.word(a & ~3) >> (8 * (a & 3)) & 0xFFFF) - (0x10000 if (elf.word(a & ~3) >> (8 * (a & 3)) & 0x8000) else 0)
+    skill_rows = []
+    for r in range(5):
+        ents = []
+        for e in range(5):
+            a = 0x5cc5d0 + r * 20 + e * 4
+            pre = elf.byte(a + 2) >> 4
+            price = elf.word(0x5cc710 + r * 20 + e * 4)
+            ents.append("{%d,%d,%d}" % (s16(a), price - (1 << 32) if price >= 1 << 31 else price, -1 if pre == 0xF else pre))
+        skill_rows.append("{" + ",".join(ents) + "}")
+    lines.append("static const int shop_skills[5][5][3] = {" + ",".join(skill_rows) + "};   /* bit, price, prerequisite entry */")
+    # The Guns screen (0x5d6880): per gun (Ebony & Ivory, Shotgun, Artemis, Spiral, Kalina Ann) the price at level 1
+    # and 2 (to 2 and to 3).
+    lines.append("static const int shop_gun_prices[5][2] = {" + ",".join(
+        "{%d,%d}" % (elf.word(0x5d6880 + g * 12), elf.word(0x5d6880 + g * 12 + 4)) for g in range(5)) + "};")
     lines.append("static const signed char shop_item_max_held[8] = {" + ",".join(str(signed(ITEM_MAX_HELD + k)) for k in range(8)) + "};")
     lines.append("static const signed char shop_item_max_buys[8] = {" + ",".join(str(signed(ITEM_MAX_BUYS + k)) for k in range(8)) + "};")
     # The results' grading (CUIDResult, docs/GAME_FLOW.md "Mission Clear"): per mission 1-20 and difficulty 0-4 (Easy,

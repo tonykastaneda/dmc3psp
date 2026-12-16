@@ -17,6 +17,7 @@ typedef struct {
     int gold_orb;     /* New Game's choice (CSceneStartMenu, 0x1d0d740): 0 Yellow Orb mode, 1 Gold Orb mode */
     int costume;      /* the costume (0x1d0d7c6), chosen on Mission Select with L / R (FUN_004a2800) */
     int character;    /* 0 Dante, 3 Vergil (0x1d0d741) */
+    int full_power;   /* Start Mission pressed with L held: everything for this run (player.h player_full_power) */
 } MenuChoice;
 
 typedef enum { PAUSE_NONE, PAUSE_RESUME, PAUSE_RESTART, PAUSE_QUIT, PAUSE_OPTIONS, PAUSE_SAVE_DATA, PAUSE_USE_ITEM } PauseAction;
@@ -67,6 +68,8 @@ typedef struct {
     unsigned char owned[SHOP_ITEMS], bought[SHOP_ITEMS];
     unsigned char blue_fragments;
     int infinite_orbs;
+    unsigned char skills[32];    /* the skills bought: bit n for action n (player.h player_skill) */
+    unsigned char devil_trigger; /* Devil Trigger got (the save's +0xbb) */
 } ShopState;
 /* Text for the screens' messages: the game's font isn't on the disc, so main draws it with its own. */
 typedef void (*MenuText)(int x, int y, const char *text, unsigned int color);

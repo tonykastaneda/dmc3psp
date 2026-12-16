@@ -1174,7 +1174,8 @@ static void flow(MenuChoice *c, Screen screen, MenuPad pad, MenuAfterFrame after
                     held = 0xffffffffu;
                     break;
                 }
-                if (pressed & PSP_CTRL_CROSS) { next = SCREEN_DONE; leaving = 1; }
+                /* Start Mission; with L held, a fully powered Dante for this run (the save as it is) */
+                if (pressed & PSP_CTRL_CROSS) { c->full_power = (now & PSP_CTRL_LTRIGGER) != 0; next = SCREEN_DONE; leaving = 1; }
                 if (pressed & PSP_CTRL_CIRCLE) { next = SCREEN_MISSIONS; leaving = 1; }
                 break;
             default:
@@ -1673,7 +1674,7 @@ void pause_draw(void) {
 /* ---- The Divinity Statue's shop (build/hdref/shop/shop_ui.md). Its index and Item screen work; Style,
  * Equip, Action and Guns show their art from the disc, not working yet. Prices are the game's
  * (shop_item_prices, from SLUS_213.61), rising with each one bought. */
-enum { SHOP_INDEX, SHOP_ITEM, SHOP_STATIC };
+enum { SHOP_INDEX, SHOP_ITEM, SHOP_STATIC, SHOP_SKILLS, SHOP_GUNS };
 enum { ROW_STYLE, ROW_EQUIP, ROW_ITEM, ROW_ACTION, ROW_GUNS, ROW_EXIT, INDEX_ROWS };
 #define ITEM_ROWS 7
 /* The Item screen's rows (0x5db628 by 0x1d0d740): Vital Star S .. Purple Orb, then the mode's orb, the Yellow Orb (item
@@ -1745,6 +1746,158 @@ static void shop_number(int row, int value, float dy, unsigned int color) {
     font_in_quads(GROUP_ITEM_DIGITS, row * 6, row * 6 + 5, text, 1, color);
 }
 
+/* ---- Action (skills) and Guns: the game's tables (shop_skills, shop_gun_prices, from SLUS_213.61), listed in the
+ * menu font over the screens' art [the game's own row art isn't laid out yet]. A skill's row only shows once its
+ * weapon is his (Rebellion always) [inferred]; a Lv2 needs its Lv1 (the prerequisite entry). */
+#include "savegame.h"
+int bullets_level(int kind);
+void bullets_set_level(int kind, int level);
+extern int player_full_power;
+static const char *const skill_weapon[5] = {"REBELLION", "CERBERUS", "AGNI & RUDRA", "NEVAN", "BEOWULF"};
+static const char *const gun_names[5] = {"EBONY & IVORY", "SHOTGUN", "ARTEMIS", "SPIRAL", "KALINA ANN"};
+static const char *skill_name(int bit) {
+    switch (bit) {
+    case 7: return "STINGER LV1"; case 8: return "STINGER LV2"; case 13: return "DRIVE";
+    case 210: case 211: case 212: return "AIR HIKE";
+    case 39: return "REVOLVER LV2"; case 37: return "WINDMILL";
+    case 59: return "JET-STREAM LV2"; case 60: return "JET-STREAM LV3"; case 62: return "WHIRLWIND";
+    case 86: return "REVERB SHOCK LV1"; case 87: return "REVERB SHOCK LV2"; case 85: return "BAT RIFT LV2";
+    case 98: return "AIR RAID"; case 97: return "VOLUME UP";
+    case 122: return "STRAIGHT LV2"; case 117: return "BEAST UPPERCUT"; case 118: return "RISING DRAGON";
+    default: return "SKILL";
+    }
+}
+int menu_skill_sold(int action) {
+    int r, e;
+    for (r = 0; r < 5; ++r) for (e = 0; e < 5; ++e) if (shop_skills[r][e][0] == action) return 1;
+    return 0;
+}
+static unsigned int shop_weapons(void) { return 1u | 1u << 5 | savegame.got; }   /* Rebellion, Ebony & Ivory, and what play gave */
+static int skill_owned(int bit) { return bit >= 0 && (shop->skills[bit >> 3] >> (bit & 7) & 1); }
+static int skill_rows[25][2], skill_row_count;
+static void skill_list(void) {
+    int r, e;
+    skill_row_count = 0;
+    for (r = 0; r < 5; ++r)
+        if (shop_weapons() >> r & 1)
+            for (e = 0; e < 5; ++e)
+                if (shop_skills[r][e][0] >= 0) { skill_rows[skill_row_count][0] = r; skill_rows[skill_row_count][1] = e; ++skill_row_count; }
+}
+static int gun_rows[5], gun_row_count;
+static void gun_list(void) {
+    int g;
+    gun_row_count = 0;
+    for (g = 0; g < 5; ++g) if (shop_weapons() >> (5 + g) & 1) gun_rows[gun_row_count++] = g;
+}
+static const char *shop_say;   /* the screens' line under the list */
+
+/* X on a skill: bought already, its Lv1 first, too few orbs, or the confirm. */
+static void skills_update(unsigned int pressed) {
+    const int *s;
+    if (!skill_row_count) { if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS)) shop_screen = SHOP_INDEX; return; }
+    s = shop_skills[skill_rows[shop_cursor][0]][skill_rows[shop_cursor][1]];
+    if (shop_confirm) {
+        if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) shop_yes = !shop_yes;
+        if (pressed & PSP_CTRL_CIRCLE) shop_confirm = 0;
+        if (pressed & PSP_CTRL_CROSS) {
+            shop_confirm = 0;
+            if (shop_yes) {
+                if (!shop->infinite_orbs) shop->red_orbs -= s[1];
+                shop->skills[s[0] >> 3] |= (unsigned char)(1u << (s[0] & 7));
+                shop_say = "BOUGHT";
+            }
+        }
+        return;
+    }
+    if (pressed & PSP_CTRL_UP) { shop_cursor = (shop_cursor + skill_row_count - 1) % skill_row_count; shop_say = 0; }
+    if (pressed & PSP_CTRL_DOWN) { shop_cursor = (shop_cursor + 1) % skill_row_count; shop_say = 0; }
+    if (pressed & PSP_CTRL_CIRCLE) { shop_screen = SHOP_INDEX; return; }
+    if (pressed & PSP_CTRL_CROSS) {
+        int pre = s[2] >= 0 ? shop_skills[skill_rows[shop_cursor][0]][s[2]][0] : -1;
+        if (skill_owned(s[0])) shop_say = "ALREADY LEARNED";
+        else if (pre >= 0 && !skill_owned(pre)) shop_say = "LEARN THE LEVEL BEFORE IT FIRST";
+        else if (!shop->infinite_orbs && shop->red_orbs < s[1]) shop_say = "NOT ENOUGH RED ORBS";
+        else { shop_confirm = 1; shop_yes = 1; shop_say = 0; }
+    }
+}
+
+static void guns_update(unsigned int pressed) {
+    int g, level, price, full = player_full_power;
+    if (!gun_row_count) { if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS)) shop_screen = SHOP_INDEX; return; }
+    g = gun_rows[shop_cursor];
+    player_full_power = 0;   /* the levels bought, not a full-power run's */
+    level = bullets_level(g);
+    player_full_power = full;
+    price = level < 3 ? shop_gun_prices[g][level - 1] : -1;
+    if (shop_confirm) {
+        if (pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) shop_yes = !shop_yes;
+        if (pressed & PSP_CTRL_CIRCLE) shop_confirm = 0;
+        if (pressed & PSP_CTRL_CROSS) {
+            shop_confirm = 0;
+            if (shop_yes) {
+                if (!shop->infinite_orbs) shop->red_orbs -= price;
+                bullets_set_level(g, level + 1);
+                shop_say = "UPGRADED";
+            }
+        }
+        return;
+    }
+    if (pressed & PSP_CTRL_UP) { shop_cursor = (shop_cursor + gun_row_count - 1) % gun_row_count; shop_say = 0; }
+    if (pressed & PSP_CTRL_DOWN) { shop_cursor = (shop_cursor + 1) % gun_row_count; shop_say = 0; }
+    if (pressed & PSP_CTRL_CIRCLE) { shop_screen = SHOP_INDEX; return; }
+    if (pressed & PSP_CTRL_CROSS) {
+        if (price < 0) shop_say = "AT ITS HIGHEST LEVEL";
+        else if (!shop->infinite_orbs && shop->red_orbs < price) shop_say = "NOT ENOUGH RED ORBS";
+        else { shop_confirm = 1; shop_yes = 1; shop_say = 0; }
+    }
+}
+
+static void shop_list_footer(void) {
+    char orbs[32];
+    snprintf(orbs, sizeof(orbs), "RED ORBS %d", shop->red_orbs);
+    text_lines(SCR_W - 10 - (int)menu_font_width(18.0f, orbs), 8, orbs, 0xff4040ff);
+    if (shop_confirm) text_lines(40, SCR_H - 40, shop_yes ? "BUY IT?   > YES     NO" : "BUY IT?     YES   > NO", 0xffffffff);
+    else if (shop_say) text_lines(40, SCR_H - 40, shop_say, 0xff80c0ff);
+    text_lines(40, SCR_H - 22, "X BUY   O BACK", 0xffb0b0b0);
+}
+
+static void skills_draw(void) {
+    int i, first = shop_cursor > 9 ? shop_cursor - 9 : 0;
+    draw_image(IMG_ACTION_SHOP);
+    text_lines(40, 12, "ACTION", 0xffffffff);
+    if (!skill_row_count) text_lines(40, 40, "NOTHING TO LEARN", 0xffb0b0b0);
+    for (i = first; i < skill_row_count && i < first + 10; ++i) {
+        const int *s = shop_skills[skill_rows[i][0]][skill_rows[i][1]];
+        char line[64], price[16];
+        unsigned int color = i == shop_cursor ? 0xffffffff : 0xff909090;
+        snprintf(line, sizeof line, "%s  %s", skill_weapon[skill_rows[i][0]], skill_name(s[0]));
+        if (skill_owned(s[0])) snprintf(price, sizeof price, "LEARNED");
+        else snprintf(price, sizeof price, "%d", s[1]);
+        text_lines(40, 36 + (i - first) * 18, line, color);
+        text_lines(330, 36 + (i - first) * 18, price, skill_owned(s[0]) ? 0xff80ff80 : color);
+    }
+    shop_list_footer();
+}
+
+static void guns_draw(void) {
+    int i, full = player_full_power;
+    draw_image(IMG_GUN_SHOP);
+    text_lines(40, 12, "GUNS", 0xffffffff);
+    player_full_power = 0;
+    for (i = 0; i < gun_row_count; ++i) {
+        int g = gun_rows[i], level = bullets_level(g);
+        char line[64], price[16];
+        unsigned int color = i == shop_cursor ? 0xffffffff : 0xff909090;
+        snprintf(line, sizeof line, "%s  LV%d", gun_names[g], level);
+        if (level >= 3) snprintf(price, sizeof price, "MAX");
+        else snprintf(price, sizeof price, "%d", shop_gun_prices[g][level - 1]);
+        text_lines(40, 36 + i * 18, line, color);
+        text_lines(330, 36 + i * 18, price, level >= 3 ? 0xff80ff80 : color);
+    }
+    player_full_power = full;
+    shop_list_footer();
+}
+
 void shop_open(ShopState *state) {
     shop = state;
     shop_screen = SHOP_INDEX;
@@ -1767,7 +1920,8 @@ int shop_update(unsigned int pressed) {
             case ROW_ITEM: shop_screen = SHOP_ITEM; shop_cursor = 0; shop_note = 0; break;
             case ROW_STYLE: shop_screen = SHOP_STATIC; shop_image = IMG_STYLE_SHOP; break;
             case ROW_EQUIP: shop_screen = SHOP_STATIC; shop_image = IMG_EQUIP_SHOP; break;
-            case ROW_ACTION: shop_screen = SHOP_STATIC; shop_image = IMG_ACTION_SHOP; break;
+            case ROW_ACTION: shop_screen = SHOP_SKILLS; skill_list(); shop_cursor = 0; shop_confirm = 0; shop_say = 0; break;
+            case ROW_GUNS: shop_screen = SHOP_GUNS; gun_list(); shop_cursor = 0; shop_confirm = 0; shop_say = 0; break;
             default: shop_screen = SHOP_STATIC; shop_image = IMG_GUN_SHOP; break;
             }
         }
@@ -1800,6 +1954,8 @@ int shop_update(unsigned int pressed) {
             else { shop_confirm = 1; shop_yes = 1; shop_note = 0; }
         }
         break;
+    case SHOP_SKILLS: skills_update(pressed); break;
+    case SHOP_GUNS: guns_update(pressed); break;
     default:
         if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_CROSS)) shop_screen = SHOP_INDEX;
         break;
@@ -1820,7 +1976,7 @@ static void shop_draw_index(void) {
         float centre = (b->x0 + b->x1) * 0.5f * SPREAD, half = (b->x1 - b->x0) * 0.5f;
         int x = (int)(SCR_W / 2.0f + (centre - half) * UNIT) + 12, y = (int)(SCR_H / 2.0f - b->y1 * UNIT) + 10;
         text_lines(x, y, shop_message(0, index_text[index_cursor]), 0xffffffff);
-        if (index_cursor != ROW_ITEM && index_cursor != ROW_EXIT) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
+        if (index_cursor == ROW_STYLE || index_cursor == ROW_EQUIP) text_lines(x, y + 26, "(not working yet)", 0xff8080ff);
     }
     {
         char orbs[32];
@@ -1882,6 +2038,8 @@ void shop_draw(void) {
     switch (shop_screen) {
     case SHOP_INDEX: shop_draw_index(); break;
     case SHOP_ITEM: shop_draw_items(); break;
+    case SHOP_SKILLS: skills_draw(); break;
+    case SHOP_GUNS: guns_draw(); break;
     default:
         draw_image(shop_image);
         text_lines(SCR_W / 2 - 100, SCR_H - 22, "NOT WORKING YET   O BACK", 0xffb0b0b0);

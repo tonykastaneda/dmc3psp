@@ -792,6 +792,7 @@ static int walk_commands(Combat *c, const Player *player, const PlayerInput *inp
         if (action_move(cmd->action) == MOVE_NONE) continue;
         if ((cmd->flags & 0x400) && !extra_check(cmd, player, input)) continue;
         if (cmd->action < sizeof(required_level) && level < required_level[cmd->action]) continue;
+        if (!player_skill(cmd->action)) continue;   /* a skill the Divinity Statue sells, not bought */
         if (cmd->action == 180 && c->dashes >= level) continue;
         if (c->move == MOVE_NONE) {
             if (cmd->flags & 0x100) return cmd->action;
@@ -1357,7 +1358,7 @@ static void start_handmade(Combat *c, Player *player, const PlayerInput *input) 
         int rank = style_rank();
         start_move(c, rank >= 7 ? MOVE_TAUNT_D : rank >= 5 ? MOVE_TAUNT_C : rank >= 3 ? MOVE_TAUNT_B : MOVE_TAUNT, 0);
         c->taunt_near = enemy_within(player, 900.0f);
-    } else if (input->devil && !player->devil && player->dt_energy >= 3.0f && player->on_ground) {
+    } else if (input->devil && !player->devil && player->dt_energy >= 3.0f && player->on_ground && player_devil_ok()) {
         start_move(c, MOVE_DEVIL_ON, 0);
     } else if (input->style_action && input->lock_on && player->on_ground && player->style == STYLE_QUICKSILVER) {
         /* R1 + CIR. Only turning it on has a motion (HD Collection). */
@@ -1740,7 +1741,8 @@ void combat_update(Combat *c, Player *player, const PlayerInput *input, float dt
     if (c->move != MOVE_NONE && c->script >= 0) {
         int stick = input->stick_x * input->stick_x + input->stick_y * input->stick_y > 0.25f;
         /* In the air a jump only cancels if there's something to spend on it. */
-        int can_jump = input->jump && (player->on_ground || (player->air_hikes > 0 && player->melee_weapon % 2 == 0) || player->enemy_close);
+        int can_jump = input->jump && (player->on_ground || (player->air_hikes > 0 && player->melee_weapon % 2 == 0 &&
+                                                            player_skill(210 + player->melee_weapon / 2)) || player->enemy_close);
         if ((c->gates[15] == 2 && (stick || can_jump)) || (c->gates[8] == 2 && can_jump)) {
             end_move(c, player);
             return;
@@ -1756,7 +1758,13 @@ void combat_update(Combat *c, Player *player, const PlayerInput *input, float dt
         start_trickster(c, player, input, action);
     } else if (action) {
         c->buffer_time = 0.0f;
-        if (c->move == MOVE_NONE && player->on_ground && !player->locked_on && !moves[action_move(action)].layered) face_stick(player, input, player->camera_yaw);
+        /* Not locked on, a fresh attack turns him to the stick: from a stand, and also out of a move (a combo
+         * mashed into the next, its first hit again). A combo's next hit keeps his facing. The command table's
+         * 0x100 marks an action that can start from a stand (FUN_002458f0's first pass). Only from a stand before,
+         * so mashing kept him going the old way whatever the stick did (the owner, against the PS2). */
+        if (player->on_ground && !player->locked_on && !moves[action_move(action)].layered &&
+            (c->move == MOVE_NONE || (command_for(action) && (command_for(action)->flags & 0x100))))
+            face_stick(player, input, player->camera_yaw);
         /* Locked on, every attack goes at the target: the first from a stand or a run, and each of a combo's next
          * hits and any move started out of another, as in DMC3 (only from a stand before, so a combo or a Stinger
          * out of a move carried Dante the way he was facing, past the enemy or into a wall). */

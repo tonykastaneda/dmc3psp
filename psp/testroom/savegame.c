@@ -14,7 +14,8 @@
 SaveGame savegame;
 _Static_assert(sizeof(SaveGame) == 512, "The save is 512 bytes (version 3); version 1's 80 and 2's 128 still load");
 _Static_assert(__builtin_offsetof(SaveGame, cleared_hi) == 128, "Version 3 only adds after version 2's bytes");
-_Static_assert(__builtin_offsetof(SaveGame, reserved3) == 254, "Version 3's own fields fill 128-253");
+_Static_assert(__builtin_offsetof(SaveGame, skills) == 254, "Version 3's own fields fill 128-253");
+_Static_assert(__builtin_offsetof(SaveGame, reserved3) == 287, "The skills and Devil Trigger take 254-286 (old saves: 0)");
 _Static_assert(__builtin_offsetof(SaveGame, rank) == SAVEGAME_V1_SIZE, "Version 2 only adds after version 1's bytes");
 int savegame_auto;   /* tests: the utility's AUTOSAVE / AUTOLOAD on slot 0000, no dialog to answer */
 int savegame_last_start, savegame_last_result;   /* the utility's last InitStart and result, for the test report */
