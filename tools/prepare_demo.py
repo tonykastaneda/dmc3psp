@@ -939,6 +939,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "testroom")
     parser.add_argument("--audio-only", action="store_true", help="only its sound (DAUD_nnn.BIN)")
     parser.add_argument("--no-stage", action="store_true", help="write DEMO_nnn.BIN only; leave DSTG_nnn.BIN alone")
+    parser.add_argument("--rooms", type=Path, help="where the rooms' ROOM_nnn.BIN are (default: --output); the installer "
+                        "builds each step in a folder of its own, the rooms already in the game's")
     args = parser.parse_args()
     # DMC3_DEMO_WORK: unpack into another folder (build/demo can be a shared cache)
     work = Path(os.environ.get("DMC3_DEMO_WORK") or ROOT / "build" / "demo") / str(args.demo)
@@ -1027,7 +1029,9 @@ def main():
         # A room's own stage (st232 is room 232): the room's BIN as built for the missions (tools/gen_rooms.py).
         import shutil
         m = re.match(r"st(\d+)", stage_clip["Model"].lower())
-        room_bin = args.output / f"ROOM_{m.group(1)}.BIN" if m else None
+        room_bin = (args.rooms or args.output) / f"ROOM_{m.group(1)}.BIN" if m else None
+        if room_bin and not room_bin.exists():
+            print(f"WARNING: no {room_bin}: this cutscene gets no stage of its own")
         if room_bin and room_bin.exists():
             shutil.copyfile(room_bin, args.output / f"DSTG_{args.demo:03d}.BIN")
             skinned = sum(struct.unpack_from("<i", blob, actor_at + 128 * i + 16)[0] * 32 + 64 for i in range(actor_count))
