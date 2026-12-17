@@ -40,6 +40,16 @@ int model_blend_off;
 #ifndef DP_COUNT_greed_coffin_indices
 #define DP_COUNT_greed_coffin_indices (sizeof greed_coffin_indices / sizeof greed_coffin_indices[0])   /* compiled in: its own length */
 #endif
+static float wrath_bomb_time;   /* the Wrath's bomb's throb (wrath_bomb_draw) */
+#ifndef DP_COUNT_wrath_bomb_vertices
+#define DP_COUNT_wrath_bomb_vertices (sizeof wrath_bomb_vertices / sizeof wrath_bomb_vertices[0])   /* compiled in: its own length */
+#endif
+#ifndef DP_COUNT_wrath_bomb_pulse
+#define DP_COUNT_wrath_bomb_pulse (sizeof wrath_bomb_pulse / sizeof wrath_bomb_pulse[0])   /* compiled in: its own length */
+#endif
+#ifndef DP_COUNT_wrath_bomb_objects
+#define DP_COUNT_wrath_bomb_objects (sizeof wrath_bomb_objects / sizeof wrath_bomb_objects[0])   /* compiled in: its own length */
+#endif
 typedef char EnemyModelCountCheck[(ENEMY_KIND_TOTAL==ENEMY_KIND_COUNT)?1:-1];
 #include "enemy_ai_runtime.h"
 #ifndef DP_COUNT_envy_ai_caps
@@ -3085,6 +3095,7 @@ void enemy_big_moves(char *out, int size) {
     for (k = 0; k < 64 && n < size - 12; ++k) if (big_moves[k]) n += snprintf(out + n, (size_t)(size - n), " k%d=%u", k, big_moves[k]);
 }
 void enemy_update(float dt, float px, float py, float pz) {
+    wrath_bomb_time += dt;
     Enemy *selected = e;
     int i;
     for(i=0;i<ENEMY_MAX;++i) {
@@ -3390,6 +3401,60 @@ static float chess_jitter(float spread) {
     return ((float)(rng >> 16) / 65536.0f - 0.5f) * spread;
 }
 
+/* The Hell Wrath's bomb (em000 [34], textures [32]; FUN_003534c0 loads it where the other Hells' scythes go, so it
+ * rides the same hand). Its motion ([36], 49 frames at 60 a second, looped) only scales bones 2 and 3, out of step:
+ * each vertex grows by its weights' blend of the two, built here into the frame's display list. Each Wrath's throb
+ * starts at its own point [the game's start frame isn't read]. */
+static void wrath_bomb_draw(const float pos[3], const float rot[3][3], int index) {
+    int n = (int)DP_COUNT_wrath_bomb_vertices, i, bound = -1, blend_on = 0, blend_before = 0;
+    int frames = (int)DP_COUNT_wrath_bomb_pulse;
+    float f = fmodf(wrath_bomb_time * 60.0f + index * 13.0f, (float)frames);
+    int f0 = (int)f, f1 = (f0 + 1) % frames;
+    float t = f - (float)f0;
+    float s2 = wrath_bomb_pulse[f0][0] + (wrath_bomb_pulse[f1][0] - wrath_bomb_pulse[f0][0]) * t;
+    float s3 = wrath_bomb_pulse[f0][1] + (wrath_bomb_pulse[f1][1] - wrath_bomb_pulse[f0][1]) * t;
+    float (*v)[8] = sceGuGetMemory(n * (int)sizeof(float[8]));
+    int lit_on = sceGuGetStatus(GU_LIGHTING), fog_on = sceGuGetStatus(GU_FOG);
+    ScePspFMatrix4 mm;
+    for (i = 0; i < n; ++i) {
+        const float *src = wrath_bomb_vertices[i];
+        float w2 = wrath_bomb_weights[i][0], w3 = wrath_bomb_weights[i][1];
+        float k = 1.0f - w2 - w3 + w2 * s2 + w3 * s3;
+        v[i][0] = src[0]; v[i][1] = src[1];
+        v[i][2] = src[2]; v[i][3] = src[3]; v[i][4] = src[4];
+        v[i][5] = src[5] * k; v[i][6] = src[6] * k; v[i][7] = src[7] * k;
+    }
+    mm.x.x = rot[0][0]; mm.x.y = rot[1][0]; mm.x.z = rot[2][0]; mm.x.w = 0.0f;
+    mm.y.x = rot[0][1]; mm.y.y = rot[1][1]; mm.y.z = rot[2][1]; mm.y.w = 0.0f;
+    mm.z.x = rot[0][2]; mm.z.y = rot[1][2]; mm.z.z = rot[2][2]; mm.z.w = 0.0f;
+    mm.w.x = pos[0]; mm.w.y = pos[1]; mm.w.z = pos[2]; mm.w.w = 1.0f;
+    sceGumPushMatrix();
+    sceGumMultMatrix(&mm);
+    /* psp_texture packs a 256-entry CLUT followed by linear 8-bit pixels. */
+    sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+    sceGuTexMode(GU_PSM_T8, 0, 0, 0);
+    for (i = 0; i < (int)DP_COUNT_wrath_bomb_objects; ++i) {
+        const Dmc3ModelObject *o = &wrath_bomb_objects[i];
+        if ((int)o->texture != bound) {
+            const Dmc3Texture *tex = &wrath_bomb_textures[o->texture];
+            bound = (int)o->texture;
+            sceGuClutLoad(256 / 8, tex->rgba);
+            sceGuTexImage(0, tex->width, tex->height, tex->width, tex->rgba + 1024);
+            sceGuTexFlush();
+        }
+        if ((int)o->blend != blend_on) {
+            if (!blend_on) blend_before = sceGuGetStatus(GU_BLEND);
+            model_object_blend(o->blend, blend_before);
+            model_object_flags(o->blend, blend_on, lit_on, fog_on);
+            blend_on = (int)o->blend;
+        }
+        sceGumDrawArray(GU_TRIANGLES, VTYPE, (int)o->index_count, wrath_bomb_indices + o->index_start, v);
+    }
+    if (blend_on) { model_object_flags(0, blend_on, lit_on, fog_on); model_object_blend(0, blend_before); }
+    sceGumPopMatrix();
+    sceGuTexMode(GU_PSM_T8, 0, 0, 1);   /* back to the bodies' swizzled textures */
+}
+
 static void draw_one(void) {
     int i, bound = -1, translucent, blend_was = 0;
     unsigned int blend_on = 0;
@@ -3474,7 +3539,8 @@ static void draw_one(void) {
     }
     if (blend_on) { model_object_flags(0, blend_on, lit_on, fog_on); model_object_blend(0, blend_before); }
     if (e->kind == ENEMY_GOYLE || e->kind == ENEMY_AGNI || e->kind == ENEMY_RUDRA) { sceGuAmbientColor(0xffffffffu); sceGuColor(0xffffffffu); sceGuEnable(GU_TEXTURE_2D); }
-    if (e->kind != ENEMY_ENIGMA && e->kind != ENEMY_GOYLE) {
+    if (e->kind == ENEMY_WRATH) wrath_bomb_draw(e->hand_pos, e->hand_rot, (int)(e - enemies));
+    else if (e->kind != ENEMY_ENIGMA && e->kind != ENEMY_GOYLE) {
         /* The weapon in its hand: a Seven Hell's scythe. The Enigma's bows are part of its body. */
         ScePspFMatrix4 mm;
         const float (*r)[3] = e->hand_rot;

@@ -54,18 +54,24 @@ SETUPS = {
     # A ("wall", 0, 0) line: 3 m short of the street's wall at about (970, 3310), facing it; the PS2's zone camera
     # there looks along -67 deg (read over PINE), so the stick isn't turned round. The dummy waits 15 m behind.
     "wall": dict(x=1226.0, z=3152.0, face=-58, cam=-67, flip=False, dummy=-1500, settle=2.5),
+    # A ("front", 0, 0) line: the open street with R1, the camera in front of Dante looking back at him and the stick
+    # as pressed (not turned round): ldown is toward the camera, Dante's forward and the dummy 6 m ahead.
+    "front": dict(x=2750.0, z=2450.0, face=FACE_YAW, cam=CAMERA_YAW, flip=False, dummy=600, settle=0.6),
+    # ("away", 0, 0): the same, the dummy 6 m behind him (he locks on facing away from it).
+    "away": dict(x=2750.0, z=2450.0, face=FACE_YAW, cam=CAMERA_YAW, flip=False, dummy=-600, settle=0.6),
 }
 
 
 def setup_for(events):
-    if any(b == "wall" for b, a, c in events):
-        return SETUPS["wall"]
+    for marker in ("wall", "front", "away"):
+        if any(b == marker for b, a, c in events):
+            return SETUPS[marker]
     return SETUPS["behind" if any(b == "r1" for b, a, c in events) else "open"]
 
 
 def prepared(events):
     s = setup_for(events)
-    events = [e for e in events if e[0] != "wall"]
+    events = [e for e in events if e[0] not in ("wall", "front", "away")]
     return with_dummy(flipped(events) if s["flip"] else list(events), s["dummy"]), s
 
 SCRIPTS = {
@@ -137,6 +143,17 @@ SCRIPTS = {
     "dash": (200, [("style0", 2, 3), ("lup", 20, 120), ("circle", 50, 52)]),
     # Dash from a stand.
     "dash0": (160, [("style0", 2, 3), ("circle", 30, 32)]),
+    # Trickster's dash locked on (the owner: it should go at the locked enemy): the stick at it, 45 deg off it, none.
+    "ldash": (160, [("style0", 2, 3), ("r1", 10, 150), ("lup", 30, 60), ("circle", 40, 42)]),
+    "ldash45": (160, [("style0", 2, 3), ("r1", 10, 150), ("lup", 30, 60), ("lright", 30, 60), ("circle", 40, 42)]),
+    # The same with the camera in front of him: on screen, ldown is toward the enemy, lup away, lright across.
+    "fdash_at": (160, [("front", 0, 0), ("style0", 2, 3), ("r1", 10, 150), ("ldown", 30, 60), ("circle", 40, 42)]),
+    "fdash_up": (160, [("front", 0, 0), ("style0", 2, 3), ("r1", 10, 150), ("lup", 30, 60), ("circle", 40, 42)]),
+    "fdash_side": (160, [("front", 0, 0), ("style0", 2, 3), ("r1", 10, 150), ("lright", 30, 60), ("circle", 40, 42)]),
+    # Locked on facing away from the enemy: no stick, and the stick toward it on screen (lup: away from the camera).
+    "adash0": (160, [("away", 0, 0), ("style0", 2, 3), ("r1", 10, 150), ("circle", 40, 42)]),
+    "adash_at": (160, [("away", 0, 0), ("style0", 2, 3), ("r1", 10, 150), ("lup", 30, 60), ("circle", 40, 42)]),
+    "ldash0": (160, [("style0", 2, 3), ("r1", 10, 150), ("circle", 40, 42)]),
     # Lock-on flips: forward, left, right, back from a stand.
     "flipl": (200, [("r1", 10, 120), ("lleft", 40, 70), ("cross", 45, 47)]),
     "flipr": (200, [("r1", 10, 120), ("lright", 40, 70), ("cross", 45, 47)]),

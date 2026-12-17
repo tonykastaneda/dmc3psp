@@ -402,7 +402,7 @@ def indexed_texture(texture):
 
 # The enemy kinds the port draws, in the order of psp/testroom/enemy.h's EnemyKind. Seven Hells bodies are
 # entries of em000.pac (GDATA 117), named by their cloth files (em00N_01.clt follows each body); their scythes
-# per the class set-ups: Pride [26], Gluttony [28], Sloth [27] (the Lust, Wrath and Greed aren't read yet: the Pride's). The Enigma is em013.pac (GDATA 124):
+# per the class set-ups: Pride [26], Gluttony [28], Sloth [27], the Wrath none (its bomb, [34]; FUN_003534c0) (the Lust and Greed aren't read yet: the Pride's). The Enigma is em013.pac (GDATA 124):
 # [0] its textures, [1] body, [2] bow.
 ARACHNE_SLOT = 121
 NEVAN_SLOT = 133
@@ -414,7 +414,7 @@ ENEMY_KINDS = (
     ("gluttony", 117, 5, 28),
     ("lust", 117, 8, 26),
     ("sloth", 117, 13, 27),
-    ("wrath", 117, 18, 26),
+    ("wrath", 117, 18, None),   # no scythe: its bomb ([34]) is drawn on its own (wrath_bomb_*)
     ("greed", 117, 19, 26),
     ("enigma", 124, 1, 2),
     # The Blood-goyle, em014.pac (GDATA 125, a PNST): [0] textures, [1] its body, tagged "EFM " but laid out
@@ -904,6 +904,44 @@ def write_enemy(output: Path, packs: dict, executable: bytes) -> None:
         array_lines(tex["rgba"], lambda v: f"0x{v:02x}", 16), "};",
         f"static const Dmc3Texture greed_coffin_texture = {{{tex['width']},{tex['height']},greed_coffin_rgba}};",
     ]
+    # The Hell Wrath's bomb: its constructor (FUN_003534c0, classes 0x10-0x13) loads em000 [34] into the slot the
+    # other Hells' scythes take (+0x16c0), its textures from [32] and its one motion from [36] (49 frames, looped):
+    # bones 2 and 3 only scale, between 0.9 and 1.5, out of step, so its layers throb. Every bone sits at the
+    # origin, so a vertex's size is its weights' blend of the bones' scales (bone 1 stays 1).
+    from mot_ps2 import parse_mot, hermite
+    mod = hells[34]
+    bomb = build_mesh(mod, parse_skeleton(mod)["count"])
+    bomb_textures = [psp_texture(t) for t in decode_textures(hells[32])]
+    used = sorted({o["texture"] for o in bomb["objects"]})
+    remap = {t: i for i, t in enumerate(used)}
+    weights = []
+    for bones, ws in zip(bomb["bones"], bomb["weights"]):
+        w = {b: x for b, x in zip(bones, ws)}
+        total = sum(w.values()) or 1.0
+        weights.append((w.get(2, 0.0) / total, w.get(3, 0.0) / total))
+    pulse_mot = parse_mot(pac_list(hells[36])[0])
+    scale = {c["bone"]: c["keys"] for c in pulse_mot["channels"] if c["channel"] == 0}
+    frames = int(pulse_mot["end_frame"])
+    pulse = [(hermite(scale[2], f), hermite(scale[3], f)) for f in range(frames)]
+    vertices = [uv + normal + pos for uv, normal, pos in zip(bomb["uvs"], bomb["normals"], bomb["positions"])]
+    lines += [
+        "static const float wrath_bomb_vertices[][8] __attribute__((aligned(16))) = {",
+        array_lines(vertices, vec, 2), "};",
+        "static const float wrath_bomb_weights[][2] = {", array_lines(weights, vec, 6), "};",
+        "static const float wrath_bomb_pulse[][2] = {", array_lines(pulse, vec, 6), "};",
+        "static const unsigned short wrath_bomb_indices[] __attribute__((aligned(16))) = {",
+        array_lines(bomb["indices"], str, 12), "};",
+        "static const Dmc3ModelObject wrath_bomb_objects[] = {" + ",".join(
+            f"{{{o['index_start']},{o['index_count']},{remap[o['texture']]},{o['mode']}}}" for o in bomb["objects"]) + "};",
+    ]
+    for i, t in enumerate(used):
+        tex = bomb_textures[t]
+        lines += [f"static const unsigned char wrath_bomb_rgba{i}[] __attribute__((aligned(16))) = {{",
+                  array_lines(tex["rgba"], lambda v: f"0x{v:02x}", 16), "};"]
+    lines.append("static const Dmc3Texture wrath_bomb_textures[] = {" + ",".join(
+        f"{{{bomb_textures[t]['width']},{bomb_textures[t]['height']},wrath_bomb_rgba{i}}}" for i, t in enumerate(used)) + "};")
+    print(f"Wrath bomb: {len(vertices)} vertices, {len(bomb['objects'])} objects, textures {used} of [32], "
+          f"pulse {frames} frames")
     lines += [f"#define ENEMY_KIND_COUNT {len(ENEMY_KINDS)}",
               f"#define ENEMY_MAX_VERTICES {max_vertices}",
               f"#define ENEMY_MAX_BONES {max_bones}",

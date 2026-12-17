@@ -197,8 +197,12 @@ def cli(args):
     attach_console()
     out = sys.stdout or open(os.devnull, "w")
 
-    def say(*a):
-        print(*a, file=out, flush=True)
+    def say(*a):   # the console it attached to can be gone (its shell closed): the install goes on, the log has it all
+        nonlocal out
+        try:
+            print(*a, file=out, flush=True)
+        except (OSError, ValueError):
+            out = open(os.devnull, "w")
     inst = Installer({"dmc3_iso": args.iso}, args.output or desktop(), jobs=args.jobs, keep_work=args.keep_work)
     last = [0.0]
 

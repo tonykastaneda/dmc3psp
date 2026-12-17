@@ -166,7 +166,10 @@ class Dmc3Iso(Source):
         add("lady_wire", "Lady's grapple", "prepare_lady_wire.py", [iso, "--output", "{gen}"], 4)
         add("music", "Music", "gen_music.py", [iso, "--output", "{out}", "--header", "{gen}/music_runtime.h"], 60)
         for demo in manifest["demos"]:
-            add(f"demo_{demo:03d}", f"Cutscene {demo}", "prepare_demo.py", [iso, str(demo), "--output", "{out}"], 15, group="demos")
+            # After the rooms: a cutscene set in a room takes that room's ROOM_nnn.BIN as its DSTG_nnn.BIN, and writes
+            # none if it isn't built yet (it then plays on whatever stage is loaded).
+            add(f"demo_{demo:03d}", f"Cutscene {demo}", "prepare_demo.py", [iso, str(demo), "--output", "{out}"], 15,
+                after=["rooms"], group="demos")
         for boss, script in (("gigapede", None), ("cerberus", "prepare_cerberus.py"), ("agni_rudra", "prepare_agni_rudra.py"),
                              ("beowulf", "prepare_beowulf.py"), ("arachne", "prepare_arachne.py"),
                              ("soul_eater", "prepare_soul_eater.py"), ("vergil", "prepare_vergil.py"),

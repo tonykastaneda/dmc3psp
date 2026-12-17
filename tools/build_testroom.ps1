@@ -209,7 +209,9 @@ if ($Regenerate -or -not (Test-Path -LiteralPath (Join-Path $Generated "music_ru
 # DEMO_nnn.BIN and DSTG_nnn.BIN beside the EBOOT, baked once (a few minutes each).
 foreach ($DemoId in @(5,123,9,16,25,27,31,36,39,41,43,46,49,51,55, 8,10,15,20,24,26,30,35,42,50,59,60, 6,7,12,13,22,23,28,29,32,33,44, 53, 56,45,48,17,47,52,57,58, 2, 34, 11, 114, 326, 37, 3, 220)) {   # 220: Vergil's, for Demo Digest
     $DemoBin = Join-Path $Build ("DEMO_{0:D3}.BIN" -f $DemoId)
-    if ($Regenerate -or -not (Test-Path $DemoBin)) {
+    # Also when tools/prepare_demo.py is newer than it: an old one was kept before, so the build played stale cutscenes.
+    if ($Regenerate -or -not (Test-Path $DemoBin) -or
+        (Get-Item -LiteralPath (Join-Path $Root "tools\prepare_demo.py")).LastWriteTime -gt (Get-Item -LiteralPath $DemoBin).LastWriteTime) {
         $Iso = Get-ChildItem -LiteralPath $Root -File -Filter "*.iso" | Select-Object -First 1
         Invoke-Native (Get-Command python -ErrorAction Stop).Source @((Join-Path $Root "tools\prepare_demo.py"), $Iso.FullName, [string]$DemoId, "--output", $Build)
     }
