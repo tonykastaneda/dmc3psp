@@ -272,8 +272,11 @@ The lift and its switch are the room's own models (`tools/gimmicks.py` bakes a l
 sets into its stage; the lift's batches are tagged 254 and drawn raised to its height). The
 Astronomical Board lies as the game's own glint: key items (`CItemKey`, vtable `0x60d820`) are an effect, V160 from
 static_effect.pac (FUN_00428600: `FUN_00208580(3, 0xa0)`, looping; a 4-frame white flash and a flat streak growing
-over 30 frames), with a pick-up range of 200 cm (FUN_004289d0), not a model. Lift speed is an estimate. Where a start point has no floor under it (110's, on a gimmick that isn't
-in the stage collision), the room gets a pad at that height. 112's stairs don't collapse: the pit is open,
+over 30 frames), with a pick-up range of 200 cm (FUN_004289d0), not a model. Lift speed is an estimate. Where a start point has no floor under it (a gimmick that isn't
+in the stage collision), the room gets a pad at that height. Where 103's and 113's lifts arrive (110 start 2, 120
+start 1) the floor is a ridden platform, STAY set 100 (`hit_ride on`): it lifts Dante out of the shaft by its own
+motion (110's top -14 to 286 in 180 frames, 120's -140 to 145 in 120, eased) and is part of the floor from then on;
+on any other arrival it's already up (`shafts` in `main.c`). 112's stairs don't collapse: the pit is open,
 and falling in is what takes Dante to 104.
 
 Stage geometry: some stages' scene nodes are relative to their root, others (002, 009, 011) absolute, with the root

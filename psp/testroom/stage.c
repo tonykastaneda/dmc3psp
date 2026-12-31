@@ -769,6 +769,25 @@ static int collide_boxes(float *x, float *z, float y, float radius) {
     return moved;
 }
 
+void stage_open_edge(float x, float z, float yaw, float half_x, float half_z, float y) {
+    float c = cosf(yaw), s = sinf(yaw);
+    unsigned int i;
+    int k;
+    if (!header) return;
+    for (i = 0; i < hits->walls; ++i) {
+        float *t = (float *)(blob + hits->offset) + HIT_FLOATS * i, low = 1.0e30f, high = -1.0e30f;
+        for (k = 0; k < 3; ++k) {
+            float dx = t[k * 3] - x, dz = t[k * 3 + 2] - z;
+            if (fabsf(c * dx - s * dz) > half_x + 5.0f || fabsf(s * dx + c * dz) > half_z + 5.0f) break;
+            if (t[k * 3 + 1] < low) low = t[k * 3 + 1];
+            if (t[k * 3 + 1] > high) high = t[k * 3 + 1];
+        }
+        /* open_edge_walls: upright, from 100 below the edge to well over it; the shaft's own stop at the floor */
+        if (k < 3 || t[10] != 0.0f || fabsf(low - (y - 100.0f)) > 2.0f || high < y + 200.0f) continue;
+        for (k = 0; k < 3; ++k) t[k * 3 + 1] = -1.0e6f;   /* out of every test's reach */
+    }
+}
+
 int stage_has_hit_flags(void) { return header && hits->flags; }
 
 /* HITS vertices are finite. Inline the broad-phase extrema in the inner wall loop. */

@@ -53,6 +53,9 @@ void stage_set_object_hidden(int number, int hidden);
 void stage_set_object_ids(const unsigned char *ids, int count);
 /* The room's lift (its batches, tagged by tools/gimmicks.py) is drawn this far above where it was baked. */
 void stage_set_lift(float raise);
+/* Takes away the walls prepare_stage.py stood on the open floor edges round a hole (centre, turn in radians and half
+ * sizes as a box's, the floor's height y), once a platform fills it. Loading the stage brings them back. */
+void stage_open_edge(float x, float z, float yaw, float half_x, float half_z, float y);
 /* Rigid story-piece pose, about a world-space XZ pivot. Loading resets it. */
 void stage_set_group_pose(int tag,float px,float pz,float yaw,float raise);
 /* Raise a tagged stage batch and its authored collision boxes together. */

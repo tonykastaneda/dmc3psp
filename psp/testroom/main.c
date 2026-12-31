@@ -3828,6 +3828,60 @@ static int on_bridge(float x, float z, float y) {
     if(mission_mode && (mission_choice.mission==10 || mission_choice.mission==12) && mission10_bridge(x,y,z))return 1;
     return bridge_up() && x > 2150.0f && x < 2850.0f && z > 2450.0f && z < 4450.0f && y > 2950.0f;
 }
+/* Platforms that finish a lift's ride: STAY set 100 of 110 and 120 (hit_ride on), which fills the shaft Dante arrives
+ * in from 103's and 113's lifts and carries him up to the floor by its own motion (the event scripts' gimmick_cmd2c
+ * [100, 1, 0]); on any other arrival it's already up ([100, 1, 1]). Its top, from and to, and the motion's frames are
+ * the disc's: 110's rises evenly, 120's eases in and out. The stage's collision has only the shaft, so without it he
+ * was shut in at the bottom. */
+#define SHAFT_TAG 128   /* tools/gimmicks.py story_tag: STAY 100 */
+static const struct { short room, start; float x, z, yaw, half_x, half_z, low, high, frames; int eased; } shafts[] = {
+    {110, 2, 3694.6f, 1548.1f, -0.7853982f, 400.0f, 300.0f, -14.0f, 286.0f, 180.0f, 0},
+    {120, 1, 2313.5f, 2420.0f, 0.0f, 434.0f, 434.0f, -140.0f, 145.0f, 120.0f, 1},
+};
+static int shaft_index = -1;
+static float shaft_frame, shaft_y;
+static int over_shaft(float x, float z) {
+    float c, s, dx, dz;
+    if (shaft_index < 0) return 0;
+    c = cosf(shafts[shaft_index].yaw); s = sinf(shafts[shaft_index].yaw);
+    dx = x - shafts[shaft_index].x; dz = z - shafts[shaft_index].z;
+    return fabsf(c * dx - s * dz) <= shafts[shaft_index].half_x && fabsf(s * dx + c * dz) <= shafts[shaft_index].half_z;
+}
+static void shaft_pose(void) {
+    float f = shaft_frame / shafts[shaft_index].frames;
+    if (shafts[shaft_index].eased) f = f * f * (3.0f - 2.0f * f);
+    shaft_y = shafts[shaft_index].low + (shafts[shaft_index].high - shafts[shaft_index].low) * f;
+    stage_raise_group(SHAFT_TAG, shaft_y - shafts[shaft_index].low);
+}
+/* Up: part of the floor, for the enemies too (a box with a walkable top), and nothing stands round it. */
+static void shaft_up(void) {
+    shaft_frame = shafts[shaft_index].frames;
+    shaft_pose();
+    stage_open_edge(shafts[shaft_index].x, shafts[shaft_index].z, shafts[shaft_index].yaw, shafts[shaft_index].half_x,
+                    shafts[shaft_index].half_z, shafts[shaft_index].high);
+    stage_add_box(shafts[shaft_index].x, shafts[shaft_index].high - 43.0f, shafts[shaft_index].z, shafts[shaft_index].half_x,
+                  43.0f, shafts[shaft_index].half_z, shafts[shaft_index].yaw, -1);
+}
+/* After the room's stage and boxes are in. Returns whether he arrives on it. */
+static int shaft_enter(int number, int start) {
+    int i;
+    shaft_index = -1;
+    for (i = 0; i < (int)(sizeof shafts / sizeof shafts[0]); ++i) if (shafts[i].room == number) shaft_index = i;
+    if (shaft_index < 0) return 0;
+    if (start != shafts[shaft_index].start) { shaft_up(); return 0; }
+    shaft_frame = 0.0f;
+    shaft_pose();
+    return 1;
+}
+static void shaft_update(float dt, Player *player) {
+    int on;
+    if (shaft_index < 0 || shaft_frame >= shafts[shaft_index].frames) return;
+    on = over_shaft(player->x, player->z) && player->on_ground && fabsf(player->y - shaft_y) < 40.0f;
+    shaft_frame += dt * 60.0f;
+    if (shaft_frame >= shafts[shaft_index].frames) shaft_up();
+    else shaft_pose();
+    if (on || (over_shaft(player->x, player->z) && player->y < shaft_y)) { player->y = shaft_y; player->vy = 0.0f; }
+}
 /* The stage's floor, or the lift's top when that's higher and under the feet. */
 static int mission_floor(float x, float y, float z, float step, float *out) {
     const RoomLift *l = room_lift();
@@ -3840,6 +3894,7 @@ static int mission_floor(float x, float y, float z, float step, float *out) {
         if (blocks_floor(x, y, z, step, &h) && (!found || h > *out)) { *out = h; found = 1; }
     }
     if (l && over_lift(l, x, z) && lift_y <= y + step + LIFT_STEP && (!found || lift_y > *out)) { *out = lift_y; found = 1; }
+    if (over_shaft(x, z) && shaft_y <= y + step + LIFT_STEP && (!found || shaft_y > *out)) { *out = shaft_y; found = 1; }
     if (pad_on && (x - pad[0]) * (x - pad[0]) + (z - pad[2]) * (z - pad[2]) < PAD_RADIUS * PAD_RADIUS && pad[1] <= y + step + LIFT_STEP
         && (!found || pad[1] > *out)) { *out = pad[1]; found = 1; }
     {
@@ -4616,6 +4671,7 @@ static void enter_room_at(int room, int start, int previous, Player *player, Fol
         }
         if (lift_index >= 0 && room_lifts[lift_index].mission && lift_on) pad_on = 0;   /* he arrived on the elevator */
     }
+    if (shaft_enter(room_number(room), start)) pad_on = 0;   /* he arrives on its platform */
     /* Doors can face the wrong way for the camera, and nothing else stops him walking through a shut one. */
     script_at = room_is_cleared(room) ? active_room_script->count : 0;
     if (mission_choice.mission == 15 && m15_return_ambush()) script_at = 0;
@@ -4919,6 +4975,7 @@ static int mission_update(float dt, unsigned int pressed, Player *player, Follow
             if ((f = fopen(path, "a"))) { fprintf(f, "%d orbs=%d ak=%d dv=%d mw=%d att=%d jm=%d og=%d room=%d pos=%.0f,%.0f,%.0f alive=%d hp=%.0f items=%d%d%d e=%.0f,%.0f,%.0f %s\n", m_tick, shop_state.red_orbs, player->air_kind, player->devil, player->melee_weapon, player->attacking, player->jump_motion, player->on_ground, room_number(mission_room), player->x, player->y, player->z, enemy_alive_count(), player->health, item_state[47], item_state[46], item_state[45], ep[0], ep[1], ep[2], line); fclose(f); }
         }
     }
+    shaft_update(dt, player);
     if (focus_cmp && lift && (testroom_frame % 30) == 0) vergil_boss_note("lift", player->x, player->y, player->z, lift_y);
     if (lift && lift->mission) {
         /* Mission 7's elevators (137 and 100): powered (its item used), standing on it carries Dante to its
@@ -5416,6 +5473,7 @@ static void start_debug_room(const MenuChoice *choice, Player *player, FollowCam
     player_owned = OWN_EVERYTHING;   /* the Debug Room keeps everything */
     player_full_power = 1;
     lift_index = -1;
+    shaft_index = -1;
     pad_on = 0;
     from_menu = 1;
     menu_show_loading();
